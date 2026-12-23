@@ -1,0 +1,329 @@
+package com.example.alistmpv.ui.neoplayer
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.example.alistmpv.music.MusicService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+
+@Composable
+fun MusicTab(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED)
+    }
+    var reload by remember { mutableIntStateOf(0) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        reload++
+    }
+    LaunchedEffect(granted) {
+        if (!granted) runCatching { launcher.launch(perm) }
+    }
+    var songs by remember { mutableStateOf<List<NeoSong>>(emptyList()) }
+    LaunchedEffect(granted, reload) {
+        if (granted) songs = withContext(Dispatchers.IO) { queryNeoSongs(context) }
+    }
+    val tabs = listOf("歌曲", "专辑", "歌手", "流派", "列表", "文件夹")
+    var tabIndex by remember { mutableIntStateOf(0) }
+    val tabCounts = remember(songs) {
+        listOf(
+            songs.size,
+            songs.map { it.album.ifBlank { "未知专辑" } }.distinct().size,
+            songs.map { it.artist.ifBlank { "未知歌手" } }.distinct().size,
+            0,
+            0,
+            songs.map { it.folder }.distinct().size
+        )
+    }
+
+    // 迷你播放器：MediaController 连接 MusicService
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    var nowTitle by remember { mutableStateOf("") }
+    var playing by remember { mutableStateOf(false) }
+    var posMs by remember { mutableLongStateOf(0L) }
+    var durMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        val token = SessionToken(context, ComponentName(context, MusicService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        val c = withContext(Dispatchers.IO) { runCatching { future.get() }.getOrNull() } ?: return@LaunchedEffect
+        controller = c
+        c.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+        })
+        while (isActive) {
+            val item = c.currentMediaItem
+            nowTitle = item?.mediaMetadata?.title?.toString()
+                ?: item?.localConfiguration?.uri?.lastPathSegment
+                ?: ""
+            playing = c.isPlaying
+            posMs = c.currentPosition.coerceAtLeast(0L)
+            durMs = c.duration.takeIf { it > 0 } ?: 0L
+            delay(500)
+        }
+    }
+
+    fun playSongs(list: List<NeoSong>, index: Int) {
+        val c = controller ?: return
+        c.setMediaItems(list.map { s ->
+            MediaItem.Builder()
+                .setUri(s.uri)
+                .setMediaId(s.id.toString())
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).build())
+                .build()
+        }, index, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeoTitle("本地音乐", dropdown = true)
+            Spacer(Modifier.weight(1f))
+            NeoTopIcon(Icons.Filled.Sort, "排序")
+            NeoTopIcon(Icons.Filled.MusicOff, "清空")
+            NeoTopIcon(Icons.Filled.Search, "搜索")
+            NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            tabs.forEachIndexed { i, t ->
+                val selected = i == tabIndex
+                Column(
+                    modifier = Modifier.weight(1f).clickable { tabIndex = i }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        t,
+                        fontSize = 17.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) NeoColors.title else NeoColors.textSecondary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .width(38.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (selected) NeoColors.title else androidx.compose.ui.graphics.Color.Transparent)
+                    )
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                tabIndex == 4 -> PlaylistPlaceholder()
+                tabIndex == 0 && songs.isNotEmpty() -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 26.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
+                ) {
+                    itemsIndexed(songs, key = { _, s -> s.id }) { index, s ->
+                        MusicRow(s.title, s.artist.ifBlank { "未知歌手" }, s.durationMs) { playSongs(songs, index) }
+                    }
+                }
+                tabIndex == 1 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.album.ifBlank { "未知专辑" } }) { list, idx ->
+                    playSongs(list, idx)
+                }
+                tabIndex == 2 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.artist.ifBlank { "未知歌手" } }) { list, idx ->
+                    playSongs(list, idx)
+                }
+                tabIndex == 3 && songs.isNotEmpty() -> GroupList(songs.groupBy { "未知流派" }) { list, idx -> playSongs(list, idx) }
+                tabIndex == 5 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.folder }) { list, idx -> playSongs(list, idx) }
+                else -> EmptyMusic(onScan = { reload++ })
+            }
+        }
+        // 底部迷你播放器
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 12.dp, bottom = 12.dp, top = 4.dp)
+                .height(66.dp)
+                .shadow(6.dp, RoundedCornerShape(33.dp))
+                .clip(RoundedCornerShape(33.dp))
+                .background(NeoColors.card)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(46.dp).clip(CircleShape).background(Color0xE2E5F4),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color0xFF74777F, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    nowTitle.ifBlank { "未播放" },
+                    fontSize = 16.sp,
+                    color = if (nowTitle.isBlank()) NeoColors.textSecondary else NeoColors.textDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (nowTitle.isNotBlank() && durMs > 0) {
+                    Text("${formatDurationShort(posMs)} / ${formatDurationShort(durMs)}", fontSize = 11.sp, color = NeoColors.textMuted)
+                }
+            }
+            IconButton(onClick = {
+                val c = controller ?: return@IconButton
+                if (c.isPlaying) c.pause()
+                else if (c.mediaItemCount == 0 && songs.isNotEmpty()) playSongs(songs, 0)
+                else c.play()
+            }) {
+                Icon(
+                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (playing) "暂停" else "播放",
+                    tint = NeoColors.textDark
+                )
+            }
+            IconButton(onClick = { controller?.seekToNextMediaItem() }) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = NeoColors.textDark)
+            }
+        }
+    }
+}
+
+private val Color0xE2E5F4 = androidx.compose.ui.graphics.Color(0xFFE2E5F4)
+private val Color0xFF74777F = androidx.compose.ui.graphics.Color(0xFF74777F)
+
+@Composable
+private fun MusicRow(title: String, subtitle: String, durationMs: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(subtitle, fontSize = 14.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(formatDurationShort(durationMs), fontSize = 14.sp, color = NeoColors.textMuted)
+    }
+}
+
+@Composable
+private fun GroupList(groups: Map<String, List<NeoSong>>, onPick: (List<NeoSong>, Int) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 26.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
+    ) {
+        items(groups.keys.toList()) { key ->
+            val list = groups[key].orEmpty()
+            MusicRow(key, "${list.size} 首歌曲", 0L) { onPick(list, 0) }
+        }
+    }
+}
+
+@Composable
+private fun EmptyMusic(onScan: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier.size(104.dp).clip(CircleShape).background(NeoColors.badge),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color(0xFF5B6591), modifier = Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("暂无歌曲", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+        Spacer(Modifier.height(10.dp))
+        Text("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", fontSize = 15.sp, color = NeoColors.textSecondary)
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = onScan,
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = NeoColors.navSelected, contentColor = NeoColors.textDark),
+            modifier = Modifier.height(48.dp)
+        ) {
+            Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("扫描曲库", fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistPlaceholder() {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("还没有播放列表", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+        Spacer(Modifier.height(8.dp))
+        Text("创建的播放列表会显示在这里", fontSize = 15.sp, color = NeoColors.textSecondary)
+    }
+}

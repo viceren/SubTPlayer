@@ -1,0 +1,1328 @@
+package com.example.alistmpv.ui.neoplayer
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.outlined.LibraryMusic as OutlinedLibraryMusic
+import androidx.compose.material.icons.outlined.Public as OutlinedPublic
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.example.alistmpv.R
+import com.example.alistmpv.database.NetworkConnectionDao
+import com.example.alistmpv.database.RecentPlayedDao
+import com.example.alistmpv.domain.library.LibraryClient
+import com.example.alistmpv.domain.library.LibraryInfo
+import com.example.alistmpv.domain.library.LibraryKind
+import com.example.alistmpv.domain.library.LibraryMediaItem
+import com.example.alistmpv.domain.library.normalizeLibraryBaseUrl
+import com.example.alistmpv.domain.library.plexPinLink
+import com.example.alistmpv.prefs.LibraryPreferences
+import com.example.alistmpv.prefs.UiPreferences
+import com.example.alistmpv.ui.player.PlayerActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
+
+enum class NeoTab(val label: String, val icon: ImageVector) {
+    VIDEOS("视频", Icons.Filled.Home),
+    MUSIC("音乐", Icons.Outlined.OutlinedLibraryMusic),
+    NETWORK("网络", Icons.Outlined.OutlinedPublic),
+    LIBRARY("媒体库", Icons.Filled.VideoLibrary),
+    PROFILE("我的", Icons.Filled.Person)
+}
+
+@Composable
+fun NeoHomeScreen() {
+    val context = LocalContext.current
+    val uiPrefs: UiPreferences = GlobalContext.get().get()
+    val scope = rememberCoroutineScope()
+    val wallpaper by uiPrefs.wallpaper.collectAsState(initial = "default")
+    var tab by remember { mutableStateOf(NeoTab.VIDEOS) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showWallpaper by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            scope.launch { uiPrefs.setWallpaper("uri:$uri") }
+            showWallpaper = false
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = showSettings) { showSettings = false }
+
+    LaunchedEffect(message) {
+        if (message.isNotBlank()) {
+            kotlinx.coroutines.delay(2500)
+            message = ""
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        NeoWallpaperBackground(wallpaper)
+        Scaffold(containerColor = Color.Transparent) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (showSettings) {
+                    NeoSettingsPage(
+                        onBack = { showSettings = false },
+                        onOpenWallpaper = { showWallpaper = true }
+                    )
+                } else {
+                    Row(Modifier.fillMaxSize()) {
+                        NeoNavRail(selected = tab, onSelect = { tab = it })
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            when (tab) {
+                                NeoTab.VIDEOS -> VideosTab(onOpenSettings = { showSettings = true })
+                                NeoTab.MUSIC -> MusicTab(onOpenSettings = { showSettings = true })
+                                NeoTab.NETWORK -> NetworkTab(onOpenSettings = { showSettings = true })
+                                NeoTab.LIBRARY -> LibraryTab()
+                                NeoTab.PROFILE -> ProfileTab(
+                                    onOpenSettings = { showSettings = true },
+                                    onOpenWallpaper = { showWallpaper = true },
+                                    onMessage = { message = it }
+                                )
+                            }
+                        }
+                    }
+                }
+                if (message.isNotBlank()) {
+                    Text(
+                        text = message,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 110.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xCC1B1B1F))
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+        if (showWallpaper) {
+            WallpaperPickerDialog(
+                current = wallpaper,
+                onPick = { key ->
+                    scope.launch { uiPrefs.setWallpaper(key) }
+                    showWallpaper = false
+                },
+                onPickImage = { runCatching { pickWallpaper.launch(arrayOf("image/*")) } },
+                onDismiss = { showWallpaper = false }
+            )
+        }
+    }
+}
+
+@Composable
+fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxHeight().width(56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(NeoColors.navSelected)
+                .clickable { },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.weight(0.29f))
+        NeoTab.entries.forEach { t ->
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 8.dp)
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(if (t == selected) NeoColors.navSelected else Color.Transparent)
+                    .clickable { onSelect(t) },
+                contentAlignment = Alignment.Center
+            ) {
+                val tabLabel = when (t) {
+                    NeoTab.VIDEOS -> stringResource(R.string.nav_videos)
+                    NeoTab.MUSIC -> stringResource(R.string.nav_music)
+                    NeoTab.NETWORK -> stringResource(R.string.nav_network)
+                    NeoTab.LIBRARY -> stringResource(R.string.nav_library)
+                    NeoTab.PROFILE -> stringResource(R.string.nav_profile)
+                }
+                Icon(
+                    t.icon,
+                    contentDescription = tabLabel,
+                    tint = if (t == selected) Color(0xFF1B2A5B) else NeoColors.iconTint,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
+        Spacer(Modifier.weight(0.43f))
+    }
+}
+
+@Composable
+fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = false) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            color = NeoColors.title,
+            letterSpacing = (-0.4).sp,
+            maxLines = 1
+        )
+        if (dropdown) {
+            Spacer(Modifier.width(6.dp))
+            Text("▾", fontSize = 22.sp, color = NeoColors.title)
+        }
+    }
+}
+
+@Composable
+fun NeoTopIcon(icon: ImageVector, desc: String, onClick: () -> Unit = {}) {
+    IconButton(onClick = onClick, modifier = Modifier.size(46.dp)) {
+        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(25.dp))
+    }
+}
+
+// ============================== 视频 ==============================
+
+@Composable
+fun VideosTab(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED)
+    }
+    var reload by remember { mutableIntStateOf(0) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        reload++
+    }
+    LaunchedEffect(granted) {
+        if (!granted) runCatching { launcher.launch(perm) }
+    }
+    var videos by remember { mutableStateOf<List<NeoVideo>>(emptyList()) }
+    LaunchedEffect(granted, reload) {
+        if (granted) videos = withContext(Dispatchers.IO) { queryNeoVideos(context) }
+    }
+    val uiPrefs: UiPreferences = GlobalContext.get().get()
+    val hiddenBuckets by uiPrefs.privacyHiddenBuckets.collectAsState(initial = emptySet())
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var sortMode by remember { mutableStateOf(NeoVideoSort.RECENT) }
+    var showSort by remember { mutableStateOf(false) }
+    // 隐私文件夹内的视频从首页过滤掉；搜索按文件名/文件夹名/路径过滤；按所选方式排序文件夹
+    val folders = remember(videos, hiddenBuckets, query, sortMode) {
+        val base = videos.filter { it.bucketId !in hiddenBuckets }
+        val q = query.trim()
+        val filtered = if (q.isEmpty()) base else {
+            val bucketMatch = base.filter { it.bucketName.contains(q, ignoreCase = true) }
+                .map { it.bucketId }.toSet()
+            base.filter {
+                it.bucketId in bucketMatch ||
+                    it.name.contains(q, ignoreCase = true) ||
+                    it.path.contains(q, ignoreCase = true)
+            }
+        }
+        groupNeoVideos(filtered, sortMode)
+    }
+    var openFolderId by remember { mutableStateOf<Long?>(null) }
+    val openFolder = folders.firstOrNull { it.bucketId == openFolderId }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeoTitle("NeoPlayer")
+            Spacer(Modifier.weight(1f))
+            NeoTopIcon(Icons.Filled.Shield, "隐私文件夹") {
+                com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
+            }
+            NeoTopIcon(Icons.Filled.Search, if (searchOpen) "关闭搜索" else "Search") {
+                searchOpen = !searchOpen
+                if (!searchOpen) query = ""
+            }
+            NeoTopIcon(Icons.Filled.ViewAgenda, "排序：${sortMode.label}") { showSort = true }
+            NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
+        }
+        if (searchOpen && openFolder == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("搜索视频或文件夹", fontSize = 15.sp, color = NeoColors.textSecondary) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                NeoTopIcon(Icons.Filled.Close, "清空搜索") {
+                    query = ""
+                    searchOpen = false
+                }
+            }
+        }
+        if (openFolder != null) {
+            FolderDetail(
+                folder = openFolder,
+                onBack = { openFolderId = null }
+            )
+        } else {
+            Box(Modifier.fillMaxSize()) {
+                if (folders.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.badge),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = NeoColors.folder, modifier = Modifier.size(46.dp))
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            if (query.isNotBlank()) "未找到匹配的视频" else "暂无本地视频",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NeoColors.textDark
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (query.isNotBlank()) "换个关键字试试" else if (granted) "未发现本地视频文件，或视频文件夹已加入隐私文件夹" else "授予视频读取权限后即可浏览本地视频",
+                            fontSize = 14.sp,
+                            color = NeoColors.textSecondary
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 26.dp, end = 14.dp, top = 10.dp, bottom = 110.dp)
+                    ) {
+                        items(folders, key = { it.bucketId }) { folder ->
+                            FolderCard(folder) { openFolderId = folder.bucketId }
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 26.dp, bottom = 28.dp)
+                        .size(62.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(NeoColors.fab)
+                        .clickable {
+                            folders.firstOrNull()?.let { f ->
+                                f.videos.firstOrNull()?.let { v ->
+                                    PlayerActivity.startPlaylist(
+                                        context,
+                                        ArrayList(f.videos.map { it.path }),
+                                        0
+                                    )
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(30.dp))
+                }
+            }
+        }
+    }
+
+    if (showSort) {
+        AlertDialog(
+            onDismissRequest = { showSort = false },
+            title = { Text("排序方式", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    NeoVideoSort.entries.forEach { mode ->
+                        val selected = mode == sortMode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                .clickable {
+                                    sortMode = mode
+                                    showSort = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                mode.label,
+                                fontSize = 16.sp,
+                                color = if (selected) NeoColors.title else NeoColors.textDark,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (selected) Text("✓", fontSize = 16.sp, color = NeoColors.title)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSort = false }) { Text("取消", color = NeoColors.title) }
+            },
+            containerColor = NeoColors.bg
+        )
+    }
+}
+
+@Composable
+private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Filled.Folder,
+            contentDescription = "Folder",
+            tint = NeoColors.folder,
+            modifier = Modifier.size(72.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(folder.name, fontSize = 23.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                folder.path,
+                fontSize = 14.sp,
+                color = NeoColors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NeoBadge("${folder.videos.size} Videos")
+                NeoBadge(formatBytes(folder.totalSize))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeoBadge(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        color = NeoColors.textDark,
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(NeoColors.badge)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.iconTint)
+            }
+            Text(folder.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(10.dp))
+            Text("${folder.videos.size} Videos", fontSize = 14.sp, color = NeoColors.textSecondary)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 16.dp, top = 4.dp, bottom = 110.dp)
+        ) {
+            itemsIndexed(folder.videos, key = { _, v -> v.id }) { index, v ->
+                VideoRow(v) {
+                    PlayerActivity.startPlaylist(context, ArrayList(folder.videos.map { it.path }), index)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumb by produceState<Bitmap?>(initialValue = null, video.id) {
+        value = withContext(Dispatchers.IO) { loadVideoThumb(context, video.uri, 320) }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(width = 144.dp, height = 82.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
+            contentAlignment = Alignment.Center
+        ) {
+            val bmp = thumb
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Thumbnail",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Thumbnail", tint = Color(0x88FFFFFF), modifier = Modifier.size(32.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xB3000000))
+                    .padding(horizontal = 6.dp, vertical = 1.dp)
+            ) {
+                Text(formatDurationShort(video.durationMs), fontSize = 12.sp, color = Color.White)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(video.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(formatBytes(video.size), fontSize = 14.sp, color = NeoColors.textSecondary)
+        }
+    }
+}
+
+// ============================== 网络 ==============================
+
+@Composable
+fun NetworkTab(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val dao: NetworkConnectionDao = GlobalContext.get().get()
+    val connections by dao.all().collectAsState(initial = emptyList())
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeoTitle("本地网络")
+            Spacer(Modifier.weight(1f))
+            NeoTopIcon(Icons.Filled.GridView, "视图")
+            NeoTopIcon(Icons.Filled.Cloud, "云端")
+            NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
+        }
+        if (connections.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.badge),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(46.dp))
+                }
+                Spacer(Modifier.height(22.dp))
+                Text("未添加网络连接", fontSize = 23.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "添加 SMB、FTP 或 WebDAV 连接以浏览网络文件",
+                    fontSize = 15.sp,
+                    color = NeoColors.textSecondary
+                )
+                Spacer(Modifier.height(20.dp))
+                OutlinedButton(
+                    onClick = { com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context) },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFFC5C6D0)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoColors.textDark),
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("添加", fontSize = 17.sp)
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(connections, key = { it.id }) { conn ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context)
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = NeoColors.card)
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(NeoColors.tile),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Public, contentDescription = null, tint = NeoColors.logo)
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(conn.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${conn.protocol} · ${conn.host}:${conn.port}",
+                                    fontSize = 13.sp,
+                                    color = NeoColors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+                        }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
+                        OutlinedButton(
+                            onClick = { com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context) },
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFC5C6D0)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoColors.textDark)
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("添加")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================== 媒体库 ==============================
+
+@Composable
+fun LibraryTab() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val libPrefs: LibraryPreferences = GlobalContext.get().get()
+    val client: LibraryClient = GlobalContext.get().get()
+
+    var kind by remember { mutableStateOf(LibraryKind.JELLYFIN) }
+    var server by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    // 会话态
+    var baseUrl by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    var userId by remember { mutableStateOf("") }
+    var connectedName by remember { mutableStateOf("") }
+    var views by remember { mutableStateOf<List<LibraryInfo>>(emptyList()) }
+    var currentView by remember { mutableStateOf<LibraryInfo?>(null) }
+    var items by remember { mutableStateOf<List<LibraryMediaItem>>(emptyList()) }
+    var restored by remember { mutableStateOf(false) }
+    var showPlexPin by remember { mutableStateOf(false) }
+    var plexPinId by remember { mutableStateOf<Long?>(null) }
+    var plexPinCode by remember { mutableStateOf("") }
+    var plexPinStatus by remember { mutableStateOf("") }
+
+    suspend fun loadViews(base: String, tok: String, uid: String, k: LibraryKind): List<LibraryInfo> =
+        if (k == LibraryKind.PLEX) client.plexSections(base, tok)
+        else client.jellyfinViews(base, tok, uid)
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            server = libPrefs.server.first()
+            kind = LibraryKind.fromPref(libPrefs.kind.first())
+            username = libPrefs.username.first()
+            val tok = libPrefs.token.first()
+            val uid = libPrefs.userId.first()
+            val base = normalizeLibraryBaseUrl(server)
+            if (tok.isNotBlank() && base != null && (kind == LibraryKind.PLEX || uid.isNotBlank())) {
+                baseUrl = base
+                token = tok
+                userId = uid
+                connectedName = username.ifBlank { "Plex" }
+                views = loadViews(base, tok, uid, kind)
+                status = "已连接 $connectedName"
+            }
+        }.onFailure { status = "恢复会话失败：${it.message}" }
+        restored = true
+    }
+
+    fun connect() {
+        val base = normalizeLibraryBaseUrl(server)
+        if (base == null) {
+            status = "请输入有效的服务器地址（如 http://192.168.1.10:8096）"
+            return
+        }
+        if (busy) return
+        scope.launch {
+            busy = true
+            try {
+                if (kind == LibraryKind.JELLYFIN) {
+                    if (username.isBlank()) { status = "请输入用户名"; return@launch }
+                    val auth = client.authenticateJellyfin(base, username.trim(), password)
+                    val tok = auth.accessToken ?: error("服务器未返回 AccessToken")
+                    val uid = auth.user?.id ?: error("服务器未返回用户 ID")
+                    token = tok
+                    userId = uid
+                    connectedName = auth.user?.name ?: username
+                    views = client.jellyfinViews(base, tok, uid)
+                    libPrefs.save(base, kind.pref, username.trim(), tok, uid)
+                } else {
+                    val tok = password.trim()
+                    if (tok.isBlank()) { status = "请输入 Plex 的 X-Plex-Token"; return@launch }
+                    token = tok
+                    userId = ""
+                    connectedName = "Plex"
+                    views = client.plexSections(base, tok)
+                    libPrefs.save(base, kind.pref, username.trim(), tok, "")
+                }
+                baseUrl = base
+                currentView = null
+                items = emptyList()
+                status = "已连接，共 ${views.size} 个媒体库"
+            } catch (e: Exception) {
+                status = "连接失败：${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun openView(view: LibraryInfo) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            try {
+                items = if (kind == LibraryKind.PLEX) client.plexItems(baseUrl, token, view.id)
+                else client.jellyfinItems(baseUrl, token, userId, view.id)
+                currentView = view
+                status = if (items.isEmpty()) "「${view.name}」暂无视频" else "${items.size} 个视频"
+            } catch (e: Exception) {
+                status = "加载失败：${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    // Plex 一键登录：弹窗打开后轮询 PIN 状态（约每 2 秒，最多 2 分钟）
+    LaunchedEffect(showPlexPin, plexPinId) {
+        val pid = plexPinId ?: return@LaunchedEffect
+        if (!showPlexPin) return@LaunchedEffect
+        val clientId = runCatching { libPrefs.plexClientIdOrCreate() }.getOrNull() ?: return@LaunchedEffect
+        var tries = 0
+        while (showPlexPin && tries < 60) {
+            tries++
+            kotlinx.coroutines.delay(2000)
+            val tok = runCatching { client.plexPollPin(clientId, pid) }.getOrNull()
+            if (!tok.isNullOrBlank()) {
+                password = tok
+                showPlexPin = false
+                val base = normalizeLibraryBaseUrl(server)
+                if (base != null) {
+                    scope.launch {
+                        busy = true
+                        try {
+                            token = tok
+                            userId = ""
+                            connectedName = "Plex"
+                            baseUrl = base
+                            views = client.plexSections(base, tok)
+                            libPrefs.save(base, LibraryKind.PLEX.pref, username.trim(), tok, "")
+                            status = "已通过 Plex 一键登录并连接，共 ${views.size} 个媒体库"
+                        } catch (e: Exception) {
+                            status = "已取得 Plex Token，但连接服务器失败：${e.message ?: e.javaClass.simpleName}"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                } else {
+                    status = "Plex 一键登录成功：Token 已填入，请填写服务器地址后点击「连接服务器」"
+                }
+                break
+            }
+            plexPinStatus = "等待在浏览器完成授权…（${tries * 2} 秒）"
+        }
+        if (showPlexPin) plexPinStatus = "等待超时，请取消后重新获取 PIN 码"
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (token.isBlank()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(28.dp))
+                Box(
+                    modifier = Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.logo),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(58.dp))
+                }
+                Spacer(Modifier.height(22.dp))
+                Text("连接你的服务器", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "设置 Jellyfin、Emby、Plex、飞牛影视或绿联影视服务器地址即可开始串流",
+                    fontSize = 15.sp,
+                    color = NeoColors.textSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(26.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = NeoColors.card),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("连接设置", fontSize = 19.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LibraryKind.entries.forEach { k ->
+                                val selected = kind == k
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                        .clickable { kind = k; status = "" }
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        k.label,
+                                        fontSize = 15.sp,
+                                        color = if (selected) NeoColors.title else NeoColors.textSecondary,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = server,
+                            onValueChange = { server = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("服务器地址", fontSize = 17.sp, color = NeoColors.textSecondary) },
+                            label = { Text("服务器地址", fontSize = 14.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        if (kind == LibraryKind.JELLYFIN) {
+                            OutlinedTextField(
+                                value = username,
+                                onValueChange = { username = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("用户名", fontSize = 17.sp, color = NeoColors.textSecondary) },
+                                label = { Text("用户名", fontSize = 14.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("密码", fontSize = 17.sp, color = NeoColors.textSecondary) },
+                                label = { Text("密码", fontSize = 14.sp) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        } else {
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 15.sp, color = NeoColors.textSecondary) },
+                                label = { Text("X-Plex-Token", fontSize = 14.sp) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        }
+                        Button(
+                            onClick = { connect() },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NeoColors.tonal,
+                                contentColor = NeoColors.textSecondary
+                            )
+                        ) { Text(if (busy) "连接中…" else "连接服务器", fontSize = 17.sp) }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(NeoColors.divider))
+                        OutlinedButton(
+                            onClick = {
+                                kind = LibraryKind.PLEX
+                                status = "正在向 plex.tv 申请登录 PIN…"
+                                scope.launch {
+                                    runCatching {
+                                        val cid = libPrefs.plexClientIdOrCreate()
+                                        val pin = client.plexRequestPin(cid)
+                                        val code = pin.code ?: error("服务器未返回 PIN 码")
+                                        plexPinId = pin.id
+                                        plexPinCode = code
+                                        plexPinStatus = "等待在浏览器完成授权…"
+                                        showPlexPin = true
+                                        status = ""
+                                    }.onFailure {
+                                        status = "获取 PIN 失败：${it.message ?: it.javaClass.simpleName}"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, NeoColors.plexGold),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoColors.textDark)
+                        ) { Text("Plex 账号一键登录", fontSize = 16.sp) }
+                    }
+                }
+                if (status.isNotBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(status, fontSize = 13.sp, color = NeoColors.textSecondary)
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (currentView != null) {
+                    IconButton(onClick = { currentView = null; items = emptyList(); status = "" }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回媒体库列表", tint = NeoColors.title)
+                    }
+                }
+                NeoTitle(currentView?.name ?: "媒体库")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    scope.launch {
+                        libPrefs.clearSession()
+                        token = ""; userId = ""; connectedName = ""
+                        views = emptyList(); currentView = null; items = emptyList(); password = ""
+                        status = "已断开连接"
+                    }
+                }) { Text("断开连接", color = NeoColors.title, fontSize = 15.sp) }
+            }
+            Text(
+                "已连接 $connectedName · $baseUrl",
+                fontSize = 13.sp,
+                color = NeoColors.textSecondary,
+                modifier = Modifier.padding(start = 28.dp, bottom = 4.dp)
+            )
+            if (status.isNotBlank()) {
+                Text(status, fontSize = 13.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
+            }
+            if (busy) {
+                Text("加载中…", fontSize = 14.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 10.dp))
+            }
+            if (currentView == null) {
+                if (views.isEmpty() && !busy && restored) {
+                    Column(Modifier.padding(start = 28.dp, top = 24.dp)) {
+                        Text("暂无媒体库", fontSize = 17.sp, color = NeoColors.textDark)
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = {
+                            if (!busy) scope.launch {
+                                busy = true
+                                runCatching { views = loadViews(baseUrl, token, userId, kind) }
+                                    .onFailure { status = "刷新失败：${it.message}" }
+                                busy = false
+                            }
+                        }) { Text("刷新", color = NeoColors.title) }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 110.dp)
+                    ) {
+                        items(views, key = { it.id }) { view ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { openView(view) }
+                                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(NeoColors.tile),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = NeoColors.folder, modifier = Modifier.size(26.dp))
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(view.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (view.type.isNotBlank()) {
+                                        Text(view.type, fontSize = 13.sp, color = NeoColors.textSecondary)
+                                    }
+                                }
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (items.isEmpty() && !busy) {
+                    Text("该媒体库暂无视频", fontSize = 15.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, top = 20.dp))
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 110.dp)
+                    ) {
+                        itemsIndexed(items, key = { _, item -> item.id.ifBlank { item.streamUrl } }) { index, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        PlayerActivity.startPlaylist(
+                                            context,
+                                            ArrayList(items.map { it.streamUrl }),
+                                            index
+                                        )
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(44.dp).clip(CircleShape).background(NeoColors.navSelected),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(24.dp))
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    val sub = listOf(item.type, if (item.durationMs > 0) formatDurationShort(item.durationMs) else "").filter { it.isNotBlank() }.joinToString(" · ")
+                                    if (sub.isNotBlank()) Text(sub, fontSize = 13.sp, color = NeoColors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPlexPin) {
+        AlertDialog(
+            onDismissRequest = { showPlexPin = false },
+            title = { Text("Plex 一键登录", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "请在浏览器打开授权页，输入以下 PIN 码完成授权：",
+                        fontSize = 14.sp,
+                        color = NeoColors.textSecondary
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        plexPinCode,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeoColors.textDark
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        plexPinLink(plexPinCode),
+                        fontSize = 13.sp,
+                        color = NeoColors.textMuted
+                    )
+                    if (plexPinStatus.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(plexPinStatus, fontSize = 13.sp, color = NeoColors.textSecondary)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(plexPinLink(plexPinCode)))
+                        )
+                    }
+                }) { Text("打开授权页") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPlexPin = false }) { Text("取消", color = NeoColors.title) }
+            },
+            containerColor = NeoColors.bg
+        )
+    }
+}
+
+// ============================== 我的 ==============================
+
+@Composable
+fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val recentDao: RecentPlayedDao = GlobalContext.get().get()
+    val recent by recentDao.recent(20).collectAsState(initial = emptyList())
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeoTitle("我的")
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 110.dp)
+        ) {
+            item {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        Box(
+                            modifier = Modifier.size(86.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(44.dp))
+                        }
+                        Box(
+                            modifier = Modifier.size(26.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(20.dp))
+                    Column {
+                        Text("用户", fontSize = 21.sp, color = NeoColors.textDark)
+                        Spacer(Modifier.height(4.dp))
+                        Text("${recent.size} 最近播放 · 0 播放列表", fontSize = 14.sp, color = NeoColors.textSecondary)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    ProfileShortcut(Icons.Filled.Download, "下载") {
+                        com.example.alistmpv.ui.download.DownloadActivity.start(context)
+                    }
+                    ProfileShortcut(Icons.Filled.Public, "网络串流") {
+                        com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context)
+                    }
+                    ProfileShortcut(Icons.Filled.Lock, "隐私文件夹") {
+                        com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("最近播放 ${recent.size}", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Filled.Visibility, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            item {
+                if (recent.isEmpty()) {
+                    Text("暂无最近播放", fontSize = 14.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(recent.take(12), key = { it.id }) { item ->
+                            RecentCard(item.title, item.uri) {
+                                PlayerActivity.start(context, item.uri)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("播放列表", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Filled.Visibility, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("还没有播放列表", fontSize = 18.sp, color = NeoColors.textDark)
+                        Text("创建的播放列表会显示在这里", fontSize = 14.sp, color = NeoColors.textSecondary)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(NeoColors.divider))
+            }
+            item { ProfileRow(Icons.Filled.Wallpaper, "壁纸主题") { onOpenWallpaper() } }
+            item { ProfileRow(Icons.Filled.Settings, "设置") { onOpenSettings() } }
+            item { ProfileRow(Icons.Filled.Info, "关于") { onMessage("AlistMpv 复刻 0.1.0-replica") } }
+        }
+    }
+}
+
+@Composable
+private fun ProfileShortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(label, fontSize = 14.sp, color = NeoColors.textSecondary)
+    }
+}
+
+@Composable
+private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = NeoColors.textDark, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(24.dp))
+        Text(label, fontSize = 19.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+    }
+}
+
+@Composable
+private fun RecentCard(title: String, uri: String, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumb by produceState<Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (uri.startsWith("content://")) loadVideoThumb(context, Uri.parse(uri), 320)
+                else android.media.ThumbnailUtils.createVideoThumbnail(
+                    java.io.File(uri), android.util.Size(320, 320), null
+                )
+            }.getOrNull()
+        }
+    }
+    Column(
+        modifier = Modifier.width(148.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2B2B33)),
+            contentAlignment = Alignment.Center
+        ) {
+            val bmp = thumb
+            if (bmp != null) {
+                Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0x88FFFFFF), modifier = Modifier.size(28.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(title, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}

@@ -1,0 +1,229 @@
+package com.example.alistmpv.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+enum class ThemeMode { LIGHT, DARK, SYSTEM }
+
+/** 镜像逆向结果中的 5 个偏好容器（thb / vm3 / jue / bo0 / re），字段语义化重建。 */
+class PlayerPreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    val speed: Flow<Float> = ds.data.map { it[SPEED] ?: 1.0f }
+    val hrSeek: Flow<Boolean> = ds.data.map { it[HR_SEEK] ?: true }
+    val cacheEnabled: Flow<Boolean> = ds.data.map { it[CACHE_ENABLED] ?: false }
+    val cacheSizeKb: Flow<Int> = ds.data.map { it[CACHE_SIZE_KB] ?: 300 }
+    val cacheSecs: Flow<String> = ds.data.map { it[CACHE_SECS] ?: "auto" }
+    val screenshotToPictures: Flow<Boolean> = ds.data.map { it[SCREENSHOT_PICTURES] ?: true }
+
+    suspend fun setSpeed(v: Float) = ds.edit { it[SPEED] = v }
+    suspend fun setHrSeek(v: Boolean) = ds.edit { it[HR_SEEK] = v }
+    suspend fun setCacheEnabled(v: Boolean) = ds.edit { it[CACHE_ENABLED] = v }
+    suspend fun setCacheSizeKb(v: Int) = ds.edit { it[CACHE_SIZE_KB] = v }
+    suspend fun setCacheSecs(v: String) = ds.edit { it[CACHE_SECS] = v }
+
+    companion object {
+        private val SPEED = floatPreferencesKey("player_speed")
+        private val HR_SEEK = booleanPreferencesKey("player_hr_seek")
+        private val CACHE_ENABLED = booleanPreferencesKey("player_cache_enabled")
+        private val CACHE_SIZE_KB = intPreferencesKey("player_cache_size_kb")
+        private val CACHE_SECS = stringPreferencesKey("player_cache_secs")
+        private val SCREENSHOT_PICTURES = booleanPreferencesKey("player_screenshot_pictures")
+    }
+}
+
+class DecoderPreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    /** mpv `vo`（gpu / mediacodec_embed）。 */
+    val vo: Flow<String> = ds.data.map { it[VO] ?: "gpu" }
+    /** mpv `profile`（如 fast / default）。 */
+    val profile: Flow<String> = ds.data.map { it[PROFILE] ?: "fast" }
+    /** mpv `hwdec`（mediacodec / mediacodec-copy / no 等）。 */
+    val hwdec: Flow<String> = ds.data.map { it[HWDEC] ?: "mediacodec" }
+    /** 偏好 gpu-api（可空，交给 autodetect）。 */
+    val gpuApi: Flow<String> = ds.data.map { it[GPU_API] ?: "" }
+    val gpuContext: Flow<String> = ds.data.map { it[GPU_CONTEXT] ?: "" }
+    val forceYuv420p: Flow<Boolean> = ds.data.map { it[YUV420P] ?: false }
+    val tunneled: Flow<Boolean> = ds.data.map { it[TUNNELED] ?: false }
+    val gpuTiming: Flow<Boolean> = ds.data.map { it[GPU_TIMING] ?: false }
+
+    suspend fun setVo(v: String) = ds.edit { it[VO] = v }
+    suspend fun setProfile(v: String) = ds.edit { it[PROFILE] = v }
+    suspend fun setHwdec(v: String) = ds.edit { it[HWDEC] = v }
+    suspend fun setGpuApi(v: String) = ds.edit { it[GPU_API] = v }
+    suspend fun setGpuContext(v: String) = ds.edit { it[GPU_CONTEXT] = v }
+
+    companion object {
+        private val VO = stringPreferencesKey("decoder_vo")
+        private val PROFILE = stringPreferencesKey("decoder_profile")
+        private val HWDEC = stringPreferencesKey("decoder_hwdec")
+        private val GPU_API = stringPreferencesKey("decoder_gpu_api")
+        private val GPU_CONTEXT = stringPreferencesKey("decoder_gpu_context")
+        private val YUV420P = booleanPreferencesKey("decoder_yuv420p")
+        private val TUNNELED = booleanPreferencesKey("decoder_tunneled")
+        private val GPU_TIMING = booleanPreferencesKey("decoder_gpu_timing")
+    }
+}
+
+class SubtitlePreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    val autoLoad: Flow<Boolean> = ds.data.map { it[AUTO_LOAD] ?: true }
+    val fontSize: Flow<Int> = ds.data.map { it[FONT_SIZE] ?: 45 }
+    val delayMs: Flow<Long> = ds.data.map { it[DELAY_MS] ?: 0L }
+    val subSpeed: Flow<Float> = ds.data.map { it[SPEED] ?: 1.0f }
+    val font: Flow<String> = ds.data.map { it[FONT] ?: "" }
+    val forceStyle: Flow<Boolean> = ds.data.map { it[FORCE_STYLE] ?: false }
+    val color: Flow<Long> = ds.data.map { it[COLOR] ?: 0xFFFFFFFFL }
+
+    suspend fun setAutoLoad(v: Boolean) = ds.edit { it[AUTO_LOAD] = v }
+    suspend fun setFontSize(v: Int) = ds.edit { it[FONT_SIZE] = v }
+    suspend fun setDelayMs(v: Long) = ds.edit { it[DELAY_MS] = v }
+    suspend fun setSubSpeed(v: Float) = ds.edit { it[SPEED] = v }
+    suspend fun setFont(v: String) = ds.edit { it[FONT] = v }
+
+    companion object {
+        private val AUTO_LOAD = booleanPreferencesKey("sub_auto_load")
+        private val FONT_SIZE = intPreferencesKey("sub_font_size")
+        private val DELAY_MS = longPreferencesKey("sub_delay_ms")
+        private val SPEED = floatPreferencesKey("sub_speed")
+        private val FONT = stringPreferencesKey("sub_font")
+        private val FORCE_STYLE = booleanPreferencesKey("sub_force_style")
+        private val COLOR = longPreferencesKey("sub_color")
+    }
+}
+
+class AudioPreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    val delayMs: Flow<Long> = ds.data.map { it[DELAY_MS] ?: 0L }
+    val pitchCorrection: Flow<Boolean> = ds.data.map { it[PITCH] ?: true }
+    val volumeMax: Flow<Int> = ds.data.map { it[VOLUME_MAX] ?: 100 }
+    val normalizeDownmix: Flow<Boolean> = ds.data.map { it[NORMALIZE] ?: false }
+    val dynaudnorm: Flow<Boolean> = ds.data.map { it[DYNAUDNORM] ?: false }
+    val passthrough: Flow<Boolean> = ds.data.map { it[PASSTHROUGH] ?: false }
+
+    suspend fun setDelayMs(v: Long) = ds.edit { it[DELAY_MS] = v }
+    suspend fun setPitchCorrection(v: Boolean) = ds.edit { it[PITCH] = v }
+    suspend fun setVolumeMax(v: Int) = ds.edit { it[VOLUME_MAX] = v }
+    suspend fun setDynaudnorm(v: Boolean) = ds.edit { it[DYNAUDNORM] = v }
+    suspend fun setPassthrough(v: Boolean) = ds.edit { it[PASSTHROUGH] = v }
+
+    companion object {
+        private val DELAY_MS = longPreferencesKey("audio_delay_ms")
+        private val PITCH = booleanPreferencesKey("audio_pitch_correction")
+        private val VOLUME_MAX = intPreferencesKey("audio_volume_max")
+        private val NORMALIZE = booleanPreferencesKey("audio_normalize_downmix")
+        private val DYNAUDNORM = booleanPreferencesKey("audio_dynaudnorm")
+        private val PASSTHROUGH = booleanPreferencesKey("audio_passthrough")
+    }
+}
+
+class DanmakuPreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    /** 弹幕字号（sp）。 */
+    val textSizeSp: Flow<Float> = ds.data.map { it[TEXT_SIZE] ?: 18f }
+    /** 弹幕不透明度 0.2~1.0。 */
+    val opacity: Flow<Float> = ds.data.map { it[OPACITY] ?: 1.0f }
+    /** 弹幕在屏幕上的停留时长（ms）。 */
+    val durationMs: Flow<Long> = ds.data.map { it[DURATION] ?: 6000L }
+    /** 显示区域占屏高比例 0.3~1.0。 */
+    val area: Flow<Float> = ds.data.map { it[AREA] ?: 0.6f }
+    /** 最多同屏弹幕数。 */
+    val maxCount: Flow<Int> = ds.data.map { it[MAX_COUNT] ?: 120 }
+
+    suspend fun setTextSizeSp(v: Float) = ds.edit { it[TEXT_SIZE] = v }
+    suspend fun setOpacity(v: Float) = ds.edit { it[OPACITY] = v }
+    suspend fun setDurationMs(v: Long) = ds.edit { it[DURATION] = v }
+    suspend fun setArea(v: Float) = ds.edit { it[AREA] = v }
+    suspend fun setMaxCount(v: Int) = ds.edit { it[MAX_COUNT] = v }
+
+    companion object {
+        private val TEXT_SIZE = floatPreferencesKey("danmaku_text_size_sp")
+        private val OPACITY = floatPreferencesKey("danmaku_opacity")
+        private val DURATION = longPreferencesKey("danmaku_duration_ms")
+        private val AREA = floatPreferencesKey("danmaku_area")
+        private val MAX_COUNT = intPreferencesKey("danmaku_max_count")
+    }
+}
+
+class AdvancedPreferences(context: Context) {
+    private val ds = context.settingsDataStore
+    val verboseLogging: Flow<Boolean> = ds.data.map { it[VERBOSE] ?: false }
+    val tlsVerify: Flow<Boolean> = ds.data.map { it[TLS_VERIFY] ?: true }
+    val enableDlnaReceiver: Flow<Boolean> = ds.data.map { it[DLNA_RECEIVER] ?: false }
+    val enableAnime4k: Flow<Boolean> = ds.data.map { it[ANIME4K] ?: false }
+    val enableHdrToys: Flow<Boolean> = ds.data.map { it[HDR_TOYS] ?: false }
+    val enableFrc: Flow<Boolean> = ds.data.map { it[FRC] ?: false }
+    val danmakuSync: Flow<Boolean> = ds.data.map { it[DANMAKU_SYNC] ?: true }
+    val customUserAgent: Flow<String> = ds.data.map { it[USER_AGENT] ?: DEFAULT_USER_AGENT }
+    /** dandanplay 开发者凭据（原版内置；复刻由用户自申请后填入）。 */
+    val dandanplayAppId: Flow<String> = ds.data.map { it[DANDANPLAY_APP_ID] ?: "" }
+    val dandanplayAppSecret: Flow<String> = ds.data.map { it[DANDANPLAY_APP_SECRET] ?: "" }
+    /** 在线字幕服务 API key（各自从对应平台申请）。 */
+    val subdlApiKey: Flow<String> = ds.data.map { it[SUBDL_KEY] ?: "" }
+    val openSubtitlesApiKey: Flow<String> = ds.data.map { it[OPENSUBTITLES_KEY] ?: "" }
+    val wyzieApiKey: Flow<String> = ds.data.map { it[WYZIE_KEY] ?: "" }
+    /** AI 字幕/翻译（OpenAI 兼容端点） */
+    val aiEndpoint: Flow<String> = ds.data.map { it[AI_ENDPOINT] ?: "https://api.openai.com/v1" }
+    val aiApiKey: Flow<String> = ds.data.map { it[AI_KEY] ?: "" }
+    val aiModel: Flow<String> = ds.data.map { it[AI_MODEL] ?: "whisper-1" }
+    val theme: Flow<ThemeMode> = ds.data.map {
+        runCatching { ThemeMode.valueOf(it[THEME] ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM)
+    }
+
+    suspend fun setVerboseLogging(v: Boolean) = ds.edit { it[VERBOSE] = v }
+    suspend fun setTlsVerify(v: Boolean) = ds.edit { it[TLS_VERIFY] = v }
+    suspend fun setEnableDlnaReceiver(v: Boolean) = ds.edit { it[DLNA_RECEIVER] = v }
+    suspend fun setEnableAnime4k(v: Boolean) = ds.edit { it[ANIME4K] = v }
+    suspend fun setEnableHdrToys(v: Boolean) = ds.edit { it[HDR_TOYS] = v }
+    suspend fun setEnableFrc(v: Boolean) = ds.edit { it[FRC] = v }
+    suspend fun setDanmakuSync(v: Boolean) = ds.edit { it[DANMAKU_SYNC] = v }
+    suspend fun setCustomUserAgent(v: String) = ds.edit { it[USER_AGENT] = v }
+    suspend fun setDandanplayCredentials(appId: String, appSecret: String) = ds.edit {
+        it[DANDANPLAY_APP_ID] = appId
+        it[DANDANPLAY_APP_SECRET] = appSecret
+    }
+    suspend fun setSubtitleApiKeys(subdl: String, openSubtitles: String, wyzie: String) = ds.edit {
+        it[SUBDL_KEY] = subdl
+        it[OPENSUBTITLES_KEY] = openSubtitles
+        it[WYZIE_KEY] = wyzie
+    }
+    suspend fun setAiConfig(endpoint: String, apiKey: String, model: String) = ds.edit {
+        it[AI_ENDPOINT] = endpoint
+        it[AI_KEY] = apiKey
+        it[AI_MODEL] = model
+    }
+    suspend fun setTheme(v: ThemeMode) = ds.edit { it[THEME] = v.name }
+
+    companion object {
+        const val DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        private val VERBOSE = booleanPreferencesKey("adv_verbose_logging")
+        private val TLS_VERIFY = booleanPreferencesKey("adv_tls_verify")
+        private val DLNA_RECEIVER = booleanPreferencesKey("adv_dlna_receiver")
+        private val ANIME4K = booleanPreferencesKey("adv_anime4k")
+        private val HDR_TOYS = booleanPreferencesKey("adv_hdr_toys")
+        private val FRC = booleanPreferencesKey("adv_frc")
+        private val DANMAKU_SYNC = booleanPreferencesKey("adv_danmaku_sync")
+        private val USER_AGENT = stringPreferencesKey("adv_user_agent")
+        private val DANDANPLAY_APP_ID = stringPreferencesKey("adv_dandanplay_app_id")
+        private val DANDANPLAY_APP_SECRET = stringPreferencesKey("adv_dandanplay_app_secret")
+        private val SUBDL_KEY = stringPreferencesKey("adv_subdl_api_key")
+        private val OPENSUBTITLES_KEY = stringPreferencesKey("adv_opensubtitles_api_key")
+        private val WYZIE_KEY = stringPreferencesKey("adv_wyzie_api_key")
+        private val AI_ENDPOINT = stringPreferencesKey("adv_ai_endpoint")
+        private val AI_KEY = stringPreferencesKey("adv_ai_api_key")
+        private val AI_MODEL = stringPreferencesKey("adv_ai_model")
+        private val THEME = stringPreferencesKey("adv_theme")
+    }
+}

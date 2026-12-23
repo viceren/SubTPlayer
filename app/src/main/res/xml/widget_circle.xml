@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="120dp"
+    android:minHeight="120dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:previewLayout="@layout/widget_circle"
+    android:initialLayout="@layout/widget_circle"
+    android:description="@string/widget_desc_circle"
+    android:label="@string/widget_name_circle"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

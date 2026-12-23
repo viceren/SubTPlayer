@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.idsig
+.idea/
+*.iml
+.kotlin/
+
+test-media/
+*.png
+test-flower.mp4

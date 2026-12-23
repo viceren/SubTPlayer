@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AlistMpv 复刻</string>
+    <string name="openlist_service_running_notification_title">OpenList 服务运行中</string>
+    <string name="openlist_service_initializing">正在初始化…</string>
+    <string name="openlist_service_stopped_toast">OpenList 已停止</string>
+    <string name="danmaku_default_server_name">DanDanPlay</string>
+
+    <!-- 左侧导航栏 -->
+    <string name="nav_videos">视频</string>
+    <string name="nav_music">音乐</string>
+    <string name="nav_network">网络</string>
+    <string name="nav_library">媒体库</string>
+    <string name="nav_profile">我的</string>
+    <string name="nav_switch_style">切换导航栏样式</string>
+
+    <!-- 设置根页 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_search_hint">搜索设置…</string>
+    <string name="settings_search_empty">未找到匹配的设置项</string>
+    <string name="settings_group_pro">PRO 版本</string>
+    <string name="settings_pro_title">PRO 版本</string>
+    <string name="settings_pro_subtitle">一次性购买解锁全部功能</string>
+    <string name="settings_group_interface">界面与外观</string>
+    <string name="settings_language_title">切换语言</string>
+    <string name="settings_appearance_title">外观</string>
+    <string name="settings_appearance_subtitle">深色模式、Material You</string>
+    <string name="settings_player_layout_title">播放器布局</string>
+    <string name="settings_player_layout_subtitle">自定义播放器按钮布局</string>
+    <string name="settings_library_cfg_title">媒体库</string>
+    <string name="settings_library_cfg_subtitle">音乐与视频媒体库配置</string>
+    <string name="settings_group_playback">播放与控制</string>
+    <string name="settings_player_title">播放器</string>
+    <string name="settings_player_subtitle">方向、手势与控制</string>
+    <string name="settings_gestures_title">手势</string>
+    <string name="settings_gestures_subtitle">滑动寻道、音量亮度、双击、长按倍速</string>
+    <string name="settings_group_advanced">高级（复刻版）</string>
+    <string name="settings_danmaku_title">弹幕服务器</string>
+    <string name="settings_danmaku_subtitle">服务器管理、本地弹幕导入、样式</string>
+    <string name="settings_online_subtitle_title">在线字幕</string>
+    <string name="settings_online_subtitle_subtitle">Subdl / OpenSubtitles / Wyzie / 迅雷</string>
+    <string name="settings_ai_title">AI 字幕与翻译</string>
+    <string name="settings_ai_subtitle">语音转字幕、文本翻译</string>
+    <string name="settings_download_title">下载管理</string>
+    <string name="settings_download_subtitle">HTTP 分片 / HLS</string>
+    <string name="settings_mediainfo_title">媒体信息</string>
+    <string name="settings_mediainfo_subtitle">探测媒体流信息</string>
+    <string name="settings_openlist_title">OpenList / Alist 服务</string>
+    <string name="settings_openlist_subtitle">内嵌 http://127.0.0.1:5244</string>
+    <string name="settings_dlna_title">DLNA</string>
+    <string name="settings_dlna_subtitle">接收端与投屏发送</string>
+    <string name="settings_dandanplay_title">dandanplay 凭据</string>
+    <string name="settings_dandanplay_subtitle">自申请 AppId / AppSecret</string>
+
+    <!-- 语言 -->
+    <string name="language_follow_system">跟随系统</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_note">选择后立即生效（重启界面）。当前设置页与导航栏已支持中英切换，其余页面文案仍为中文。</string>
+    <string name="language_applied">已切换语言</string>
+
+    <!-- PRO -->
+    <string name="pro_hero_subtitle">一次性购买解锁全部功能</string>
+    <string name="pro_benefit_1">播放器布局与手势自定义</string>
+    <string name="pro_benefit_2">隐私文件夹与壁纸主题</string>
+    <string name="pro_benefit_3">媒体库串流（Jellyfin / Emby / Plex）</string>
+    <string name="pro_benefit_4">运动补帧、HDR Toys 与 Anime4K</string>
+    <string name="pro_benefit_5">弹幕与在线字幕高级功能</string>
+    <string name="pro_note">复刻版说明：上述功能在复刻版中均已可用。本应用未接入 Google Play Billing，不提供真实购买，也不复用原版购买项。</string>
+    <string name="pro_buy">立即购买</string>
+    <string name="pro_restore">恢复购买</string>
+    <string name="pro_billing_unavailable">复刻版未接入 Google Play Billing</string>
+
+    <!-- 音乐小组件 -->
+    <string name="widget_name_big">音乐 Big</string>
+    <string name="widget_desc_big">Big 尺寸本地音乐小组件</string>
+    <string name="widget_name_medium">音乐 Medium</string>
+    <string name="widget_desc_medium">Medium 尺寸本地音乐小组件</string>
+    <string name="widget_name_small">音乐 Small</string>
+    <string name="widget_desc_small">Small 尺寸本地音乐小组件</string>
+    <string name="widget_name_tiny">音乐 Tiny</string>
+    <string name="widget_desc_tiny">Tiny 尺寸本地音乐小组件</string>
+    <string name="widget_name_compact">音乐 Compact</string>
+    <string name="widget_desc_compact">Compact 尺寸本地音乐小组件</string>
+    <string name="widget_name_md3">音乐 MD3</string>
+    <string name="widget_desc_md3">MD3 尺寸本地音乐小组件</string>
+    <string name="widget_name_card">音乐 Card</string>
+    <string name="widget_desc_card">Card 尺寸本地音乐小组件</string>
+    <string name="widget_name_text">音乐 Text</string>
+    <string name="widget_desc_text">Text 尺寸本地音乐小组件</string>
+    <string name="widget_name_circle">音乐 Circle</string>
+    <string name="widget_desc_circle">Circle 尺寸本地音乐小组件</string>
+    <string name="widget_name_classic">音乐 Classic</string>
+    <string name="widget_desc_classic">Classic 尺寸本地音乐小组件</string>
+    <string name="widget_name_retro_big">音乐 RetroBig</string>
+    <string name="widget_desc_retro_big">RetroBig 尺寸本地音乐小组件</string>
+    <string name="widget_name_retro_small">音乐 RetroSmall</string>
+    <string name="widget_desc_retro_small">RetroSmall 尺寸本地音乐小组件</string>
+    <string name="widget_name_dial">音乐 Dial</string>
+    <string name="widget_desc_dial">Dial 尺寸本地音乐小组件</string>
+    <string name="widget_name_poster">音乐 Poster</string>
+    <string name="widget_desc_poster">Poster 尺寸本地音乐小组件</string>
+    <string name="widget_name_vinyl">音乐 Vinyl</string>
+    <string name="widget_desc_vinyl">Vinyl 尺寸本地音乐小组件</string>
+    <string name="widget_name_immersive">音乐 Immersive</string>
+    <string name="widget_desc_immersive">Immersive 尺寸本地音乐小组件</string>
+    <string name="widget_placeholder">未播放</string>
+</resources>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AlistMpv Replica</string>
+    <string name="openlist_service_running_notification_title">OpenList service running</string>
+    <string name="openlist_service_initializing">Initializing…</string>
+    <string name="openlist_service_stopped_toast">OpenList stopped</string>
+    <string name="danmaku_default_server_name">DanDanPlay</string>
+
+    <!-- Navigation rail -->
+    <string name="nav_videos">Videos</string>
+    <string name="nav_music">Music</string>
+    <string name="nav_network">Network</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_switch_style">Switch navigation style</string>
+
+    <!-- Settings root -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_search_hint">Search settings…</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <string name="settings_group_pro">PRO</string>
+    <string name="settings_pro_title">PRO version</string>
+    <string name="settings_pro_subtitle">One-time purchase unlocks everything</string>
+    <string name="settings_group_interface">Interface &amp; appearance</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_subtitle">Dark mode, Material You</string>
+    <string name="settings_player_layout_title">Player layout</string>
+    <string name="settings_player_layout_subtitle">Customize player button layout</string>
+    <string name="settings_library_cfg_title">Media library</string>
+    <string name="settings_library_cfg_subtitle">Music &amp; video library configuration</string>
+    <string name="settings_group_playback">Playback &amp; controls</string>
+    <string name="settings_player_title">Player</string>
+    <string name="settings_player_subtitle">Orientation, gestures &amp; controls</string>
+    <string name="settings_gestures_title">Gestures</string>
+    <string name="settings_gestures_subtitle">Swipe seek, volume/brightness, double-tap, long-press speed</string>
+    <string name="settings_group_advanced">Advanced (replica)</string>
+    <string name="settings_danmaku_title">Danmaku servers</string>
+    <string name="settings_danmaku_subtitle">Server management, local import, styles</string>
+    <string name="settings_online_subtitle_title">Online subtitles</string>
+    <string name="settings_online_subtitle_subtitle">Subdl / OpenSubtitles / Wyzie / Xunlei</string>
+    <string name="settings_ai_title">AI subtitles &amp; translation</string>
+    <string name="settings_ai_subtitle">Speech-to-text &amp; text translation</string>
+    <string name="settings_download_title">Downloads</string>
+    <string name="settings_download_subtitle">HTTP chunked / HLS</string>
+    <string name="settings_mediainfo_title">Media info</string>
+    <string name="settings_mediainfo_subtitle">Probe media streams</string>
+    <string name="settings_openlist_title">OpenList / Alist service</string>
+    <string name="settings_openlist_subtitle">Embedded http://127.0.0.1:5244</string>
+    <string name="settings_dlna_title">DLNA</string>
+    <string name="settings_dlna_subtitle">Receiver &amp; casting</string>
+    <string name="settings_dandanplay_title">dandanplay credentials</string>
+    <string name="settings_dandanplay_subtitle">Your own AppId / AppSecret</string>
+
+    <!-- Language -->
+    <string name="language_follow_system">Follow system</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_note">Takes effect immediately. Settings and the navigation rail support Chinese/English switching; other pages remain in Chinese for now.</string>
+    <string name="language_applied">Language switched</string>
+
+    <!-- PRO -->
+    <string name="pro_hero_subtitle">One-time purchase unlocks everything</string>
+    <string name="pro_benefit_1">Customizable player layout &amp; gestures</string>
+    <string name="pro_benefit_2">Private folders &amp; wallpaper themes</string>
+    <string name="pro_benefit_3">Media library streaming (Jellyfin / Emby / Plex)</string>
+    <string name="pro_benefit_4">Frame interpolation, HDR Toys &amp; Anime4K</string>
+    <string name="pro_benefit_5">Advanced danmaku &amp; online subtitle features</string>
+    <string name="pro_note">Replica note: all features above are already available in this replica. Google Play Billing is not integrated, there is no real purchase, and no purchase items from the original app are reused.</string>
+    <string name="pro_buy">Buy now</string>
+    <string name="pro_restore">Restore purchase</string>
+    <string name="pro_billing_unavailable">Play Billing is not integrated in this replica</string>
+
+    <!-- Music widgets -->
+    <string name="widget_name_big">Music Big</string>
+    <string name="widget_desc_big">Big local music widget</string>
+    <string name="widget_name_medium">Music Medium</string>
+    <string name="widget_desc_medium">Medium local music widget</string>
+    <string name="widget_name_small">Music Small</string>
+    <string name="widget_desc_small">Small local music widget</string>
+    <string name="widget_name_tiny">Music Tiny</string>
+    <string name="widget_desc_tiny">Tiny local music widget</string>
+    <string name="widget_name_compact">Music Compact</string>
+    <string name="widget_desc_compact">Compact local music widget</string>
+    <string name="widget_name_md3">Music MD3</string>
+    <string name="widget_desc_md3">MD3 local music widget</string>
+    <string name="widget_name_card">Music Card</string>
+    <string name="widget_desc_card">Card local music widget</string>
+    <string name="widget_name_text">Music Text</string>
+    <string name="widget_desc_text">Text local music widget</string>
+    <string name="widget_name_circle">Music Circle</string>
+    <string name="widget_desc_circle">Circle local music widget</string>
+    <string name="widget_name_classic">Music Classic</string>
+    <string name="widget_desc_classic">Classic local music widget</string>
+    <string name="widget_name_retro_big">Music RetroBig</string>
+    <string name="widget_desc_retro_big">RetroBig local music widget</string>
+    <string name="widget_name_retro_small">Music RetroSmall</string>
+    <string name="widget_desc_retro_small">RetroSmall local music widget</string>
+    <string name="widget_name_dial">Music Dial</string>
+    <string name="widget_desc_dial">Dial local music widget</string>
+    <string name="widget_name_poster">Music Poster</string>
+    <string name="widget_desc_poster">Poster local music widget</string>
+    <string name="widget_name_vinyl">Music Vinyl</string>
+    <string name="widget_desc_vinyl">Vinyl local music widget</string>
+    <string name="widget_name_immersive">Music Immersive</string>
+    <string name="widget_desc_immersive">Immersive local music widget</string>
+    <string name="widget_placeholder">Not playing</string>
+</resources>
