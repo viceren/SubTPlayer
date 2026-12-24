@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.SlowMotionVideo
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
@@ -419,6 +420,7 @@ class PlayerActivity : ComponentActivity() {
                 var showBookmarks by remember { mutableStateOf(false) }
                 var bookmarks by remember { mutableStateOf<List<UiPreferences.Bookmark>>(emptyList()) }
                 var showClip by remember { mutableStateOf(false) }
+                var showEqualizer by remember { mutableStateOf(false) }
                 var clipRunning by remember { mutableStateOf(false) }
                 var clipStartText by remember { mutableStateOf("") }
                 var clipEndText by remember { mutableStateOf("") }
@@ -817,6 +819,13 @@ class PlayerActivity : ComponentActivity() {
                                 tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
                                 showTracks = true
                             },
+                            PlayerToolId.EQUALIZER.id to PlayerTool(
+                                id = PlayerToolId.EQUALIZER.id,
+                                icon = Icons.Filled.Equalizer,
+                                label = PlayerToolId.EQUALIZER.label
+                            ) {
+                                showEqualizer = true
+                            },
                             PlayerToolId.SUBTITLE.id to PlayerTool(
                                 id = PlayerToolId.SUBTITLE.id,
                                 icon = Icons.Filled.Subtitles,
@@ -930,6 +939,35 @@ class PlayerActivity : ComponentActivity() {
                         val tools = orderedIds.mapNotNull { id ->
                             if (id in toolDisabled) null else toolMap[id]
                         }
+                        // 从 mpv 读取媒体信息，生成原版标题下方的画质标签行
+                        val codecBadges = listOf(
+                            runCatching {
+                                val w = MPVLib.getPropertyInt("video-params/w")
+                                val h = MPVLib.getPropertyInt("video-params/h")
+                                if (w != null && h != null && w > 0 && h > 0)
+                                    if (h >= 2160) "4K" else if (h >= 1440) "1440p" else if (h >= 1080) "1080p" else if (h >= 720) "720p" else "${h}p"
+                                else null
+                            }.getOrNull(),
+                            runCatching {
+                                val c = MPVLib.getPropertyString("video-codec").orEmpty()
+                                when {
+                                    c.contains("hevc", true) || c.contains("h265", true) -> "H.265"
+                                    c.contains("av1", true) -> "AV1"
+                                    c.contains("h264", true) -> "H.264"
+                                    else -> null
+                                }
+                            }.getOrNull(),
+                            runCatching {
+                                val c = MPVLib.getPropertyString("audio-codec-name").orEmpty()
+                                when {
+                                    c.contains("aac", true) -> "AAC"
+                                    c.contains("ac3", true) || c.contains("eac3", true) -> "Dolby"
+                                    c.contains("flac", true) -> "FLAC"
+                                    else -> null
+                                }
+                            }.getOrNull(),
+                            runCatching { MPVLib.getPropertyInt("audio-params/channel-count") }.getOrNull()?.let { "$it.0" }
+                        ).filterNotNull()
                         PlayerControlsOverlay(
                             index = curIndex,
                             total = playlist.size,
@@ -940,6 +978,7 @@ class PlayerActivity : ComponentActivity() {
                             tools = tools,
                             controlScale = controlScale / 100f,
                             showPrevNext = enablePrevNextNavPref,
+                            codecBadges = codecBadges,
                             onBack = { finish() },
                             onSeek = { seconds -> view?.seekTo(seconds) },
                             onPrev = { switchTo(curIndex - 1) },
@@ -1121,6 +1160,15 @@ class PlayerActivity : ComponentActivity() {
                                 }
                             },
                             onDismiss = { if (!clipRunning) showClip = false }
+                        )
+                    }
+
+                    if (!pipMode && showEqualizer) {
+                        EqualizerDialog(
+                            onBass = { v -> runCatching { MPVLib.setPropertyString("af", "lavfi=[equalizer=f=100:width_type=o:w=1:g=$v]") } },
+                            onTreble = { v -> runCatching { MPVLib.setPropertyString("af", "lavfi=[equalizer=f=4000:width_type=o:w=1:g=$v]") } },
+                            onReset = { runCatching { MPVLib.setPropertyString("af", "") } },
+                            onDismiss = { showEqualizer = false }
                         )
                     }
                 }
@@ -1374,6 +1422,7 @@ private fun PlayerControlsOverlay(
     tools: List<PlayerTool>,
     controlScale: Float = 1f,
     showPrevNext: Boolean = true,
+    codecBadges: List<String> = emptyList(),
     onBack: () -> Unit,
     onSeek: (Double) -> Unit,
     onPrev: () -> Unit,
@@ -1409,6 +1458,18 @@ private fun PlayerControlsOverlay(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+        }
+        // 原版标题下方的画质标签行：分辨率 / HDR / 编码 / 音频 / 位深 / 声道
+        if (codecBadges.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(start = 48.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                codecBadges.forEach { badge ->
+                    Text(badge, color = Color(0xFFD0D6E8), fontSize = 14.sp)
+                }
+            }
         }
         Spacer(Modifier.weight(1f))
         Row(
@@ -1551,4 +1612,44 @@ private fun formatClock(seconds: Double): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+/** 简易均衡器弹窗：高音/低音增益（通过 mpv lavfi equalizer 滤镜实时生效）。 */
+@Composable
+private fun EqualizerDialog(
+    onBass: (Float) -> Unit,
+    onTreble: (Float) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var bass by remember { mutableFloatStateOf(0f) }
+    var treble by remember { mutableFloatStateOf(0f) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("均衡器", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("低音 ${String.format(Locale.US, "%+.1f", bass)} dB", color = Color(0xFFD0D6E8), fontSize = 14.sp)
+                androidx.compose.material3.Slider(
+                    value = bass, onValueChange = { bass = it; onBass(it) },
+                    valueRange = -12f..12f, steps = 24
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("高音 ${String.format(Locale.US, "%+.1f", treble)} dB", color = Color(0xFFD0D6E8), fontSize = 14.sp)
+                androidx.compose.material3.Slider(
+                    value = treble, onValueChange = { treble = it; onTreble(it) },
+                    valueRange = -12f..12f, steps = 24
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { bass = 0f; treble = 0f; onReset(); onDismiss() }) {
+                Text("重置", color = Color(0xFFBCCAFB))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFFBCCAFB)) }
+        },
+        containerColor = Color(0xFF1E1E24)
+    )
 }

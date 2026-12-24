@@ -10,6 +10,7 @@ enum class PlayerToolId(val id: String, val label: String) {
     CAST("cast", "投屏"),
     HDR("hdr", "HDR 屏幕输出"),
     AUDIO("audio", "音轨"),
+    EQUALIZER("equalizer", "均衡器"),
     SUBTITLE("subtitle", "字幕"),
     BOOKMARK("bookmark", "书签"),
     SPEED("speed", "播放速度"),
