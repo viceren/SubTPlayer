@@ -26,15 +26,25 @@ object AppIconManager {
 
     fun applyVariant(context: Context, variant: String) {
         val pm = context.packageManager
+        // 先启用目标入口，再禁用其余入口，避免出现零启动入口的瞬间导致当前界面被系统关闭
+        runCatching {
+            pm.setComponentEnabledSetting(
+                component(context, variant),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
         for (v in variants) {
-            val state = if (v == variant) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
+            if (v == variant) continue
             runCatching {
-                pm.setComponentEnabledSetting(component(context, v), state, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(component(context, v), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
             }
+        }
+        // 经新的启动入口重新进入应用（当前 MainActivity 组件可能已被禁用）
+        runCatching {
+            val intent = pm.getLaunchIntentForPackage(context.packageName)
+            intent?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            if (intent != null) context.startActivity(intent)
         }
     }
 }
