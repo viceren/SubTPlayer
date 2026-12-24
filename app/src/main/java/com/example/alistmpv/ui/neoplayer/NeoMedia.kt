@@ -24,11 +24,12 @@ data class NeoVideo(
 
 /** 视频 Tab 文件夹排序方式（对应原版右上「排序」图标）。 */
 enum class NeoVideoSort(val label: String) {
-    RECENT("最近添加"),
-    NAME_ASC("名称 A → Z"),
-    NAME_DESC("名称 Z → A"),
+    NAME_ASC("标题 A → Z"),
+    NAME_DESC("标题 Z → A"),
+    DATE_DESC("日期（最新）"),
+    SIZE_DESC("大小（最大）"),
     COUNT_DESC("视频数量最多"),
-    SIZE_DESC("占用空间最大")
+    RECENT("最近添加")
 }
 
 data class NeoFolder(
@@ -112,7 +113,7 @@ fun groupNeoVideos(videos: List<NeoVideo>, sort: NeoVideoSort = NeoVideoSort.REC
         NeoFolder(bucketId, first.bucketName, path, list)
     }
     return when (sort) {
-        NeoVideoSort.RECENT -> folders.sortedByDescending { f -> f.videos.maxOfOrNull { it.dateModified } ?: 0L }
+        NeoVideoSort.DATE_DESC, NeoVideoSort.RECENT -> folders.sortedByDescending { f -> f.videos.maxOfOrNull { it.dateModified } ?: 0L }
         NeoVideoSort.NAME_ASC -> folders.sortedBy { it.name.lowercase() }
         NeoVideoSort.NAME_DESC -> folders.sortedByDescending { it.name.lowercase() }
         NeoVideoSort.COUNT_DESC -> folders.sortedByDescending { it.videos.size }

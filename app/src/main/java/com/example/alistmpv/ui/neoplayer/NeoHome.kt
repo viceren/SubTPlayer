@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -311,7 +312,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
     val hiddenBuckets by uiPrefs.privacyHiddenBuckets.collectAsState(initial = emptySet())
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf(NeoVideoSort.RECENT) }
+    var sortMode by remember { mutableStateOf(NeoVideoSort.NAME_ASC) }
     var showSort by remember { mutableStateOf(false) }
     // 隐私文件夹内的视频从首页过滤掉；搜索按文件名/文件夹名/路径过滤；按所选方式排序文件夹
     val folders = remember(videos, hiddenBuckets, query, sortMode) {
@@ -349,19 +350,41 @@ fun VideosTab(onOpenSettings: () -> Unit) {
             NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
         }
         if (searchOpen && openFolder == null) {
+            // 对齐原版 NeoPlayer：搜索模式用整行圆角胶囊搜索栏替换标题栏
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("搜索视频或文件夹", fontSize = 15.sp, color = NeoColors.textSecondary) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(76.dp)
+                        .clip(RoundedCornerShape(38.dp))
+                        .background(NeoColors.badge)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { query = ""; searchOpen = false }) {
+                            Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.iconTint)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, color = NeoColors.textDark),
+                            decorationBox = { inner ->
+                                if (query.isEmpty()) {
+                                    Text("搜索视频...", fontSize = 22.sp, color = NeoColors.textSecondary)
+                                }
+                                inner()
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
                 NeoTopIcon(Icons.Filled.Close, "清空搜索") {
                     query = ""
                     searchOpen = false
@@ -438,43 +461,102 @@ fun VideosTab(onOpenSettings: () -> Unit) {
     }
 
     if (showSort) {
-        AlertDialog(
-            onDismissRequest = { showSort = false },
-            title = { Text("排序方式", color = NeoColors.title, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    NeoVideoSort.entries.forEach { mode ->
-                        val selected = mode == sortMode
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) NeoColors.navSelected else Color.Transparent)
-                                .clickable {
-                                    sortMode = mode
-                                    showSort = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+        // 对齐原版「排序和视图选项」弹窗：排序方式（标题/日期/大小 + A-Z/Z-A）、视图模式、布局
+        Dialog(onDismissRequest = { showSort = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(NeoColors.bg)
+                    .padding(horizontal = 18.dp, vertical = 18.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text("排序和视图选项", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
+                Spacer(Modifier.height(18.dp))
+                Text("排序方式", fontSize = 18.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(10.dp))
+                val sortKeys = listOf(
+                    Triple("标题", NeoVideoSort.NAME_ASC, NeoVideoSort.NAME_DESC),
+                    Triple("日期", NeoVideoSort.DATE_DESC, NeoVideoSort.DATE_DESC),
+                    Triple("大小", NeoVideoSort.SIZE_DESC, NeoVideoSort.SIZE_DESC)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    sortKeys.forEach { (label, asc, _) ->
+                        val active = sortMode == asc || (asc == NeoVideoSort.DATE_DESC && sortMode == NeoVideoSort.DATE_DESC)
+                        Column(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                .background(if (active) NeoColors.navSelected else NeoColors.badge)
+                                .clickable { sortMode = asc }
+                                .padding(vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                mode.label,
-                                fontSize = 16.sp,
-                                color = if (selected) NeoColors.title else NeoColors.textDark,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (selected) Text("✓", fontSize = 16.sp, color = NeoColors.title)
+                            Text(label.first().toString(), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                                color = if (active) NeoColors.title else NeoColors.iconTint)
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, fontSize = 16.sp, color = NeoColors.textDark)
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSort = false }) { Text("取消", color = NeoColors.title) }
-            },
-            containerColor = NeoColors.bg
-        )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
+                ) {
+                    val asc = sortMode in listOf(NeoVideoSort.NAME_ASC, NeoVideoSort.DATE_DESC, NeoVideoSort.SIZE_DESC, NeoVideoSort.RECENT)
+                    Box(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                            .background(if (asc) NeoColors.navSelected else Color.Transparent)
+                            .clickable {
+                                sortMode = when (sortMode) {
+                                    NeoVideoSort.NAME_DESC -> NeoVideoSort.NAME_ASC
+                                    else -> NeoVideoSort.NAME_ASC
+                                }
+                            }.padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("∧  A-Z", fontSize = 18.sp, color = NeoColors.textDark) }
+                    Box(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                            .background(if (!asc) NeoColors.navSelected else Color.Transparent)
+                            .clickable { sortMode = NeoVideoSort.NAME_DESC }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("∨  Z-A", fontSize = 18.sp, color = NeoColors.textDark) }
+                }
+                Spacer(Modifier.height(22.dp))
+                Text("视图模式", fontSize = 18.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
+                ) {
+                    listOf("文件夹", "树形", "文件").forEachIndexed { i, t ->
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .background(if (i == 0) NeoColors.navSelected else Color.Transparent)
+                                .clickable { }.padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Text("布局", fontSize = 18.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
+                ) {
+                    listOf("列表", "网格").forEachIndexed { i, t ->
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .background(if (i == 0) NeoColors.navSelected else Color.Transparent)
+                                .clickable { }.padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
     }
 }
 
