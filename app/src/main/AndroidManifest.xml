@@ -29,9 +29,16 @@
 
         <activity
             android:name=".MainActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <activity
+            android:name=".LaunchActivity"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -41,7 +48,7 @@
         <!-- 应用图标变体（设置 → 外观 → 应用图标；默认禁用，切换时启用对应别名并禁用其余） -->
         <activity-alias
             android:name=".MainActivityOcean"
-            android:targetActivity=".MainActivity"
+            android:targetActivity=".LaunchActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_ocean"
@@ -53,7 +60,7 @@
         </activity-alias>
         <activity-alias
             android:name=".MainActivityMint"
-            android:targetActivity=".MainActivity"
+            android:targetActivity=".LaunchActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_mint"
@@ -65,7 +72,7 @@
         </activity-alias>
         <activity-alias
             android:name=".MainActivityPeach"
-            android:targetActivity=".MainActivity"
+            android:targetActivity=".LaunchActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_peach"
@@ -77,7 +84,7 @@
         </activity-alias>
         <activity-alias
             android:name=".MainActivityDark"
-            android:targetActivity=".MainActivity"
+            android:targetActivity=".LaunchActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_dark"

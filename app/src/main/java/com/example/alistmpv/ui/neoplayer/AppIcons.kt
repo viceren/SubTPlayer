@@ -21,7 +21,7 @@ object AppIconManager {
         "mint" -> ComponentName(context, "com.example.alistmpv.MainActivityMint")
         "peach" -> ComponentName(context, "com.example.alistmpv.MainActivityPeach")
         "dark" -> ComponentName(context, "com.example.alistmpv.MainActivityDark")
-        else -> ComponentName(context, "com.example.alistmpv.MainActivity")
+        else -> ComponentName(context, "com.example.alistmpv.LaunchActivity")
     }
 
     fun applyVariant(context: Context, variant: String) {
@@ -40,11 +40,6 @@ object AppIconManager {
                 pm.setComponentEnabledSetting(component(context, v), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
             }
         }
-        // 经新的启动入口重新进入应用（当前 MainActivity 组件可能已被禁用）
-        runCatching {
-            val intent = pm.getLaunchIntentForPackage(context.packageName)
-            intent?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            if (intent != null) context.startActivity(intent)
-        }
+        // 所有别名指向 LaunchActivity 跳板，运行中的 MainActivity 不受别名开关影响，无需重启应用
     }
 }
