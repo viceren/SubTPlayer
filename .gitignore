@@ -11,3 +11,6 @@ local.properties
 test-media/
 *.png
 test-flower.mp4
+
+# 原生库由上游源码在 CI/本地构建生成，不随源码仓库分发
+app/src/main/jniLibs/
