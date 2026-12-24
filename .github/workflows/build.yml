@@ -55,6 +55,11 @@ jobs:
       - name: Build dependencies and mpv (arm64)
         working-directory: mpv-android/buildscripts
         run: |
+          # mbedtls 3.6.8 仅在 SHARED=1 时加 -fPIC，静态库链接进 libmpv.so 会报
+          # R_AARCH64_ADR_PREL_PG_HI21 relocation 错误，这里显式补上 -fPIC。
+          sed -i 's/^make "${opts\[@\]}" -j\$cores no_test/make "${opts[@]}" -j"$cores" CFLAGS="-fPIC -O2" no_test/' deps/mbedtls.sh
+          sed -i 's/^make "${opts\[@\]}" DESTDIR/make "${opts[@]}" CFLAGS="-fPIC -O2" DESTDIR/' deps/mbedtls.sh
+          grep -n 'CFLAGS="-fPIC' deps/mbedtls.sh
           if [ ! -s prefix/arm64/lib/libmpv.so ]; then
             ./buildall.sh --arch arm64 --only-deps mpv
           fi
@@ -115,13 +120,16 @@ jobs:
           chmod +x *.sh
           ./init_web.sh
           ./init_gomobile.sh
-          (cd .. && go get -tool golang.org/x/mobile/cmd/gobind && go mod edit -replace github.com/djherbis/times@v1.6.0=github.com/jing332/times@latest)
+          (cd .. && go mod edit -replace github.com/djherbis/times@v1.6.0=github.com/jing332/times@latest && go get -tool golang.org/x/mobile/cmd/gobind && go get golang.org/x/mobile/bind)
 
       - name: Build openlistlib AAR (arm64)
         working-directory: openlist-mobile/openlist-lib/scripts
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-        run: ./gobind.sh debug
+        run: |
+          grep -n 'golang.org/x/mobile' ../go.mod
+          go list -e -f '{{.Name}} {{.Error}}' golang.org/x/mobile/bind
+          ./gobind.sh debug
 
       - name: Extract libgojni.so
         run: |
