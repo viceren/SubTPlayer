@@ -147,7 +147,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeoTitle("本地音乐", dropdown = true)
+            NeoTitle(L("本地音乐", "Local Music"), dropdown = true)
             Spacer(Modifier.weight(1f))
             NeoTopIcon(Icons.Filled.Sort, "排序")
             NeoTopIcon(Icons.Filled.MusicOff, "清空")
@@ -301,7 +301,7 @@ private fun EmptyMusic(onScan: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("暂无歌曲", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
         Spacer(Modifier.height(10.dp))
-        Text("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", fontSize = 15.sp, color = NeoColors.textSecondary)
+        Text(L("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", "No local music found. Tap below to rescan your library."), fontSize = 15.sp, color = NeoColors.textSecondary)
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = onScan,
