@@ -5,31 +5,172 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  MPV_ANDROID_COMMIT: 2353421a51399e751780e90ef594dd72f781ef26
+  OPENLIST_MOBILE_COMMIT: 74d1977d2bdcf6d5c6abc03c661486c0bcff1a52
+  OPENLIST_TAG: v4.2.9
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  native-mpv:
+    name: Build libmpv / libplayer from mpv-android source
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
 
-      - name: Install SDK platforms and build-tools
-        run: sdkmanager "platforms;android-37" "platform-tools" "build-tools;37.0.0"
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkgconf libtool ninja-build gperf nasm wget unzip python3-pip
+          sudo pip3 install --break-system-packages meson
 
-      - name: Grant Gradle wrapper execute permission
-        run: chmod +x gradlew
+      - name: Checkout mpv-android
+        run: |
+          git clone https://github.com/mpv-android/mpv-android.git
+          cd mpv-android
+          git checkout "$MPV_ANDROID_COMMIT"
+
+      - name: Cache mpv-android dependency prefix
+        uses: actions/cache@v4
+        with:
+          path: mpv-android/buildscripts/prefix
+          key: mpv-prefix-${{ env.MPV_ANDROID_COMMIT }}-arm64
+
+      - name: Download Android SDK/NDK and dependency sources
+        working-directory: mpv-android/buildscripts
+        env:
+          IN_CI: '1'
+          WGET: 'wget --progress=bar:force'
+        run: |
+          ./include/download-sdk.sh
+          ./include/download-deps.sh
+
+      - name: Build dependencies and mpv (arm64)
+        working-directory: mpv-android/buildscripts
+        run: |
+          if [ ! -s prefix/arm64/lib/libmpv.so ]; then
+            ./buildall.sh --arch arm64 --only-deps mpv
+          fi
+          ./buildall.sh -n --arch arm64 mpv
+
+      - name: Build libplayer.so (ndk-build)
+        working-directory: mpv-android
+        run: |
+          NDK_DIR="$PWD/buildscripts/sdk/android-ndk-r30"
+          PREFIX64="$(realpath buildscripts/prefix/arm64)" \
+            "$NDK_DIR/ndk-build" -C app/src/main -j"$(nproc)"
+          ls -lh app/src/main/libs/arm64-v8a/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-mpv
+          path: mpv-android/app/src/main/libs/arm64-v8a/*.so
+          if-no-files-found: error
+
+  native-openlist:
+    name: Build libgojni.so from OpenList source (gomobile)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout OpenList-Mobile binding
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/OpenListTeam/OpenList-Mobile.git openlist-mobile
+          cd openlist-mobile
+          git sparse-checkout init --cone
+          git sparse-checkout set openlist-lib
+          git checkout "$OPENLIST_MOBILE_COMMIT"
+
+      - name: Clone OpenList source at ${{ env.OPENLIST_TAG }} and merge into binding tree
+        run: |
+          git clone --depth=1 --branch "$OPENLIST_TAG" https://github.com/OpenListTeam/OpenList.git openlist-src
+          cp -a openlist-src/. openlist-mobile/openlist-lib/
+          ls openlist-mobile/openlist-lib/openlistlib | head
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r28c
+
+      - name: Prepare OpenList source + web assets + gomobile
+        working-directory: openlist-mobile/openlist-lib/scripts
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          chmod +x *.sh
+          ./init_web.sh
+          ./init_gomobile.sh
+          (cd .. && go mod edit -replace github.com/djherbis/times@v1.6.0=github.com/jing332/times@latest)
+
+      - name: Build openlistlib AAR (arm64)
+        working-directory: openlist-mobile/openlist-lib/scripts
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: ./gobind.sh debug
+
+      - name: Extract libgojni.so
+        run: |
+          mkdir -p out
+          unzip -o openlist-mobile/android/app/libs/openlistlib.aar 'jni/arm64-v8a/libgojni.so' -d out
+          ls -lh out/jni/arm64-v8a/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-openlist
+          path: out/jni/arm64-v8a/libgojni.so
+          if-no-files-found: error
+
+  build-apk:
+    name: Assemble debug APK
+    needs: [native-mpv, native-openlist]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform 37 and build-tools
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+
+      - name: Download native library artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: native
+          pattern: native-*
+
+      - name: Copy native libraries into jniLibs
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp native/native-mpv/*.so app/src/main/jniLibs/arm64-v8a/
+          cp native/native-openlist/libgojni.so app/src/main/jniLibs/arm64-v8a/
+          ls -lh app/src/main/jniLibs/arm64-v8a/
 
       - name: Build debug APK and run unit tests
-        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

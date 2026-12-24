@@ -216,21 +216,18 @@ class MPVView @JvmOverloads constructor(
     /** 读取 mpv `track-list` 属性，解析为轨道列表（对应原版音轨/字幕选择 UI）。 */
     fun trackList(): List<TrackInfo> {
         if (!mpvCreated || !MPVLib.ensureLoaded()) return emptyList()
-        val node = runCatching { MPVLib.getPropertyNode("track-list") }.getOrNull() ?: return emptyList()
-        val arr = node.asArray() ?: return emptyList()
-        return arr.mapNotNull { t ->
-            val m = t.asMap() ?: return@mapNotNull null
-            fun str(k: String) = m[k]?.asString().orEmpty()
-            fun num(k: String) = (m[k]?.asInt() ?: m[k]?.asDouble()?.toLong())?.toInt() ?: 0
-            fun bool(k: String) = m[k]?.asBoolean() ?: false
+        // 用 track-list/N/... 逐项读取，不依赖 MPVNode 原生回调（兼容上游 mpv-android JNI）
+        val count = runCatching { MPVLib.getPropertyInt("track-list/count") }.getOrNull() ?: 0
+        return (0 until count).mapNotNull { i ->
+            val type = runCatching { MPVLib.getPropertyString("track-list/$i/type") }.getOrNull() ?: return@mapNotNull null
             TrackInfo(
-                id = num("id"),
-                type = str("type"),
-                codec = str("codec"),
-                lang = str("lang"),
-                title = str("title"),
-                selected = bool("selected"),
-                external = bool("external")
+                id = runCatching { MPVLib.getPropertyInt("track-list/$i/id") }.getOrNull() ?: 0,
+                type = type,
+                codec = runCatching { MPVLib.getPropertyString("track-list/$i/codec") }.getOrNull().orEmpty(),
+                lang = runCatching { MPVLib.getPropertyString("track-list/$i/lang") }.getOrNull().orEmpty(),
+                title = runCatching { MPVLib.getPropertyString("track-list/$i/title") }.getOrNull().orEmpty(),
+                selected = runCatching { MPVLib.getPropertyBoolean("track-list/$i/selected") }.getOrNull() ?: false,
+                external = runCatching { MPVLib.getPropertyBoolean("track-list/$i/external") }.getOrNull() ?: false
             )
         }
     }
