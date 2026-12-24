@@ -57,9 +57,9 @@ jobs:
         run: |
           # mbedtls 3.6.8 仅在 SHARED=1 时加 -fPIC，静态库链接进 libmpv.so 会报
           # R_AARCH64_ADR_PREL_PG_HI21 relocation 错误，这里显式补上 -fPIC。
-          sed -i 's/^make "${opts\[@\]}" -j\$cores no_test/make "${opts[@]}" -j"$cores" CFLAGS="-fPIC -O2" no_test/' deps/mbedtls.sh
-          sed -i 's/^make "${opts\[@\]}" DESTDIR/make "${opts[@]}" CFLAGS="-fPIC -O2" DESTDIR/' deps/mbedtls.sh
-          grep -n 'CFLAGS="-fPIC' deps/mbedtls.sh
+          sed -i 's/^make "${opts\[@\]}" -j\$cores no_test/make "${opts[@]}" -j"$cores" CFLAGS="-fPIC -O2" no_test/' scripts/mbedtls.sh
+          sed -i 's/^make "${opts\[@\]}" DESTDIR/make "${opts[@]}" CFLAGS="-fPIC -O2" DESTDIR/' scripts/mbedtls.sh
+          grep -n 'CFLAGS="-fPIC' scripts/mbedtls.sh
           if [ ! -s prefix/arm64/lib/libmpv.so ]; then
             ./buildall.sh --arch arm64 --only-deps mpv
           fi
