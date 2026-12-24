@@ -229,4 +229,19 @@ class ReplicaCoreTest {
         assertEquals("tok-xyz", after.authToken)
         assertEquals("https://plex.tv/link?pin=ABCD1234", plexPinLink("ABCD1234"))
     }
+    /** 本地 .lrc 歌词解析与时间轴定位。 */
+    @Test
+    fun parsesLrcLyrics() {
+        val lrc = "[00:01.50]第一行\n[00:03]第二行\n[00:05.250]第三行\n[ti:标题]"
+        val lines = com.example.alistmpv.music.LocalLyrics.parse(lrc)
+        assertEquals(3, lines.size)
+        assertEquals(1500L, lines[0].timeMs)
+        assertEquals("第一行", lines[0].text)
+        assertEquals(3000L, lines[1].timeMs)
+        assertEquals(5250L, lines[2].timeMs)
+        assertEquals(-1, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 1000L))
+        assertEquals(0, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 1500L))
+        assertEquals(1, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 4000L))
+        assertEquals(2, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 99999L))
+    }
 }

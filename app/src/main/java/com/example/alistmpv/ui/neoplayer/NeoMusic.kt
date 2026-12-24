@@ -205,6 +205,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 12.dp, bottom = 12.dp, top = 4.dp)
+                .clickable { com.example.alistmpv.music.MusicPlayerActivity.start(context) }
                 .height(66.dp)
                 .shadow(6.dp, RoundedCornerShape(33.dp))
                 .clip(RoundedCornerShape(33.dp))
