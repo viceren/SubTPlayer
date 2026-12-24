@@ -379,8 +379,25 @@ private fun SettingsSub(
                     val vertOn by uiPrefs.gestureVertical.collectAsState(initial = true)
                     val dblOn by uiPrefs.gestureDoubleTap.collectAsState(initial = true)
                     val lpOn by uiPrefs.gestureLongPress.collectAsState(initial = true)
-                    InfoText("播放器画面手势：单击显示/隐藏控件、双击播放/暂停、左右滑动寻道、左半屏上下滑动调亮度、右半屏上下滑动调音量、长按 2 倍速。")
-                    SwitchRow("滑动寻道", "左右滑动快进/快退，松手生效", seekOn) { scope.launch { uiPrefs.setGestureSeek(it) } }
+                    val sensitivity by uiPrefs.seekSensitivity.collectAsState(initial = 16)
+                    val showBar by uiPrefs.showSeekBarOnSwipe.collectAsState(initial = true)
+                    val negBri by uiPrefs.allowNegativeBrightness.collectAsState(initial = false)
+                    val swapped by uiPrefs.swapVolumeBrightness.collectAsState(initial = false)
+                    val sliderWidth by uiPrefs.sliderWidthDp.collectAsState(initial = 15)
+                    SectionLabel("滑动与调节")
+                    SwitchRow("左右滑动以快进/快退", "左右滑动屏幕以向前或向后跳转播放进度", seekOn) { scope.launch { uiPrefs.setGestureSeek(it) } }
+                    ActionRow("左右滑动灵敏度", "当前: $sensitivity/100 (${if (sensitivity < 34) "低" else if (sensitivity < 67) "中" else "高"})") {
+                        scope.launch { uiPrefs.setSeekSensitivity(if (sensitivity >= 100) 1 else sensitivity + 8) }
+                    }
+                    SwitchRow("滑动快进/快退时显示进度条", "在左右滑动快进或快退时自动弹出进度条", showBar) { scope.launch { uiPrefs.setShowSeekBarOnSwipe(it) } }
+                    SectionLabel("亮度手势")
+                    SwitchRow("允许负亮度", "垂直下滑时允许低于屏幕最低亮度，通过压暗画面进一步降低观影亮度", negBri) { scope.launch { uiPrefs.setAllowNegativeBrightness(it) } }
+                    SectionLabel("音量手势")
+                    SwitchRow("交换音量与亮度滑块", "左右半屏对调", swapped) { scope.launch { uiPrefs.setSwapVolumeBrightness(it) } }
+                    ActionRow("音量与亮度滑块宽度", "${sliderWidth}dp") {
+                        scope.launch { uiPrefs.setSliderWidthDp(if (sliderWidth >= 40) 8 else sliderWidth + 3) }
+                    }
+                    SectionLabel("其他手势（复刻版）")
                     SwitchRow("亮度 / 音量滑动", "左半屏调亮度，右半屏调音量", vertOn) { scope.launch { uiPrefs.setGestureVertical(it) } }
                     SwitchRow("双击播放/暂停", "双击画面切换暂停状态", dblOn) { scope.launch { uiPrefs.setGestureDoubleTap(it) } }
                     SwitchRow("长按 2x 倍速", "按住画面临时以 2 倍速播放", lpOn) { scope.launch { uiPrefs.setGestureLongPress(it) } }
@@ -389,18 +406,35 @@ private fun SettingsSub(
                     val theme by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
                     val tls by advanced.tlsVerify.collectAsState(initial = true)
                     val verbose by advanced.verboseLogging.collectAsState(initial = false)
-                    ActionRow("壁纸主题", "预设渐变 / 相册图片") { onOpenWallpaper() }
-                    ActionRow("主题", theme.name) {
+                    val wallpaper by uiPrefs.wallpaper.collectAsState(initial = "default")
+                    SectionLabel("主题")
+                    ActionRow("深色模式", if (theme == ThemeMode.DARK) "深色" else "浅色") {
                         scope.launch {
-                            advanced.setTheme(
-                                when (theme) {
-                                    ThemeMode.LIGHT -> ThemeMode.DARK
-                                    ThemeMode.DARK -> ThemeMode.SYSTEM
-                                    ThemeMode.SYSTEM -> ThemeMode.LIGHT
-                                }
-                            )
+                            advanced.setTheme(if (theme == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK)
                         }
                     }
+                    ActionRow("应用主题", when (theme) {
+                        ThemeMode.SYSTEM -> "当前：动态"
+                        ThemeMode.LIGHT -> "当前：浅色"
+                        ThemeMode.DARK -> "当前：深色"
+                    }) {
+                        scope.launch {
+                            advanced.setTheme(when (theme) {
+                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
+                                ThemeMode.LIGHT -> ThemeMode.DARK
+                                ThemeMode.DARK -> ThemeMode.SYSTEM
+                            })
+                        }
+                    }
+                    ActionRow("应用图标", "切换经典定制与 24 款炫酷典藏图标") { onMessage("复刻版仅提供单一应用图标") }
+                    SwitchRow("AMOLED 纯黑模式", "在深色主题中使用纯黑背景", theme == ThemeMode.DARK) {
+                        scope.launch { advanced.setTheme(if (it) ThemeMode.DARK else ThemeMode.SYSTEM) }
+                    }
+                    ActionRow("表现力布局风格", "当前：极简纯平") { onMessage("仅支持极简纯平风格") }
+                    ActionRow("应用界面缩放", "调整主界面卡片、列表与文字的显示比例（100%）") { onMessage("界面缩放固定 100%") }
+                    SectionLabel("壁纸")
+                    ActionRow("壁纸", if (wallpaper == "default") "无" else wallpaper) { onOpenWallpaper() }
+                    SectionLabel("文件浏览器")
                     SwitchRow("TLS 校验", if (tls) "开启" else "关闭", tls) { scope.launch { advanced.setTlsVerify(it) } }
                     SwitchRow("详细日志", "msg-level=all=v", verbose) { scope.launch { advanced.setVerboseLogging(it) } }
                 }
@@ -429,11 +463,67 @@ private fun SettingsSub(
                 "播放器" -> {
                     val vo by decoderPrefs.vo.collectAsState(initial = "gpu")
                     val hwdec by decoderPrefs.hwdec.collectAsState(initial = "mediacodec")
-                    val cacheEnabled by playerPrefs.cacheEnabled.collectAsState(initial = false)
-                    val hrSeek by playerPrefs.hrSeek.collectAsState(initial = true)
+                    val orientation by uiPrefs.playerOrientation.collectAsState(initial = "跟随视频")
+                    val saveProgress by uiPrefs.saveProgressOnExit.collectAsState(initial = true)
+                    val resumeHint by uiPrefs.showResumeFromStartHint.collectAsState(initial = true)
+                    val closeOnEnd by uiPrefs.closeOnPlaybackEnd.collectAsState(initial = false)
+                    val autoNext by uiPrefs.autoPlayNext.collectAsState(initial = true)
+                    val prevNext by uiPrefs.enablePrevNextNav.collectAsState(initial = true)
+                    val rememberBri by uiPrefs.rememberBrightness.collectAsState(initial = true)
+                    val autoPip by uiPrefs.autoPip.collectAsState(initial = false)
+                    val showSeekTime by uiPrefs.showSeekTime.collectAsState(initial = true)
+                    val showTimeSwipe by uiPrefs.showTimeOnHorizontalSwipe.collectAsState(initial = true)
+                    val hrSeek by uiPrefs.useHrSeek.collectAsState(initial = true)
+                    val seekStep by uiPrefs.seekStepSeconds.collectAsState(initial = 90)
+                    val cacheEnabled by uiPrefs.enableCacheConfig.collectAsState(initial = false)
+                    val defaultCache by uiPrefs.useDefaultCachePolicy.collectAsState(initial = true)
+                    val skipIntro by uiPrefs.skipIntroSeconds.collectAsState(initial = 0)
+                    val skipOutro by uiPrefs.skipOutroSeconds.collectAsState(initial = 0)
+                    val controlSize by uiPrefs.playerControlSize.collectAsState(initial = 100)
                     val hdrOn by advanced.enableHdrToys.collectAsState(initial = false)
                     val anime4kOn by advanced.enableAnime4k.collectAsState(initial = false)
                     val frcOn by advanced.enableFrc.collectAsState(initial = false)
+
+                    SectionLabel("通用")
+                    ActionRow("方向", orientation) {
+                        val next = when (orientation) {
+                            "跟随视频" -> "横屏"
+                            "横屏" -> "竖屏"
+                            "竖屏" -> "自动"
+                            else -> "跟随视频"
+                        }
+                        scope.launch { uiPrefs.setPlayerOrientation(next) }
+                    }
+                    SwitchRow("退出时保存进度", "退出播放器时记录当前播放位置", saveProgress) { scope.launch { uiPrefs.setSaveProgressOnExit(it) } }
+                    SwitchRow("续播时显示从头播放提示", "自动续播历史进度时显示快捷胶囊", resumeHint) { scope.launch { uiPrefs.setShowResumeFromStartHint(it) } }
+                    SwitchRow("播放结束后关闭", "播放结束后直接退出播放器", closeOnEnd) { scope.launch { uiPrefs.setCloseOnPlaybackEnd(it) } }
+                    SwitchRow("自动播放下一个视频", "当前视频结束后自动播放下一个视频", autoNext) { scope.launch { uiPrefs.setAutoPlayNext(it) } }
+                    SwitchRow("启用上一个/下一个导航", "为文件夹中的所有视频显示上一个/下一个按钮", prevNext) { scope.launch { uiPrefs.setEnablePrevNextNav(it) } }
+                    SwitchRow("记住显示亮度", "记住上次播放时的屏幕亮度", rememberBri) { scope.launch { uiPrefs.setRememberBrightness(it) } }
+                    SwitchRow("自动画中画", "按下主页或返回键时自动进入画中画模式", autoPip) { scope.launch { uiPrefs.setAutoPip(it) } }
+                    ActionRow("画中画模式", if (autoPip) "自动" else "手动") { scope.launch { uiPrefs.setAutoPip(!autoPip) } }
+
+                    SectionLabel("控制与寻道")
+                    SwitchRow("显示快进/快退时间", "拖动时显示目标时间", showSeekTime) { scope.launch { uiPrefs.setShowSeekTime(it) } }
+                    SwitchRow("水平滑动时显示时间", "滑动寻道时显示进度时间", showTimeSwipe) { scope.launch { uiPrefs.setShowTimeOnHorizontalSwipe(it) } }
+                    SwitchRow("使用精确搜索", "hr-seek 精确定位", hrSeek) { scope.launch { uiPrefs.setUseHrSeek(it) } }
+                    ActionRow("自定义快进时长", "单次向前跳过的时长 ($seekStep s)") {
+                        scope.launch { uiPrefs.setSeekStepSeconds(if (seekStep >= 300) 10 else seekStep + 10) }
+                    }
+                    SectionLabel("缓存")
+                    SwitchRow("启用缓存配置", "使用 demuxer 缓存", cacheEnabled) { scope.launch { uiPrefs.setEnableCacheConfig(it) } }
+                    SwitchRow("使用默认缓存策略", if (defaultCache) "默认" else "自定义", defaultCache) { scope.launch { uiPrefs.setUseDefaultCachePolicy(it) } }
+                    SectionLabel("片头片尾设置")
+                    ActionRow("跳过片头", "当前：$skipIntro 秒") {
+                        scope.launch { uiPrefs.setSkipIntroSeconds(if (skipIntro >= 60) 0 else skipIntro + 5) }
+                    }
+                    ActionRow("跳过片尾", "当前：$skipOutro 秒") {
+                        scope.launch { uiPrefs.setSkipOutroSeconds(if (skipOutro >= 60) 0 else skipOutro + 5) }
+                    }
+                    ActionRow("播放器控件大小", "$controlSize%（75%–150%）") {
+                        scope.launch { uiPrefs.setPlayerControlSize(if (controlSize >= 150) 75 else controlSize + 25) }
+                    }
+                    SectionLabel("解码与画质（复刻版）")
                     ActionRow("视频输出 vo", vo) {
                         scope.launch { decoderPrefs.setVo(if (vo == "gpu") "mediacodec_embed" else "gpu") }
                     }
@@ -447,13 +537,11 @@ private fun SettingsSub(
                             decoderPrefs.setHwdec(next)
                         }
                     }
-                    SwitchRow("缓存", "demuxer 缓存", cacheEnabled) { scope.launch { playerPrefs.setCacheEnabled(it) } }
-                    SwitchRow("精确 seek", "hr-seek", hrSeek) { scope.launch { playerPrefs.setHrSeek(it) } }
                     SwitchRow("HDR Toys", "HDR 色调映射 shader", hdrOn) { scope.launch { advanced.setEnableHdrToys(it) } }
                     SwitchRow("Anime4K", "动画超分 shader（B+ 均衡）", anime4kOn) { scope.launch { advanced.setEnableAnime4k(it) } }
                     SwitchRow(
                         "FRC 运动补帧",
-                        if (live.alist.mpv.ui.player.frc.FrcNativeBridge.isAvailable) "libmpvex_frc 已加载" else "libmpvex_frc 未加载",
+                        if (live.alist.mpv.ui.player.frc.FrcNativeBridge.isAvailable) "libmpvex_frc 已加载" else "libmpvex_frc 不可用（纯源码构建不含）",
                         frcOn
                     ) { scope.launch { advanced.setEnableFrc(it) } }
                 }
@@ -513,6 +601,17 @@ private fun SettingsSub(
             }
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = NeoColors.title,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
+    )
 }
 
 @Composable

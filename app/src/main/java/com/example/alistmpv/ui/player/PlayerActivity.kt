@@ -169,6 +169,10 @@ class PlayerActivity : ComponentActivity() {
     @Volatile
     private var allowAutoPip: Boolean = false
 
+    /** 自定义快进时长（秒）。 */
+    @Volatile
+    private var customSeekStepSec: Int = 90
+
     /** 是否处于画中画（PiP）模式。 */
     private var pipMode by mutableStateOf(false)
 
@@ -241,7 +245,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        stateSaver.flush()
+        if (runBlocking { uiPreferences.saveProgressOnExit.first() }) stateSaver.flush()
         super.onStop()
     }
 
@@ -254,8 +258,8 @@ class PlayerActivity : ComponentActivity() {
                     v.command("cycle", "pause")
                     return true
                 }
-                KeyEvent.KEYCODE_DPAD_LEFT -> { v.seekBy(-10.0); return true }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { v.seekBy(10.0); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { v.seekBy(-customSeekStepSec.toDouble()); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { v.seekBy(customSeekStepSec.toDouble()); return true }
             }
         }
         return super.onKeyDown(keyCode, event)
@@ -338,6 +342,31 @@ class PlayerActivity : ComponentActivity() {
                 var shuffle by remember { mutableStateOf(false) }
                 var zoomIdx by remember { mutableIntStateOf(0) }
                 var speedNow by remember { mutableStateOf(speed) }
+                val ui = uiPreferences
+                val controlScale by ui.playerControlSize.collectAsState(initial = 100)
+                val autoPlayNextPref by ui.autoPlayNext.collectAsState(initial = true)
+                val closeOnEndPref by ui.closeOnPlaybackEnd.collectAsState(initial = false)
+                val enablePrevNextNavPref by ui.enablePrevNextNav.collectAsState(initial = true)
+                val autoPipPref by ui.autoPip.collectAsState(initial = false)
+                val seekStepPref by ui.seekStepSeconds.collectAsState(initial = 90)
+                val skipIntroSec by ui.skipIntroSeconds.collectAsState(initial = 0)
+                val skipOutroSec by ui.skipOutroSeconds.collectAsState(initial = 0)
+                val swapSliders by ui.swapVolumeBrightness.collectAsState(initial = false)
+                val seekSensitivityPref by ui.seekSensitivity.collectAsState(initial = 16)
+
+                LaunchedEffect(curPath, duration, skipOutroSec) {
+                    if (skipOutroSec > 0 && duration > skipOutroSec + 1 && timePos >= duration - skipOutroSec) {
+                        view?.seekTo(0.0)
+                        toast = "已跳过片尾 ${skipOutroSec}s"
+                    }
+                }
+                LaunchedEffect(seekStepPref) { customSeekStepSec = seekStepPref }
+                LaunchedEffect(curPath) {
+                    if (skipIntroSec > 0 && duration > skipIntroSec) {
+                        view?.seekTo(skipIntroSec.toDouble())
+                        toast = "已跳过片头 ${skipIntroSec}s"
+                    }
+                }
                 val initialBrightness = remember {
                     val v = this@PlayerActivity.window.attributes.screenBrightness
                     if (v in 0f..1f) v else 0.5f
@@ -455,8 +484,10 @@ class PlayerActivity : ComponentActivity() {
                                             eof = eofNow
                                             if (eofNow && repeatMode == 2) {
                                                 mpvView.playFile(curPath)
-                                            } else if (eofNow && playlist.size > 1) {
+                                            } else if (eofNow && autoPlayNextPref && playlist.size > 1) {
                                                 switchTo(curIndex + 1)
+                                            } else if (eofNow && closeOnEndPref) {
+                                                finish()
                                             }
                                         }
                                     }
@@ -595,7 +626,7 @@ class PlayerActivity : ComponentActivity() {
                                     val startVolume = volumeNow.toFloat()
                                     val startBrightness = brightnessValue
                                     val startSeekPos = timePos
-                                    val spanSec = maxOf(30.0, minOf(duration, 600.0))
+                                    val spanSec = maxOf(30.0, minOf(duration, 600.0)) * (seekSensitivityPref / 16f)
 
                                     if (gestureLongPressOn) {
                                         longPressJob = scope.launch {
@@ -654,7 +685,7 @@ class PlayerActivity : ComponentActivity() {
                                                 else verticalMode = -1
                                             } else {
                                                 if (gestureVerticalOn) {
-                                                    verticalMode = if (startPos.x > screenW / 2f) 2 else 1
+                                                    verticalMode = if ((startPos.x > screenW / 2f) != swapSliders) 2 else 1
                                                 } else {
                                                     verticalMode = -1
                                                 }
@@ -875,6 +906,8 @@ class PlayerActivity : ComponentActivity() {
                             duration = duration,
                             paused = paused || eof,
                             tools = tools,
+                            controlScale = controlScale / 100f,
+                            showPrevNext = enablePrevNextNavPref,
                             onBack = { finish() },
                             onSeek = { seconds -> view?.seekTo(seconds) },
                             onPrev = { switchTo(curIndex - 1) },
@@ -1248,6 +1281,8 @@ private fun PlayerControlsOverlay(
     duration: Double,
     paused: Boolean,
     tools: List<PlayerTool>,
+    controlScale: Float = 1f,
+    showPrevNext: Boolean = true,
     onBack: () -> Unit,
     onSeek: (Double) -> Unit,
     onPrev: () -> Unit,
@@ -1304,21 +1339,25 @@ private fun PlayerControlsOverlay(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onPrev, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "上一首", tint = Color.White, modifier = Modifier.size(38.dp))
+            if (showPrevNext) {
+                IconButton(onClick = onPrev, modifier = Modifier.size((64 * controlScale).dp)) {
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = "上一首", tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
+                }
+                Spacer(Modifier.width((22 * controlScale).dp))
             }
-            Spacer(Modifier.width(22.dp))
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(76.dp)) {
+            IconButton(onClick = onPlayPause, modifier = Modifier.size((76 * controlScale).dp)) {
                 Icon(
                     if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                     contentDescription = if (paused) "播放" else "暂停",
                     tint = Color.White,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size((52 * controlScale).dp)
                 )
             }
-            Spacer(Modifier.width(22.dp))
-            IconButton(onClick = onNext, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = Color.White, modifier = Modifier.size(38.dp))
+            if (showPrevNext) {
+                Spacer(Modifier.width((22 * controlScale).dp))
+                IconButton(onClick = onNext, modifier = Modifier.size((64 * controlScale).dp)) {
+                    Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
+                }
             }
         }
         Row(
@@ -1328,21 +1367,22 @@ private fun PlayerControlsOverlay(
             verticalAlignment = Alignment.CenterVertically
         ) {
             tools.forEach { tool ->
+                val toolSize = (48 * controlScale).dp
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(toolSize)
                         .clip(CircleShape)
                         .clickable(onClick = tool.onClick),
                     contentAlignment = Alignment.Center
                 ) {
                     val tint = if (tool.active) com.example.alistmpv.ui.neoplayer.NeoColors.playerAccent else Color(0xFFE6E8F0)
                     if (tool.icon != null) {
-                        Icon(tool.icon, contentDescription = tool.label, tint = tint, modifier = Modifier.size(25.dp))
+                        Icon(tool.icon, contentDescription = tool.label, tint = tint, modifier = Modifier.size((25 * controlScale).dp))
                     } else {
                         Text(
                             tool.text ?: "",
                             color = tint,
-                            fontSize = 15.sp,
+                            fontSize = (15 * controlScale).sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
