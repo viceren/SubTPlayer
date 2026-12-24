@@ -197,7 +197,12 @@ jobs:
           rootProject.name = "AlistMpvReplica"
           include(":app")
           EOF
-          ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
+          for attempt in 1 2 3; do
+            ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace && break
+            echo "Gradle attempt $attempt failed, retrying..."
+            sleep 15
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
