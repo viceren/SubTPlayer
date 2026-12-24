@@ -177,6 +177,27 @@ jobs:
       - name: Build debug APK and run unit tests
         run: |
           chmod +x gradlew
+          # CI 使用官方 Maven 仓库，避免国内镜像偶发超时导致插件解析失败
+          cp settings.gradle.kts settings.gradle.kts.bak
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "AlistMpvReplica"
+          include(":app")
+          EOF
           ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
 
       - name: Upload APK artifact
