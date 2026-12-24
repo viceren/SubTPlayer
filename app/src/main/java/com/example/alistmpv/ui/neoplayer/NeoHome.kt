@@ -314,6 +314,8 @@ fun VideosTab(onOpenSettings: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf(NeoVideoSort.NAME_ASC) }
     var showSort by remember { mutableStateOf(false) }
+    var viewMode by remember { mutableStateOf("文件夹") }
+    var layoutMode by remember { mutableStateOf("列表") }
     // 隐私文件夹内的视频从首页过滤掉；搜索按文件名/文件夹名/路径过滤；按所选方式排序文件夹
     val folders = remember(videos, hiddenBuckets, query, sortMode) {
         val base = videos.filter { it.bucketId !in hiddenBuckets }
@@ -330,6 +332,14 @@ fun VideosTab(onOpenSettings: () -> Unit) {
         groupNeoVideos(filtered, sortMode)
     }
     var openFolderId by remember { mutableStateOf<Long?>(null) }
+    androidx.activity.compose.BackHandler(enabled = searchOpen || openFolderId != null || viewMode != "文件夹") {
+        when {
+            searchOpen -> { query = ""; searchOpen = false }
+            viewMode != "文件夹" -> { viewMode = "文件夹" }
+            else -> openFolderId = null
+        }
+    }
+
     val openFolder = folders.firstOrNull { it.bucketId == openFolderId }
 
     Column(Modifier.fillMaxSize()) {
@@ -425,12 +435,65 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         )
                     }
                 } else {
+                    val visibleVideos = remember(folders, viewMode, query) {
+                        val base = folders.flatMap { it.videos }
+                        val q = query.trim()
+                        val filtered = if (q.isEmpty()) base else base.filter {
+                            it.name.contains(q, ignoreCase = true) || it.path.contains(q, ignoreCase = true)
+                        }
+                        when (viewMode) {
+                            "文件" -> filtered
+                            else -> filtered.sortedBy { it.path }
+                        }
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 26.dp, end = 14.dp, top = 10.dp, bottom = 110.dp)
                     ) {
-                        items(folders, key = { it.bucketId }) { folder ->
-                            FolderCard(folder) { openFolderId = folder.bucketId }
+                        if (viewMode == "文件夹") {
+                            if (layoutMode == "网格") {
+                                val rows = folders.chunked(2)
+                                items(rows.size) { r ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        rows[r].forEach { folder ->
+                                            Box(Modifier.weight(1f)) {
+                                                FolderGridCard(folder) { openFolderId = folder.bucketId }
+                                            }
+                                        }
+                                        if (rows[r].size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            } else {
+                                items(folders, key = { it.bucketId }) { folder ->
+                                    FolderCard(folder) { openFolderId = folder.bucketId }
+                                }
+                            }
+                        } else if (viewMode == "文件") {
+                            items(visibleVideos, key = { it.id }) { v ->
+                                val idx = visibleVideos.indexOf(v)
+                                VideoRow(v) {
+                                    PlayerActivity.startPlaylist(context, ArrayList(visibleVideos.map { it.path }), idx)
+                                }
+                            }
+                        } else {
+                            // 树形：展示文件夹层级节点，点击节点列出该层文件（进入文件夹）
+                            val byDir = visibleVideos.groupBy { it.relPath.trimEnd('/').ifBlank { "其它目录" } }.toSortedMap()
+                            items(byDir.keys.toList(), key = { it }) { dir ->
+                                val list = byDir[dir].orEmpty()
+                                val folder = folders.firstOrNull { f -> list.firstOrNull { it.bucketId == f.bucketId } != null }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { folder?.let { openFolderId = it.bucketId } }
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Filled.Folder, contentDescription = "Folder", tint = NeoColors.folder, modifier = Modifier.size(38.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(dir, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${list.size} 个文件", fontSize = 13.sp, color = NeoColors.textSecondary)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -529,11 +592,12 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
                 ) {
-                    listOf("文件夹", "树形", "文件").forEachIndexed { i, t ->
+                    val viewModes = listOf("文件夹", "树形", "文件")
+                    viewModes.forEachIndexed { i, t ->
                         Box(
                             modifier = Modifier.weight(1f)
-                                .background(if (i == 0) NeoColors.navSelected else Color.Transparent)
-                                .clickable { }.padding(vertical = 14.dp),
+                                .background(if (viewMode == t) NeoColors.navSelected else Color.Transparent)
+                                .clickable { viewMode = t }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
                     }
@@ -545,11 +609,11 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
                 ) {
-                    listOf("列表", "网格").forEachIndexed { i, t ->
+                    listOf("列表", "网格").forEach { t ->
                         Box(
                             modifier = Modifier.weight(1f)
-                                .background(if (i == 0) NeoColors.navSelected else Color.Transparent)
-                                .clickable { }.padding(vertical = 14.dp),
+                                .background(if (layoutMode == t) NeoColors.navSelected else Color.Transparent)
+                                .clickable { layoutMode = t }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
                     }
@@ -558,6 +622,25 @@ fun VideosTab(onOpenSettings: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun FolderGridCard(folder: NeoFolder, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(NeoColors.card)
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Icon(Icons.Filled.Folder, contentDescription = "Folder", tint = NeoColors.folder, modifier = Modifier.size(52.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(folder.name, fontSize = 18.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Text("${folder.videos.size} Videos · ${formatBytes(folder.totalSize)}", fontSize = 12.sp, color = NeoColors.textSecondary)
+    }
+    Spacer(Modifier.height(10.dp))
 }
 
 @Composable

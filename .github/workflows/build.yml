@@ -20,119 +20,111 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Cache compiled mpv native libraries
+        id: cache-mpv-libs
+        uses: actions/cache@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          path: out-mpv
+          key: mpv-libs-${{ env.MPV_ANDROID_COMMIT }}-v1
 
-      - name: Install build tools
+      - name: Build mpv from source (skip on cache hit)
+        if: steps.cache-mpv-libs.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y autoconf pkgconf libtool ninja-build gperf nasm wget unzip python3-pip
           sudo pip3 install --break-system-packages meson
 
-      - name: Checkout mpv-android
-        run: |
           git clone https://github.com/mpv-android/mpv-android.git
           cd mpv-android
           git checkout "$MPV_ANDROID_COMMIT"
 
-      - name: Cache mpv-android dependency prefix
-        uses: actions/cache@v4
-        with:
-          path: mpv-android/buildscripts/prefix
-          key: mpv-prefix-${{ env.MPV_ANDROID_COMMIT }}-arm64
-
-      - name: Download Android SDK/NDK and dependency sources
-        working-directory: mpv-android/buildscripts
-        env:
-          IN_CI: '1'
-          WGET: 'wget --progress=bar:force'
-        run: |
+          cd buildscripts
+          export IN_CI=1
+          export WGET="wget --progress=bar:force"
           ./include/download-sdk.sh
           ./include/download-deps.sh
 
-      - name: Build dependencies and mpv (arm64)
-        working-directory: mpv-android/buildscripts
-        run: |
-          # mbedtls 3.6.8 仅在 SHARED=1 时加 -fPIC，静态库链接进 libmpv.so 会报
-          # R_AARCH64_ADR_PREL_PG_HI21 relocation 错误，这里显式补上 -fPIC。
+          # mbedtls 3.6.8 仅在 SHARED=1 时加 -fPIC，静态库链接进 libmpv.so 会报重定位错误
           sed -i 's/^make "${opts\[@\]}" -j\$cores no_test/make "${opts[@]}" -j"$cores" CFLAGS="-fPIC -O2" no_test/' scripts/mbedtls.sh
           sed -i 's/^make "${opts\[@\]}" DESTDIR/make "${opts[@]}" CFLAGS="-fPIC -O2" DESTDIR/' scripts/mbedtls.sh
-          grep -n 'CFLAGS="-fPIC' scripts/mbedtls.sh
-          if [ ! -s prefix/arm64/lib/libmpv.so ]; then
-            ./buildall.sh --arch arm64 --only-deps mpv
-          fi
+          ./buildall.sh --arch arm64 --only-deps mpv
           ./buildall.sh -n --arch arm64 mpv
 
-      - name: Build libplayer.so (ndk-build)
-        working-directory: mpv-android
-        run: |
+          cd ..
           NDK_DIR="$PWD/buildscripts/sdk/android-ndk-r30"
           PREFIX64="$(realpath buildscripts/prefix/arm64)" \
             "$NDK_DIR/ndk-build" -C app/src/main -j"$(nproc)"
-          ls -lh app/src/main/libs/arm64-v8a/
+
+          mkdir -p ../out-mpv
+          cp app/src/main/libs/arm64-v8a/*.so ../out-mpv/
+          ls -lh ../out-mpv/
 
       - uses: actions/upload-artifact@v4
         with:
           name: native-mpv
-          path: mpv-android/app/src/main/libs/arm64-v8a/*.so
+          path: out-mpv/*.so
           if-no-files-found: error
 
   native-openlist:
     name: Build libgojni.so from OpenList source (gomobile)
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout OpenList-Mobile binding
+      - uses: actions/checkout@v4
+
+      - name: Cache compiled libgojni.so
+        id: cache-gojni
+        uses: actions/cache@v4
+        with:
+          path: out/jni/arm64-v8a/libgojni.so
+          key: gojni-${{ env.OPENLIST_TAG }}-${{ env.OPENLIST_MOBILE_COMMIT }}-v1
+
+      - name: Build libgojni.so from source (skip on cache hit)
+        if: steps.cache-gojni.outputs.cache-hit != 'true'
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/OpenListTeam/OpenList-Mobile.git openlist-mobile
           cd openlist-mobile
           git sparse-checkout init --cone
           git sparse-checkout set openlist-lib
           git checkout "$OPENLIST_MOBILE_COMMIT"
+          cd ..
 
-      - name: Clone OpenList source at ${{ env.OPENLIST_TAG }} and merge into binding tree
-        run: |
           git clone --depth=1 --branch "$OPENLIST_TAG" https://github.com/OpenListTeam/OpenList.git openlist-src
           cp -a openlist-src/. openlist-mobile/openlist-lib/
-          ls openlist-mobile/openlist-lib/openlistlib | head
+
+          # 写入环境供后续子脚本使用
+          echo "OPENLIST_WORK=$(pwd)" >> "$GITHUB_ENV"
+          echo "SDK_NDK=r28c" >> "$GITHUB_ENV"
 
       - uses: actions/setup-go@v5
+        if: steps.cache-gojni.outputs.cache-hit != 'true'
         with:
           go-version: 'stable'
           cache: false
 
       - uses: actions/setup-java@v4
+        if: steps.cache-gojni.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: nttld/setup-ndk@v1
         id: setup-ndk
+        if: steps.cache-gojni.outputs.cache-hit != 'true'
         with:
           ndk-version: r28c
 
-      - name: Prepare OpenList source + web assets + gomobile
-        working-directory: openlist-mobile/openlist-lib/scripts
+      - name: Compile openlistlib via gomobile
+        if: steps.cache-gojni.outputs.cache-hit != 'true'
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
+          cd "$OPENLIST_WORK/openlist-mobile/openlist-lib/scripts"
           chmod +x *.sh
           ./init_web.sh
           ./init_gomobile.sh
           (cd .. && go mod edit -replace github.com/djherbis/times@v1.6.0=github.com/jing332/times@latest && go get -tool golang.org/x/mobile/cmd/gobind && go get golang.org/x/mobile/bind)
-
-      - name: Build openlistlib AAR (arm64)
-        working-directory: openlist-mobile/openlist-lib/scripts
-        env:
-          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-        run: |
-          grep -n 'golang.org/x/mobile' ../go.mod
-          go list -e -f '{{.Name}} {{.Error}}' golang.org/x/mobile/bind
           ./gobind.sh debug
-
-      - name: Extract libgojni.so
-        run: |
+          cd "$OPENLIST_WORK"
           mkdir -p out
           unzip -o openlist-mobile/android/app/libs/openlistlib.aar 'jni/arm64-v8a/libgojni.so' -d out
           ls -lh out/jni/arm64-v8a/
@@ -154,6 +146,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cache-${{ hashFiles('app/build.gradle.kts', 'build.gradle.kts', 'settings.gradle.kts') }}
+          restore-keys: |
+            gradle-cache-
 
       - name: Install SDK platform 37 and build-tools
         run: |
@@ -177,7 +179,6 @@ jobs:
       - name: Build debug APK and run unit tests
         run: |
           chmod +x gradlew
-          # CI 使用官方 Maven 仓库，避免国内镜像偶发超时导致插件解析失败
           cp settings.gradle.kts settings.gradle.kts.bak
           cat > settings.gradle.kts <<'EOF'
           pluginManagement {

@@ -3,22 +3,46 @@ package com.example.alistmpv.ui.network
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,17 +51,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.alistmpv.database.NetworkConnectionEntity
 import com.example.alistmpv.domain.network.NetworkFile
 import com.example.alistmpv.domain.network.NetworkProtocol
 import com.example.alistmpv.domain.network.NetworkRepository
+import com.example.alistmpv.ui.neoplayer.NeoColors
 import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
-/** 网络存储浏览器（M2）：管理 FTP/SMB/WebDAV 连接并浏览目录。 */
+/** 网络存储浏览器：连接卡片 + 目录缩略图浏览 + 弹层添加（对齐原版网络 Tab 交互）。 */
 class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
+
+    companion object {
+        fun start(context: Context) {
+            context.startActivity(Intent(context, NetworkBrowserActivity::class.java))
+        }
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,130 +85,289 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                 val connections by repo.connections().collectAsState(initial = emptyList())
                 val scope = rememberCoroutineScope()
 
-                var name by remember { mutableStateOf("") }
-                var host by remember { mutableStateOf("") }
-                var portText by remember { mutableStateOf("") }
-                var path by remember { mutableStateOf("/") }
-                var user by remember { mutableStateOf("") }
-                var password by remember { mutableStateOf("") }
-                var protocol by remember { mutableStateOf(NetworkProtocol.WEBDAV) }
-                var anonymous by remember { mutableStateOf(false) }
-                var status by remember { mutableStateOf("") }
-
                 var current by remember { mutableStateOf<NetworkConnectionEntity?>(null) }
                 var currentPath by remember { mutableStateOf("/") }
                 var files by remember { mutableStateOf<List<NetworkFile>>(emptyList()) }
                 var showForm by remember { mutableStateOf(false) }
+                var loading by remember { mutableStateOf(false) }
+                var status by remember { mutableStateOf("") }
 
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("网络存储", style = MaterialTheme.typography.titleLarge)
-                    Button(onClick = { showForm = !showForm }) { Text(if (showForm) "收起新建连接" else "新建连接") }
-
-                    // 新建连接表单（可折叠）
-                    if (showForm) Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NetworkProtocol.entries.forEach { p ->
-                                    Button(onClick = { protocol = p }) {
-                                        Text(if (protocol == p) "[${p.name}]" else p.name)
-                                    }
-                                }
-                            }
-                            OutlinedTextField(name, { name = it }, label = { Text("名称") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(host, { host = it }, label = { Text("主机") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(portText, { portText = it }, label = { Text("端口（0=默认 ${protocol.defaultPort}）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(path, { path = it }, label = { Text("路径") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(user, { user = it }, label = { Text("用户名") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(password, { password = it }, label = { Text("密码") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("匿名", modifier = Modifier.weight(1f))
-                                androidx.compose.material3.Checkbox(checked = anonymous, onCheckedChange = { anonymous = it })
-                            }
-                            Button(onClick = {
-                                scope.launch {
-                                    val entity = NetworkConnectionEntity(
-                                        name = name.ifBlank { host },
-                                        protocol = protocol.name,
-                                        host = host,
-                                        port = portText.toIntOrNull() ?: 0,
-                                        path = path,
-                                        username = user,
-                                        password = password,
-                                        isAnonymous = anonymous
-                                    )
-                                    repo.save(entity)
-                                    status = "已保存连接: ${entity.name}"
-                                }
-                            }) { Text("保存连接") }
-                        }
+                fun refreshDir(conn: NetworkConnectionEntity, dir: String) {
+                    currentPath = dir
+                    loading = true
+                    scope.launch {
+                        val r = repo.list(conn, dir)
+                        loading = false
+                        r.onSuccess { files = it; status = "$dir · ${it.size} 项" }
+                            .onFailure { files = emptyList(); status = "加载失败: ${it.message}" }
                     }
+                }
 
-                    Text("已保存连接 (${connections.size})", style = MaterialTheme.typography.titleMedium)
-                    Column {
-                        connections.forEach { conn ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                                    .clickable {
-                                        current = conn
-                                        currentPath = if (runCatching { NetworkProtocol.valueOf(conn.protocol) }.getOrDefault(NetworkProtocol.WEBDAV) == NetworkProtocol.SMB) "/" else conn.path
-                                        files = emptyList()
-                                    }
-                            ) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${conn.protocol} · ${conn.name}\n${conn.host}:${conn.port}${conn.path}", modifier = Modifier.weight(1f))
-                                    Button(onClick = { scope.launch { repo.delete(conn) } }) { Text("删") }
-                                }
+                BackHandler(enabled = current != null || showForm) {
+                    when {
+                        showForm -> showForm = false
+                        else -> {
+                            val parent = currentPath.trimEnd('/').substringBeforeLast('/', "/").ifBlank { "/" }
+                            if (parent != currentPath && parent.length >= current?.path?.length.orDefault()) {
+                                current?.let { refreshDir(it, parent) }
+                            } else {
+                                current = null
+                                files = emptyList()
+                                status = ""
                             }
                         }
                     }
+                }
 
-                    current?.let { conn ->
-                        Text("目录: $currentPath", style = MaterialTheme.typography.bodyMedium)
-                        Row {
-                            Button(onClick = {
-                                scope.launch {
-                                    val r = repo.list(conn, currentPath)
-                                    r.onSuccess { files = it; status = "${it.size} 项" }
-                                        .onFailure { status = "失败: ${it.message}" }
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (current != null) {
+                                IconButton(onClick = {
+                                    current = null
+                                    files = emptyList()
+                                    status = ""
+                                }) {
+                                    Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
                                 }
-                            }) { Text("列出") }
-                            Button(onClick = { currentPath = currentPath.substringBeforeLast('/').ifBlank { "/" } }) { Text("上级") }
-                        }
-                        Column {
-                            files.forEach { f ->
+                            }
+                            Column(Modifier.weight(1f)) {
                                 Text(
-                                    "${if (f.isDirectory) "📁" else "🎬"} ${f.name}",
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        if (f.isDirectory) {
-                                            currentPath = if (currentPath.endsWith("/")) "$currentPath${f.name}" else "$currentPath/${f.name}"
-                                            scope.launch {
-                                                repo.list(conn, currentPath).onSuccess {
-                                                    files = it
-                                                    status = "${it.size} 项"
-                                                }.onFailure { status = "失败: ${it.message}" }
-                                            }
-                                        } else {
-                                            val url = repo.streamUrl(conn, f)
-                                            PlayerActivity.start(this@NetworkBrowserActivity, url)
-                                        }
-                                    }.padding(10.dp)
+                                    current?.name ?: "本地网络",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NeoColors.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                                if (current != null) {
+                                    Text(currentPath, fontSize = 13.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Button(
+                                onClick = { showForm = true },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeoColors.navSelected, contentColor = NeoColors.textDark)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("添加")
+                            }
+                        }
+
+                        if (status.isNotBlank()) {
+                            Text(status, fontSize = 13.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                        }
+
+                        if (current == null) {
+                            if (connections.isEmpty()) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.badge),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(46.dp))
+                                    }
+                                    Spacer(Modifier.height(20.dp))
+                                    Text("未添加网络连接", fontSize = 23.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", fontSize = 15.sp, color = NeoColors.textSecondary)
+                                    Spacer(Modifier.height(18.dp))
+                                    OutlinedButton(onClick = { showForm = true }, shape = RoundedCornerShape(16.dp)) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("添加")
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(connections, key = { it.id }) { conn ->
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                val init = if (conn.protocol == "SMB" && conn.path.isBlank()) "/" else conn.path.ifBlank { "/" }
+                                                refreshDir(conn, init)
+                                                current = conn
+                                            },
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = CardDefaults.cardColors(containerColor = NeoColors.card)
+                                        ) {
+                                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Box(
+                                                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(NeoColors.tile),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.logo)
+                                                }
+                                                Spacer(Modifier.width(14.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(conn.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(
+                                                        "${conn.protocol} · ${conn.host}:${conn.port}${conn.path}",
+                                                        fontSize = 13.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { scope.launch { repo.delete(conn) } },
+                                                    shape = RoundedCornerShape(14.dp)
+                                                ) { Text("删", fontSize = 13.sp) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            val conn = current!!
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (loading) {
+                                    item { Text("正在加载目录…", fontSize = 14.sp, color = NeoColors.textSecondary) }
+                                }
+                                items(files, key = { it.path }) { f ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                if (f.isDirectory) {
+                                                    val next = if (currentPath.trimEnd('/') == "") "/${f.name}" else "${currentPath.trimEnd('/')}/${f.name}"
+                                                    refreshDir(conn, next)
+                                                } else {
+                                                    val urls = files.filterNot { it.isDirectory }.map { repo.streamUrl(conn, it) }
+                                                    val startIdx = files.filterNot { it.isDirectory }.indexOfFirst { it.path == f.path }.coerceAtLeast(0)
+                                                    PlayerActivity.startPlaylist(this@NetworkBrowserActivity, ArrayList(urls), startIdx)
+                                                }
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (f.isDirectory) Icons.Filled.Folder else Icons.Filled.Movie,
+                                            contentDescription = if (f.isDirectory) "Folder" else "File",
+                                            tint = if (f.isDirectory) NeoColors.folder else NeoColors.title,
+                                            modifier = Modifier.size(42.dp)
+                                        )
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(f.name, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            if (!f.isDirectory) {
+                                                Text(formatNetworkSize(f.size), fontSize = 13.sp, color = NeoColors.textSecondary)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (showForm) {
+                        Dialog(onDismissRequest = { showForm = false }) {
+                            NewConnectionDialog(
+                                onSave = { entity ->
+                                    scope.launch {
+                                        repo.save(entity)
+                                        showForm = false
+                                        status = "已保存连接: ${entity.name}"
+                                    }
+                                },
+                                onDismiss = { showForm = false }
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
 
-    companion object {
-        fun start(context: Context) {
-            context.startActivity(Intent(context, NetworkBrowserActivity::class.java))
+private fun Int?.orDefault(): Int = this ?: 1
+
+private fun formatNetworkSize(size: Long): String = when {
+    size <= 0L -> ""
+    size >= 1024L * 1024L * 1024L -> "%.1f GB".format(size / (1024.0 * 1024.0 * 1024.0))
+    size >= 1024L * 1024L -> "%.1f MB".format(size / (1024.0 * 1024.0))
+    size >= 1024L -> "%.1f KB".format(size / 1024.0)
+    else -> "$size B"
+}
+
+@Composable
+private fun NewConnectionDialog(onSave: (NetworkConnectionEntity) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var host by remember { mutableStateOf("") }
+    var portText by remember { mutableStateOf("") }
+    var path by remember { mutableStateOf("/") }
+    var user by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var protocol by remember { mutableStateOf(NetworkProtocol.WEBDAV) }
+    var anonymous by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = NeoColors.bg)
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("添加网络连接", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NetworkProtocol.entries.forEach { p ->
+                    val sel = protocol == p
+                    Button(
+                        onClick = { protocol = p },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (sel) NeoColors.title else NeoColors.tonal,
+                            contentColor = if (sel) Color.White else NeoColors.textDark
+                        )
+                    ) { Text(p.name, fontSize = 13.sp) }
+                }
+            }
+            OutlinedTextField(name, { name = it }, label = { Text("名称") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(host, { host = it }, label = { Text("主机") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(portText, { portText = it }, label = { Text("端口（留空默认 ${protocol.defaultPort}）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(path, { path = it }, label = { Text("路径") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(user, { user = it }, label = { Text("用户名") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(password, { password = it }, label = { Text("密码") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("匿名访问", modifier = Modifier.weight(1f))
+                Checkbox(checked = anonymous, onCheckedChange = { anonymous = it })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("取消") }
+                Button(
+                    onClick = {
+                        onSave(
+                            NetworkConnectionEntity(
+                                name = name.ifBlank { host },
+                                protocol = protocol.name,
+                                host = host,
+                                port = portText.toIntOrNull() ?: 0,
+                                path = path,
+                                username = user,
+                                password = password,
+                                isAnonymous = anonymous
+                            )
+                        )
+                    },
+                    enabled = host.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeoColors.title)
+                ) { Text("保存") }
+            }
         }
     }
 }

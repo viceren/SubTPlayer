@@ -173,6 +173,9 @@ class PlayerActivity : ComponentActivity() {
     @Volatile
     private var customSeekStepSec: Int = 90
 
+    @Volatile
+    private var rememberLastBrightness: Boolean = true
+
     /** 是否处于画中画（PiP）模式。 */
     private var pipMode by mutableStateOf(false)
 
@@ -245,6 +248,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (rememberLastBrightness) lastSavedBrightness = window.attributes.screenBrightness
         if (runBlocking { uiPreferences.saveProgressOnExit.first() }) stateSaver.flush()
         super.onStop()
     }
@@ -336,6 +340,8 @@ class PlayerActivity : ComponentActivity() {
                 var danmakuEnabled by remember { mutableStateOf(danmakuAutoLoad) }
                 var resumeMs by remember { mutableStateOf<Long?>(null) }
                 var showTracks by remember { mutableStateOf(false) }
+                var showSpeedDialog by remember { mutableStateOf(false) }
+                var lastBackPress by remember { mutableLongStateOf(0L) }
                 var tracks by remember { mutableStateOf<List<MPVView.TrackInfo>>(emptyList()) }
                 var frcActive by remember { mutableStateOf(false) }
                 var repeatMode by remember { mutableIntStateOf(0) }
@@ -353,6 +359,32 @@ class PlayerActivity : ComponentActivity() {
                 val skipOutroSec by ui.skipOutroSeconds.collectAsState(initial = 0)
                 val swapSliders by ui.swapVolumeBrightness.collectAsState(initial = false)
                 val seekSensitivityPref by ui.seekSensitivity.collectAsState(initial = 16)
+                val playerOrientationPref by ui.playerOrientation.collectAsState(initial = "跟随视频")
+                val showSeekTimePref by ui.showSeekTime.collectAsState(initial = true)
+                val showTimeSwipePref by ui.showTimeOnHorizontalSwipe.collectAsState(initial = true)
+                val showSeekBarOnSwipePref by ui.showSeekBarOnSwipe.collectAsState(initial = true)
+                val sliderWidthPref by ui.sliderWidthDp.collectAsState(initial = 15)
+                val rememberBrightnessPref by ui.rememberBrightness.collectAsState(initial = true)
+                val hrSeekPref by ui.useHrSeek.collectAsState(initial = true)
+                val cacheConfigPref by ui.enableCacheConfig.collectAsState(initial = false)
+                val exitPromptPref by ui.exitPlaybackPrompt.collectAsState(initial = false)
+
+                // 方向偏好（原版：跟随视频 / 横屏 / 竖屏 / 自动）
+                LaunchedEffect(playerOrientationPref) {
+                    requestedOrientation = when (playerOrientationPref) {
+                        "横屏" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "竖屏" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        "自动" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
+                // 精确 seek / 缓存配置应用到 mpv
+                LaunchedEffect(hrSeekPref) {
+                    runCatching { MPVLib.setPropertyString("hr-seek", if (hrSeekPref) "yes" else "no") }
+                }
+                LaunchedEffect(cacheConfigPref) {
+                    runCatching { MPVLib.setPropertyString("cache", if (cacheConfigPref) "yes" else "auto") }
+                }
 
                 LaunchedEffect(curPath, duration, skipOutroSec) {
                     if (skipOutroSec > 0 && duration > skipOutroSec + 1 && timePos >= duration - skipOutroSec) {
@@ -361,6 +393,12 @@ class PlayerActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(seekStepPref) { customSeekStepSec = seekStepPref }
+                LaunchedEffect(rememberBrightnessPref) {
+                    rememberLastBrightness = rememberBrightnessPref
+                    if (rememberBrightnessPref && lastSavedBrightness > 0) {
+                        window.attributes = window.attributes.apply { screenBrightness = lastSavedBrightness }
+                    }
+                }
                 LaunchedEffect(curPath) {
                     if (skipIntroSec > 0 && duration > skipIntroSec) {
                         view?.seekTo(skipIntroSec.toDouble())
@@ -696,7 +734,11 @@ class PlayerActivity : ComponentActivity() {
                                             if (verticalMode == 0) {
                                                 seekDelta = (delta.x / screenW) * spanSec
                                                 seekTarget = (startSeekPos + seekDelta).coerceIn(0.0, maxOf(0.0, duration))
-                                                gestureHint = GestureHint.Seek(seekDelta, seekTarget)
+                                                if (showSeekTimePref || showTimeSwipePref || showSeekBarOnSwipePref) {
+                                                    gestureHint = GestureHint.Seek(seekDelta, seekTarget)
+                                                } else {
+                                                    gestureHint = null
+                                                }
                                             } else if (verticalMode == 1) {
                                                 val frac = -delta.y / screenH
                                                 val nb = (startBrightness + frac).coerceIn(0.01f, 1f)
@@ -798,17 +840,7 @@ class PlayerActivity : ComponentActivity() {
                                 icon = Icons.Filled.Speed,
                                 label = PlayerToolId.SPEED.label
                             ) {
-                                val next = when {
-                                    speedNow < 1.0f -> 1.0f
-                                    speedNow < 1.25f -> 1.25f
-                                    speedNow < 1.5f -> 1.5f
-                                    speedNow < 2.0f -> 2.0f
-                                    else -> 0.75f
-                                }
-                                speedNow = next
-                                view?.setSpeed(next)
-                                scope.launch { playerPreferences.setSpeed(next) }
-                                toast = "播放速度 ${"%.2f".format(Locale.US, next)}x"
+                                showSpeedDialog = true
                             },
                             PlayerToolId.BACKGROUND.id to PlayerTool(
                                 id = PlayerToolId.BACKGROUND.id,
@@ -924,18 +956,64 @@ class PlayerActivity : ComponentActivity() {
                             is GestureHint.Volume -> Icons.Filled.VolumeUp to "音量 ${hint.percent}%"
                             is GestureHint.Speed -> Icons.Filled.Speed to "倍速 ${"%.1f".format(Locale.US, hint.speed)}x"
                         }
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color(0xCC1B1B1F))
                                 .padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                            }
+                            // 原版「滑动快进/快退时显示进度条」：弹层底部加一条进度预览
+                            if (hint is GestureHint.Seek && showSeekBarOnSwipePref && duration > 0) {
+                                Spacer(Modifier.height(10.dp))
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { (hint.targetSeconds / duration).toFloat().coerceIn(0f, 1f) },
+                                    modifier = Modifier.width(200.dp),
+                                    color = Color(0xFFBCCAFB),
+                                    trackColor = Color(0x33FFFFFF)
+                                )
+                            }
                         }
+                    }
+
+                    // 退出播放提示：开启后首次按返回提示「再按一次退出」
+                    androidx.activity.compose.BackHandler {
+                        if (exitPromptPref) {
+                            val now = SystemClock.uptimeMillis()
+                            if (now - lastBackPress < 2000) {
+                                finish()
+                            } else {
+                                lastBackPress = now
+                                toast = "再按一次返回键退出播放"
+                            }
+                        } else {
+                            finish()
+                        }
+                    }
+
+                    if (!pipMode && showSpeedDialog) {
+                        SpeedPickerDialog(
+                            current = speedNow,
+                            onPick = { s ->
+                                speedNow = s
+                                view?.setSpeed(s)
+                                scope.launch { playerPreferences.setSpeed(s) }
+                                showSpeedDialog = false
+                                toast = "播放速度 ${"%.2f".format(Locale.US, s)}x"
+                            },
+                            onAdjust = { s ->
+                                speedNow = s
+                                view?.setSpeed(s)
+                                scope.launch { playerPreferences.setSpeed(s) }
+                            },
+                            onDismiss = { showSpeedDialog = false }
+                        )
                     }
 
                     if (!pipMode && toast.isNotBlank()) {
@@ -957,6 +1035,17 @@ class PlayerActivity : ComponentActivity() {
                     if (!pipMode && showTracks) {
                         TrackSelectionDialog(
                             tracks = tracks,
+                            title = if (tracks.firstOrNull()?.type == "audio") "音轨" else "字幕",
+                            onSearchSubtitle = if (tracks.firstOrNull()?.type != "audio") {
+                                {
+                                    showTracks = false
+                                    runCatching {
+                                        val intent = Intent(context, com.example.alistmpv.ui.subtitle.SubtitleSearchActivity::class.java)
+                                            .putExtra("media", curPath)
+                                        context.startActivity(intent)
+                                    }
+                                }
+                            } else null,
                             onSelect = { t ->
                                 if (t.type == "audio") view?.setAudioTrack(t.id)
                                 else if (t.type == "sub") view?.setSubtitleTrack(t.id)
@@ -1047,6 +1136,8 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_DANMAKU_URI = "danmaku_uri"
         const val EXTRA_PLAYLIST = "playlist"
         const val EXTRA_INDEX = "playlist_index"
+        @Volatile
+        private var lastSavedBrightness: Float = -1f
 
         fun start(context: Context, path: String) {
             context.startActivity(

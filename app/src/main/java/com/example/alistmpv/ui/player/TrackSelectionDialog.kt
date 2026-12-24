@@ -1,9 +1,8 @@
 package com.example.alistmpv.ui.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,43 +12,125 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.alistmpv.player.MPVView
+import java.util.Locale
 
-/** 轨道选择对话框（对应原版音轨/字幕选择 UI）。 */
+/** 音轨/字幕选择弹窗：音轨与字幕分开显示；字幕页可跳转在线字幕搜索。 */
 @Composable
 fun TrackSelectionDialog(
     tracks: List<MPVView.TrackInfo>,
     onSelect: (MPVView.TrackInfo) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    title: String = "轨道选择",
+    onSearchSubtitle: (() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            LazyColumn(modifier = Modifier.padding(12.dp)) {
-                item {
-                    Text("轨道选择", style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (tracks.isEmpty()) {
+                    Text(
+                        "无可用${if (title == "音轨") "音轨" else "字幕轨道"}",
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
-                items(tracks, key = { "${it.type}-${it.id}" }) { track ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(track) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Checkbox(checked = track.selected, onCheckedChange = { onSelect(track) })
-                        Text(
-                            text = "[${track.type}] ${track.title.ifBlank { track.codec }} ${track.lang}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (track.selected) Color(0xFF80CBC4) else Color.Unspecified
-                        )
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    items(tracks, key = { "${it.type}-${it.id}" }) { track ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(track) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Checkbox(checked = track.selected, onCheckedChange = { onSelect(track) })
+                            Text(
+                                text = buildString {
+                                    append(track.title.ifBlank { track.codec })
+                                    if (track.lang.isNotBlank()) append(" · ${track.lang}")
+                                    if (track.codec.isNotBlank() && track.title.isNotBlank()) append(" (${track.codec})")
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (track.selected) Color(0xFF4C6485) else Color.Unspecified
+                            )
+                        }
                     }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (onSearchSubtitle != null) {
+                        TextButton(onClick = onSearchSubtitle) { Text("在线字幕") }
+                    } else {
+                        TextButton(onClick = {}) { Text("") }
+                    }
+                    TextButton(onClick = onDismiss) { Text("关闭") }
+                }
+            }
+        }
+    }
+}
+
+/** 倍速选择弹窗（替代原先点击循环切换）：常用档位 + 逐 0.1 调节。 */
+@Composable
+fun SpeedPickerDialog(
+    current: Float,
+    onPick: (Float) -> Unit,
+    onDismiss: () -> Unit,
+    onAdjust: (Float) -> Unit = {}
+) {
+    var live by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(current) }
+    val presets = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f)
+    Dialog(onDismissRequest = onDismiss) {
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("播放速度", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "当前 ${String.format(Locale.US, "%.2f", live)}x",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    presets.chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { s ->
+                                val selected = kotlin.math.abs(live - s) < 0.01f
+                                Card(
+                                    modifier = Modifier.weight(1f).clickable { onPick(s) },
+                                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                                        containerColor = if (selected) Color(0xFFDDE2F7) else Color(0xFFEDEDF5)
+                                    )
+                                ) {
+                                    Text(
+                                        "${"%.2f".format(Locale.US, s)}x",
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        color = if (selected) Color(0xFF505D87) else Color(0xFF1B1B1F)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = {
+                        live = (live - 0.1f).coerceAtLeast(0.25f)
+                        onAdjust(live)
+                    }) { Text("-0.1x") }
+                    TextButton(onClick = {
+                        live = (live + 0.1f).coerceAtMost(4.0f)
+                        onAdjust(live)
+                    }) { Text("+0.1x") }
+                    TextButton(onClick = onDismiss) { Text("关闭") }
                 }
             }
         }
