@@ -415,6 +415,8 @@ private fun SettingsSub(
                     val tls by advanced.tlsVerify.collectAsState(initial = true)
                     val verbose by advanced.verboseLogging.collectAsState(initial = false)
                     val wallpaper by uiPrefs.wallpaper.collectAsState(initial = "default")
+                    val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
+                    val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
                     SectionLabel("主题")
                     ActionRow("深色模式", if (theme == ThemeMode.DARK) "深色" else "浅色") {
                         scope.launch {
@@ -435,11 +437,11 @@ private fun SettingsSub(
                         }
                     }
                     ActionRow("应用图标", "切换经典定制与 24 款炫酷典藏图标") { onMessage("复刻版仅提供单一应用图标") }
-                    SwitchRow("AMOLED 纯黑模式", "在深色主题中使用纯黑背景", theme == ThemeMode.DARK) {
-                        scope.launch { advanced.setTheme(if (it) ThemeMode.DARK else ThemeMode.SYSTEM) }
-                    }
+                    SwitchRow("AMOLED 纯黑模式", "在深色主题中使用纯黑背景", amoled) { scope.launch { uiPrefs.setAmoledBlack(it) } }
                     ActionRow("表现力布局风格", "当前：极简纯平") { onMessage("仅支持极简纯平风格") }
-                    ActionRow("应用界面缩放", "调整主界面卡片、列表与文字的显示比例（100%）") { onMessage("界面缩放固定 100%") }
+                    ActionRow("应用界面缩放", "调整主界面卡片、列表与文字的显示比例（$uiScale%）") {
+                        scope.launch { uiPrefs.setUiScalePercent(if (uiScale >= 125) 80 else uiScale + 5) }
+                    }
                     SectionLabel("壁纸")
                     ActionRow("壁纸", if (wallpaper == "default") "无" else wallpaper) { onOpenWallpaper() }
                     SectionLabel("文件浏览器")
@@ -712,17 +714,81 @@ private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
     }
 }
 
-/** 设置 → 播放器布局：调整底部图标工具栏顺序与显隐（对应原版「自定义播放器按钮布局」）。 */
+/** 设置 → 播放器布局：实景布局沙盘 + 分区控件数 + 底部图标工具栏顺序与显隐。 */
 @Composable
 private fun PlayerLayoutEditor() {
     val uiPrefs: UiPreferences = GlobalContext.get().get()
     val scope = rememberCoroutineScope()
     val orderPref by uiPrefs.playerToolOrder.collectAsState(initial = emptyList())
     val disabled by uiPrefs.playerToolDisabled.collectAsState(initial = emptySet())
+    val controlSize by uiPrefs.playerControlSize.collectAsState(initial = 100)
     val order = orderPref.ifEmpty { PlayerToolId.defaultOrder }
+    val enabledCount = order.count { it !in disabled }
+    var sandboxOrientation by remember { mutableStateOf("横屏态") }
 
     Column {
-        InfoText("播放器底部工具栏顺序与显隐：上下箭头调整顺序，右侧开关控制是否显示，共 ${order.size} 项。")
+        // 实景布局沙盘
+        SectionLabel("实景布局沙盘")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+            listOf("横屏态", "竖屏态").forEach { label ->
+                val sel = sandboxOrientation == label
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (sel) NeoColors.navSelected else NeoColors.badge)
+                        .clickable { sandboxOrientation = label }
+                        .padding(horizontal = 22.dp, vertical = 10.dp)
+                ) { Text(label, fontSize = 16.sp, color = if (sel) NeoColors.title else NeoColors.textDark) }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (sandboxOrientation == "横屏态") 180.dp else 240.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFF20222B))
+                .padding(12.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3E4C)))
+            Text(
+                "NeoPlayer · 1080P UltraHD",
+                color = Color(0xFFD8DDF0),
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 8.dp)
+            )
+            Text("+$enabledCount", color = Color(0xFF9FB0F0), fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp))
+            Box(
+                modifier = Modifier
+                    .align(if (sandboxOrientation == "横屏态") Alignment.BottomCenter else Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x66BCCAFB))
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("底部工具栏 · $enabledCount 项 · ${controlSize}%", color = Color.White, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
+        val zoneCounts = if (sandboxOrientation == "横屏态") {
+            listOf("右上角控件" to 10, "右下角控件" to 6, "左下角控件" to 8)
+        } else {
+            listOf("竖屏底部控件" to 22)
+        }
+        zoneCounts.forEach { (label, count) ->
+            NeoSettingRow(Icons.Filled.GridView, label, "已配置 $count 项控件", onClick = {})
+        }
+
+        SectionLabel("控件大小")
+        ActionRow("播放器控件大小", "调整播放器中按钮与控件的显示大小（$controlSize%）") {
+            scope.launch { uiPrefs.setPlayerControlSize(if (controlSize >= 150) 75 else controlSize + 25) }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        SectionLabel("底部工具栏顺序与显隐")
+        InfoText("上下箭头调整顺序，右侧开关控制是否显示，共 ${order.size} 项。")
         Spacer(Modifier.height(8.dp))
         order.forEachIndexed { index, id ->
             val meta = PlayerToolId.byId(id) ?: return@forEachIndexed

@@ -101,6 +101,13 @@ class UiPreferences(context: Context) {
     suspend fun setSwapVolumeBrightness(v: Boolean) = ds.edit { it[SWAP_VOL_BRI] = v }
     suspend fun setSliderWidthDp(v: Int) = ds.edit { it[SLIDER_WIDTH] = v.coerceIn(8, 40) }
 
+    // ---- 外观设置页 ----
+    val amoledBlack: Flow<Boolean> = ds.data.map { it[AMOLED_BLACK] ?: false }
+    /** 应用界面缩放百分比 80-125（原版默认 100）。 */
+    val uiScalePercent: Flow<Int> = ds.data.map { it[UI_SCALE] ?: 100 }
+    suspend fun setAmoledBlack(v: Boolean) = ds.edit { it[AMOLED_BLACK] = v }
+    suspend fun setUiScalePercent(v: Int) = ds.edit { it[UI_SCALE] = v.coerceIn(80, 125) }
+
     // ---- 书签（按媒体 key 存 JSON） ----
     data class Bookmark(val positionMs: Long, val note: String, val createdAt: Long)
 
@@ -213,5 +220,7 @@ class UiPreferences(context: Context) {
         private val NEGATIVE_BRIGHTNESS = booleanPreferencesKey("ui_negative_brightness")
         private val SWAP_VOL_BRI = booleanPreferencesKey("ui_swap_vol_bri")
         private val SLIDER_WIDTH = intPreferencesKey("ui_slider_width")
+        private val AMOLED_BLACK = booleanPreferencesKey("ui_amoled_black")
+        private val UI_SCALE = intPreferencesKey("ui_scale_percent")
     }
 }

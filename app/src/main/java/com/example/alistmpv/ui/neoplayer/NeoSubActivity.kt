@@ -14,9 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.prefs.ThemeMode
+import com.example.alistmpv.prefs.UiPreferences
 import org.koin.core.context.GlobalContext
 
 /**
@@ -35,14 +37,30 @@ open class NeoSubActivity : ComponentActivity() {
     @Composable
     fun NeoContent(content: @Composable () -> Unit) {
         val advanced: AdvancedPreferences = GlobalContext.get().get()
+        val uiPrefs: UiPreferences = GlobalContext.get().get()
         val themeMode by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
+        val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
+        val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
         val dark = when (themeMode) {
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
-        val scheme = if (dark) darkColorScheme() else NeoLightColorScheme
+        val scheme = if (dark) {
+            darkColorScheme().copy(
+                background = if (amoled) Color.Black else darkColorScheme().background,
+                surface = if (amoled) Color.Black else darkColorScheme().surface
+            )
+        } else NeoLightColorScheme
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val scaled = androidx.compose.ui.unit.Density(
+            density.density * (uiScale / 100f),
+            density.fontScale * (uiScale / 100f)
+        )
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides scaled
+        ) {
         MaterialTheme(colorScheme = scheme) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
@@ -53,6 +71,7 @@ open class NeoSubActivity : ComponentActivity() {
                     content()
                 }
             }
+        }
         }
     }
 }
