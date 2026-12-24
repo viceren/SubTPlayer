@@ -948,6 +948,18 @@ class PlayerActivity : ComponentActivity() {
                                     if (h >= 2160) "4K" else if (h >= 1440) "1440p" else if (h >= 1080) "1080p" else if (h >= 720) "720p" else "${h}p"
                                 else null
                             }.getOrNull(),
+                            // 原版 HDR 标签：从 mpv 的 video-params/primaries、transfer、trc 判断 HDR10 / Dolby Vision
+                            runCatching {
+                                val transfer = MPVLib.getPropertyString("video-params/transfer").orEmpty()
+                                val trc = MPVLib.getPropertyString("video-params/trc").orEmpty()
+                                val primaries = MPVLib.getPropertyString("video-params/primaries").orEmpty()
+                                val hdr = "$transfer $trc $primaries"
+                                when {
+                                    hdr.contains("smpte2084", true) || hdr.contains("pq", true) -> "HDR10"
+                                    hdr.contains("dolby", true) || hdr.contains("hlg", true) -> "HDR"
+                                    else -> null
+                                }
+                            }.getOrNull(),
                             runCatching {
                                 val c = MPVLib.getPropertyString("video-codec").orEmpty()
                                 when {
@@ -963,6 +975,16 @@ class PlayerActivity : ComponentActivity() {
                                     c.contains("aac", true) -> "AAC"
                                     c.contains("ac3", true) || c.contains("eac3", true) -> "Dolby"
                                     c.contains("flac", true) -> "FLAC"
+                                    else -> null
+                                }
+                            }.getOrNull(),
+                            runCatching {
+                                val fmt = MPVLib.getPropertyString("video-params/pixelformat").orEmpty()
+                                when {
+                                    fmt.contains("p010", true) || fmt.contains("yuv420p10", true) ||
+                                        fmt.contains("yuv422p10", true) || fmt.contains("yuv444p10", true) ||
+                                        fmt.contains("p016", true) || fmt.contains("yuv420p12", true) -> "10-bit"
+                                    fmt.isNotBlank() -> "8-bit"
                                     else -> null
                                 }
                             }.getOrNull(),
