@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,12 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -35,6 +41,8 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -485,7 +493,7 @@ private fun SettingsSub(
                     val frcOn by advanced.enableFrc.collectAsState(initial = false)
 
                     SectionLabel("通用")
-                    ActionRow("方向", orientation) {
+                    NeoSettingRow(Icons.Filled.ScreenRotation, "方向", orientation, onClick = {
                         val next = when (orientation) {
                             "跟随视频" -> "横屏"
                             "横屏" -> "竖屏"
@@ -493,15 +501,27 @@ private fun SettingsSub(
                             else -> "跟随视频"
                         }
                         scope.launch { uiPrefs.setPlayerOrientation(next) }
+                    })
+                    NeoSettingRow(Icons.Filled.History, "退出时保存进度", "退出播放器时记录当前播放位置",
+                        checked = saveProgress) { scope.launch { uiPrefs.setSaveProgressOnExit(it) } }
+                    NeoSettingRow(Icons.Filled.Refresh, "续播时显示从头播放提示", "自动续播历史进度时，短暂显示「从头播放」快捷胶囊",
+                        checked = resumeHint) { scope.launch { uiPrefs.setShowResumeFromStartHint(it) } }
+                    NeoSettingRow(Icons.Filled.ExitToApp, "播放结束后关闭", "播放结束后直接退出播放器",
+                        checked = closeOnEnd) { scope.launch { uiPrefs.setCloseOnPlaybackEnd(it) } }
+                    val exitPrompt by uiPrefs.exitPlaybackPrompt.collectAsState(initial = false)
+                    NeoSettingRow(Icons.Filled.HelpOutline, "退出播放提示", "单次点击返回键直接退出",
+                        checked = exitPrompt) { scope.launch { uiPrefs.setExitPlaybackPrompt(it) } }
+                    NeoSettingRow(Icons.Filled.PlayArrow, "自动播放下一个视频", "当前视频结束后自动播放下一个视频",
+                        checked = autoNext) { scope.launch { uiPrefs.setAutoPlayNext(it) } }
+                    NeoSettingRow(Icons.Filled.SkipNext, "启用上一个/下一个导航", "为文件夹中的所有视频显示上一个/下一个按钮",
+                        checked = prevNext) { scope.launch { uiPrefs.setEnablePrevNextNav(it) } }
+                    NeoSettingRow(Icons.Filled.Palette, "记住显示亮度", "记住上次播放时的屏幕亮度",
+                        checked = rememberBri) { scope.launch { uiPrefs.setRememberBrightness(it) } }
+                    NeoSettingRow(Icons.Filled.GridView, "自动画中画", "按下主页或返回键时自动进入画中画模式",
+                        checked = autoPip) { scope.launch { uiPrefs.setAutoPip(it) } }
+                    NeoSettingRow(Icons.Filled.VideoLibrary, "画中画模式", if (autoPip) "自动" else "手动") {
+                        scope.launch { uiPrefs.setAutoPip(!autoPip) }
                     }
-                    SwitchRow("退出时保存进度", "退出播放器时记录当前播放位置", saveProgress) { scope.launch { uiPrefs.setSaveProgressOnExit(it) } }
-                    SwitchRow("续播时显示从头播放提示", "自动续播历史进度时显示快捷胶囊", resumeHint) { scope.launch { uiPrefs.setShowResumeFromStartHint(it) } }
-                    SwitchRow("播放结束后关闭", "播放结束后直接退出播放器", closeOnEnd) { scope.launch { uiPrefs.setCloseOnPlaybackEnd(it) } }
-                    SwitchRow("自动播放下一个视频", "当前视频结束后自动播放下一个视频", autoNext) { scope.launch { uiPrefs.setAutoPlayNext(it) } }
-                    SwitchRow("启用上一个/下一个导航", "为文件夹中的所有视频显示上一个/下一个按钮", prevNext) { scope.launch { uiPrefs.setEnablePrevNextNav(it) } }
-                    SwitchRow("记住显示亮度", "记住上次播放时的屏幕亮度", rememberBri) { scope.launch { uiPrefs.setRememberBrightness(it) } }
-                    SwitchRow("自动画中画", "按下主页或返回键时自动进入画中画模式", autoPip) { scope.launch { uiPrefs.setAutoPip(it) } }
-                    ActionRow("画中画模式", if (autoPip) "自动" else "手动") { scope.launch { uiPrefs.setAutoPip(!autoPip) } }
 
                     SectionLabel("控制与寻道")
                     SwitchRow("显示快进/快退时间", "拖动时显示目标时间", showSeekTime) { scope.launch { uiPrefs.setShowSeekTime(it) } }
@@ -600,6 +620,47 @@ private fun SettingsSub(
                 else -> InfoText("未实现")
             }
         }
+    }
+}
+
+/** 对齐原版设置行：左侧 26dp 图标 + 缩进文本 + 右侧开关/箭头 + 底部细分隔线。 */
+@Composable
+private fun NeoSettingRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean? = null,
+    onClick: () -> Unit = {},
+    onChange: (Boolean) -> Unit = {}
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 78.dp)
+                .clickable { if (checked == null) onClick() else onChange(!checked) }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(Modifier.width(8.dp))
+            Icon(icon, contentDescription = null, tint = NeoColors.title, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 20.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, fontSize = 13.sp, color = NeoColors.textSecondary)
+            }
+            if (checked == null) {
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
+            } else {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onChange,
+                    colors = SwitchDefaults.colors(checkedTrackColor = NeoColors.title, checkedThumbColor = Color.White)
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(NeoColors.divider))
     }
 }
 

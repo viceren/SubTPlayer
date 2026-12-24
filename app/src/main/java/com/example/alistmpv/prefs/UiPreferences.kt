@@ -50,6 +50,7 @@ class UiPreferences(context: Context) {
     val saveProgressOnExit: Flow<Boolean> = ds.data.map { it[SAVE_PROGRESS] ?: true }
     val showResumeFromStartHint: Flow<Boolean> = ds.data.map { it[RESUME_HINT] ?: true }
     val closeOnPlaybackEnd: Flow<Boolean> = ds.data.map { it[CLOSE_ON_END] ?: false }
+    val exitPlaybackPrompt: Flow<Boolean> = ds.data.map { it[EXIT_PROMPT] ?: false }
     val autoPlayNext: Flow<Boolean> = ds.data.map { it[AUTO_PLAY_NEXT] ?: true }
     val enablePrevNextNav: Flow<Boolean> = ds.data.map { it[PREV_NEXT_NAV] ?: true }
     val rememberBrightness: Flow<Boolean> = ds.data.map { it[REMEMBER_BRIGHTNESS] ?: true }
@@ -80,6 +81,7 @@ class UiPreferences(context: Context) {
     suspend fun setSaveProgressOnExit(v: Boolean) = ds.edit { it[SAVE_PROGRESS] = v }
     suspend fun setShowResumeFromStartHint(v: Boolean) = ds.edit { it[RESUME_HINT] = v }
     suspend fun setCloseOnPlaybackEnd(v: Boolean) = ds.edit { it[CLOSE_ON_END] = v }
+    suspend fun setExitPlaybackPrompt(v: Boolean) = ds.edit { it[EXIT_PROMPT] = v }
     suspend fun setAutoPlayNext(v: Boolean) = ds.edit { it[AUTO_PLAY_NEXT] = v }
     suspend fun setEnablePrevNextNav(v: Boolean) = ds.edit { it[PREV_NEXT_NAV] = v }
     suspend fun setRememberBrightness(v: Boolean) = ds.edit { it[REMEMBER_BRIGHTNESS] = v }
@@ -192,6 +194,7 @@ class UiPreferences(context: Context) {
         private val SAVE_PROGRESS = booleanPreferencesKey("ui_save_progress")
         private val RESUME_HINT = booleanPreferencesKey("ui_resume_hint")
         private val CLOSE_ON_END = booleanPreferencesKey("ui_close_on_end")
+        private val EXIT_PROMPT = booleanPreferencesKey("ui_exit_prompt")
         private val AUTO_PLAY_NEXT = booleanPreferencesKey("ui_auto_play_next")
         private val PREV_NEXT_NAV = booleanPreferencesKey("ui_prev_next_nav")
         private val REMEMBER_BRIGHTNESS = booleanPreferencesKey("ui_remember_brightness")
