@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.SkipNext
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -135,6 +137,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val context = LocalContext.current
     val uiPrefs: UiPreferences = GlobalContext.get().get()
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
+    val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
@@ -231,7 +234,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 if (groupEntries.isNotEmpty()) {
                     GroupLabel(group)
                     groupEntries.forEach { e ->
-                        SettingItem(e.icon, e.title, e.subtitle, onClick = e.onClick)
+                        SettingItem(e.icon, e.title, e.subtitle, showDivider = expressiveLayout != "minimal", onClick = e.onClick)
                     }
                 }
             }
@@ -251,7 +254,7 @@ private fun GroupLabel(text: String) {
 }
 
 @Composable
-private fun SettingItem(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun SettingItem(icon: ImageVector, title: String, subtitle: String, showDivider: Boolean = true, onClick: () -> Unit) {
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
@@ -272,7 +275,9 @@ private fun SettingItem(icon: ImageVector, title: String, subtitle: String, onCl
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
         }
-        Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(1.dp).background(NeoColors.divider))
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(1.dp).background(NeoColors.divider))
+        }
     }
 }
 
@@ -407,8 +412,22 @@ private fun SettingsSub(
                     }
                     SectionLabel("其他手势（复刻版）")
                     SwitchRow("亮度 / 音量滑动", "左半屏调亮度，右半屏调音量", vertOn) { scope.launch { uiPrefs.setGestureVertical(it) } }
-                    SwitchRow("双击播放/暂停", "双击画面切换暂停状态", dblOn) { scope.launch { uiPrefs.setGestureDoubleTap(it) } }
-                    SwitchRow("长按 2x 倍速", "按住画面临时以 2 倍速播放", lpOn) { scope.launch { uiPrefs.setGestureLongPress(it) } }
+                    SwitchRow("双击（中间）播放/暂停", "双击画面中间切换暂停状态", dblOn) { scope.launch { uiPrefs.setGestureDoubleTap(it) } }
+                    val dblSeek by uiPrefs.doubleTapSeek.collectAsState(initial = true)
+                    SwitchRow("双击（左）快退 / 双击（右）快进", "双击左右侧按自定义快进时长跳转", dblSeek) { scope.launch { uiPrefs.setDoubleTapSeek(it) } }
+                    val centerSingle by uiPrefs.centerSingleTapPlayPause.collectAsState(initial = false)
+                    SwitchRow("中间区域使用单击手势", "将中间区域的播放/暂停由双击改为单击", centerSingle) { scope.launch { uiPrefs.setCenterSingleTapPlayPause(it) } }
+                    SwitchRow("长按 2x 倍速", "按住画面临时以设定倍速播放", lpOn) { scope.launch { uiPrefs.setGestureLongPress(it) } }
+                    SectionLabel("长按与倍速")
+                    val lpSpeed by uiPrefs.longPressSpeedPct.collectAsState(initial = 200)
+                    ActionRow("按住时多倍速", "%.2fx".format(lpSpeed / 100f)) {
+                        val options = listOf(150, 200, 250, 300, 400)
+                        val next = options[(options.indexOf(lpSpeed).coerceAtLeast(0) + 1).mod(options.size)]
+                        scope.launch { uiPrefs.setLongPressSpeedPct(next) }
+                    }
+                    SectionLabel("缩放与其他手势")
+                    val pinchOn by uiPrefs.pinchZoomEnabled.collectAsState(initial = true)
+                    SwitchRow("双指缩放", "面板内允许手势，双指捏合缩放画面", pinchOn) { scope.launch { uiPrefs.setPinchZoomEnabled(it) } }
                 }
                 "外观" -> {
                     val theme by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
@@ -417,16 +436,22 @@ private fun SettingsSub(
                     val wallpaper by uiPrefs.wallpaper.collectAsState(initial = "default")
                     val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
                     val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
+                    val themeSeed by uiPrefs.themeSeed.collectAsState(initial = "lavender")
+                    val expressive by uiPrefs.expressiveLayout.collectAsState(initial = "default")
+                    val iconVariant by uiPrefs.appIconVariant.collectAsState(initial = "default")
+                    var showIconPicker by remember { mutableStateOf(false) }
+                    val seedOptions = listOf(
+                        "dynamic" to "动态（系统）",
+                        "lavender" to "淡紫",
+                        "ocean" to "海洋蓝",
+                        "mint" to "薄荷绿",
+                        "peach" to "暖橙"
+                    )
                     SectionLabel("主题")
-                    ActionRow("深色模式", if (theme == ThemeMode.DARK) "深色" else "浅色") {
-                        scope.launch {
-                            advanced.setTheme(if (theme == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK)
-                        }
-                    }
-                    ActionRow("应用主题", when (theme) {
-                        ThemeMode.SYSTEM -> "当前：动态"
-                        ThemeMode.LIGHT -> "当前：浅色"
-                        ThemeMode.DARK -> "当前：深色"
+                    ActionRow("深色模式", when (theme) {
+                        ThemeMode.SYSTEM -> "跟随系统"
+                        ThemeMode.LIGHT -> "浅色"
+                        ThemeMode.DARK -> "深色"
                     }) {
                         scope.launch {
                             advanced.setTheme(when (theme) {
@@ -436,9 +461,16 @@ private fun SettingsSub(
                             })
                         }
                     }
-                    ActionRow("应用图标", "切换经典定制与 24 款炫酷典藏图标") { onMessage("复刻版仅提供单一应用图标") }
+                    ActionRow("应用主题", "当前：${seedOptions.firstOrNull { it.first == themeSeed }?.second ?: themeSeed}") {
+                        val idx = seedOptions.indexOfFirst { it.first == themeSeed }
+                        val next = seedOptions[(idx + 1).mod(seedOptions.size)].first
+                        scope.launch { uiPrefs.setThemeSeed(next) }
+                    }
+                    ActionRow("应用图标", "当前：${AppIconManager.labelOf(iconVariant)}") { showIconPicker = true }
                     SwitchRow("AMOLED 纯黑模式", "在深色主题中使用纯黑背景", amoled) { scope.launch { uiPrefs.setAmoledBlack(it) } }
-                    ActionRow("表现力布局风格", "当前：极简纯平") { onMessage("仅支持极简纯平风格") }
+                    ActionRow("表现力布局风格", if (expressive == "minimal") "当前：极简纯平" else "当前：默认") {
+                        scope.launch { uiPrefs.setExpressiveLayout(if (expressive == "minimal") "default" else "minimal") }
+                    }
                     ActionRow("应用界面缩放", "调整主界面卡片、列表与文字的显示比例（$uiScale%）") {
                         scope.launch { uiPrefs.setUiScalePercent(if (uiScale >= 125) 80 else uiScale + 5) }
                     }
@@ -447,6 +479,69 @@ private fun SettingsSub(
                     SectionLabel("文件浏览器")
                     SwitchRow("TLS 校验", if (tls) "开启" else "关闭", tls) { scope.launch { advanced.setTlsVerify(it) } }
                     SwitchRow("详细日志", "msg-level=all=v", verbose) { scope.launch { advanced.setVerboseLogging(it) } }
+
+                    if (showIconPicker) {
+                        val iconColors = mapOf(
+                            "default" to Color(0xFFBCCAFB),
+                            "ocean" to Color(0xFF42A5F5),
+                            "mint" to Color(0xFF66BB6A),
+                            "peach" to Color(0xFFFFAB91),
+                            "dark" to Color(0xFF37474F)
+                        )
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showIconPicker = false },
+                            title = { Text("应用图标", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+                            text = {
+                                Column {
+                                    AppIconManager.variants.forEach { variant ->
+                                        val selected = variant == iconVariant
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                                .clickable {
+                                                    AppIconManager.applyVariant(context, variant)
+                                                    scope.launch { uiPrefs.setAppIconVariant(variant) }
+                                                    showIconPicker = false
+                                                    onMessage("应用图标已切换为 ${AppIconManager.labelOf(variant)}")
+                                                }
+                                                .padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(13.dp))
+                                                    .background(iconColors[variant] ?: NeoColors.tile),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.PlayCircle,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(26.dp)
+                                                )
+                                            }
+                                            Spacer(Modifier.width(14.dp))
+                                            Text(
+                                                AppIconManager.labelOf(variant),
+                                                fontSize = 17.sp,
+                                                color = NeoColors.textDark,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (selected) Text("✓", fontSize = 17.sp, color = NeoColors.title)
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { showIconPicker = false }) {
+                                    Text("取消", color = NeoColors.title)
+                                }
+                            },
+                            containerColor = NeoColors.bg
+                        )
+                    }
                 }
                 "媒体库" -> {
                     val dlnaOn by advanced.enableDlnaReceiver.collectAsState(initial = false)
@@ -524,6 +619,44 @@ private fun SettingsSub(
                     NeoSettingRow(Icons.Filled.VideoLibrary, "画中画模式", if (autoPip) "自动" else "手动") {
                         scope.launch { uiPrefs.setAutoPip(!autoPip) }
                     }
+                    val keepScreenPaused by uiPrefs.keepScreenOnWhilePaused.collectAsState(initial = false)
+                    val autoUnlock by uiPrefs.autoPlayAfterUnlock.collectAsState(initial = false)
+                    NeoSettingRow(Icons.Filled.WbSunny, "暂停时保持屏幕常亮", "视频暂停时屏幕可自动熄屏",
+                        checked = keepScreenPaused) { scope.launch { uiPrefs.setKeepScreenOnWhilePaused(it) } }
+                    NeoSettingRow(Icons.Filled.LockOpen, "解锁后自动播放", "解锁后保持暂停状态",
+                        checked = autoUnlock) { scope.launch { uiPrefs.setAutoPlayAfterUnlock(it) } }
+
+                    SectionLabel("显示")
+                    val statusBarMode by uiPrefs.statusInfoBarMode.collectAsState(initial = "无")
+                    val badgesOn by uiPrefs.mediaInfoBadges.collectAsState(initial = true)
+                    val panelOpacity by uiPrefs.panelOpacityPercent.collectAsState(initial = 100)
+                    val showStatusBar by uiPrefs.showSystemStatusBar.collectAsState(initial = false)
+                    val showNavBar by uiPrefs.showNavBarWithControls.collectAsState(initial = false)
+                    val safeArea by uiPrefs.safeAreaWindow.collectAsState(initial = false)
+                    ActionRow("常驻状态信息条", when (statusBarMode) {
+                        "精简" -> "精简"
+                        "详细" -> "详细"
+                        else -> "无（隐藏）"
+                    }) {
+                        scope.launch {
+                            uiPrefs.setStatusInfoBarMode(
+                                when (statusBarMode) {
+                                    "无" -> "精简"
+                                    "精简" -> "详细"
+                                    else -> "无"
+                                }
+                            )
+                        }
+                    }
+                    SwitchRow("媒体信息徽章", "已开启 · 配置显示位置与外部徽章包", badgesOn) { scope.launch { uiPrefs.setMediaInfoBadges(it) } }
+                    ActionRow("面板不透明度", "$panelOpacity%") {
+                        val options = listOf(50, 65, 70, 85, 100)
+                        val next = options[(options.indexOf(panelOpacity).coerceAtLeast(0) + 1).mod(options.size)]
+                        scope.launch { uiPrefs.setPanelOpacityPercent(next) }
+                    }
+                    SwitchRow("显示系统状态栏", "在沉浸播放时保留系统状态栏", showStatusBar) { scope.launch { uiPrefs.setShowSystemStatusBar(it) } }
+                    SwitchRow("显示带控件的导航栏", "控件显示时同时显示系统导航栏", showNavBar) { scope.launch { uiPrefs.setShowNavBarWithControls(it) } }
+                    SwitchRow("安全区域窗口", "将播放器控件和统计信息内嵌至摄像头挖孔周围", safeArea) { scope.launch { uiPrefs.setSafeAreaWindow(it) } }
 
                     SectionLabel("控制与寻道")
                     SwitchRow("显示快进/快退时间", "拖动时显示目标时间", showSeekTime) { scope.launch { uiPrefs.setShowSeekTime(it) } }
@@ -532,6 +665,8 @@ private fun SettingsSub(
                     ActionRow("自定义快进时长", "单次向前跳过的时长 ($seekStep s)") {
                         scope.launch { uiPrefs.setSeekStepSeconds(if (seekStep >= 300) 10 else seekStep + 10) }
                     }
+                    val dblRipple by uiPrefs.doubleTapRipple.collectAsState(initial = true)
+                    SwitchRow("双击快进/快退显示涟漪", "双击左右侧快进/快退时显示反馈", dblRipple) { scope.launch { uiPrefs.setDoubleTapRipple(it) } }
                     SectionLabel("缓存")
                     SwitchRow("启用缓存配置", "使用 demuxer 缓存", cacheEnabled) { scope.launch { uiPrefs.setEnableCacheConfig(it) } }
                     SwitchRow("使用默认缓存策略", if (defaultCache) "默认" else "自定义", defaultCache) { scope.launch { uiPrefs.setUseDefaultCachePolicy(it) } }

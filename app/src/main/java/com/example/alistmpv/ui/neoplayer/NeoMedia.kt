@@ -19,7 +19,9 @@ data class NeoVideo(
     val bucketName: String,
     val relPath: String,
     val uri: Uri,
-    val dateModified: Long = 0L
+    val dateModified: Long = 0L,
+    val width: Int = 0,
+    val height: Int = 0
 )
 
 /** 视频 Tab 文件夹排序方式（对应原版右上「排序」图标）。 */
@@ -62,7 +64,9 @@ fun queryNeoVideos(context: Context): List<NeoVideo> {
         MediaStore.Video.Media.BUCKET_ID,
         MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
         MediaStore.Video.Media.RELATIVE_PATH,
-        MediaStore.Video.Media.DATE_MODIFIED
+        MediaStore.Video.Media.DATE_MODIFIED,
+        MediaStore.Video.Media.WIDTH,
+        MediaStore.Video.Media.HEIGHT
     )
     runCatching {
         context.contentResolver.query(
@@ -81,6 +85,8 @@ fun queryNeoVideos(context: Context): List<NeoVideo> {
             val bucketNameCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
             val relCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
             val dateCol = c.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
+            val widthCol = c.getColumnIndex(MediaStore.Video.Media.WIDTH)
+            val heightCol = c.getColumnIndex(MediaStore.Video.Media.HEIGHT)
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 val path = c.getString(dataCol) ?: continue
@@ -95,7 +101,9 @@ fun queryNeoVideos(context: Context): List<NeoVideo> {
                         bucketName = c.getString(bucketNameCol) ?: "Video",
                         relPath = c.getString(relCol).orEmpty(),
                         uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id),
-                        dateModified = if (dateCol >= 0) c.getLong(dateCol) else 0L
+                        dateModified = if (dateCol >= 0) c.getLong(dateCol) else 0L,
+                        width = if (widthCol >= 0) c.getInt(widthCol) else 0,
+                        height = if (heightCol >= 0) c.getInt(heightCol) else 0
                     )
                 )
             }
@@ -178,6 +186,30 @@ fun formatDurationShort(ms: Long): String {
     if (totalSec >= 3600) return "%d:%02d:%02d".format(totalSec / 3600, (totalSec % 3600) / 60, totalSec % 60)
     return "%d:%02d".format(totalSec / 60, totalSec % 60)
 }
+
+/** 原版缩略图时长角标格式：不足 1 分钟显示「Ns」（如 4s/32s），其余与 formatDurationShort 一致。 */
+fun formatDurationBadge(ms: Long): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    return if (totalSec in 1..59) "${totalSec}s" else formatDurationShort(ms)
+}
+
+/** 原版文件夹行分辨率徽标（如 1080p）：按短边归类，无宽高时返回空串。 */
+fun resolutionBadge(width: Int, height: Int): String {
+    val short = minOf(width, height)
+    if (short <= 0) return ""
+    return when {
+        short >= 2160 -> "4K"
+        short >= 1440 -> "1440p"
+        short >= 1080 -> "1080p"
+        short >= 720 -> "720p"
+        short >= 480 -> "480p"
+        else -> "${short}p"
+    }
+}
+
+/** 文件夹视频数文案（原版单数用「1 Video」）。 */
+fun NeoFolder.countLabel(): String =
+    if (videos.size == 1) "1 Video" else "${videos.size} Videos"
 
 fun loadVideoThumb(context: Context, uri: Uri, sizePx: Int = 256): Bitmap? = runCatching {
     if (Build.VERSION.SDK_INT >= 29) context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)

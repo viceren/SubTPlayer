@@ -1,7 +1,9 @@
 package com.example.alistmpv.ui.player
 
 import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -22,6 +24,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,6 +73,7 @@ import androidx.compose.material.icons.filled.SlowMotionVideo
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -163,6 +168,32 @@ class PlayerActivity : ComponentActivity() {
     @Volatile
     private var mpvViewRef: MPVView? = null
 
+    /** 解锁后自动播放：记录锁屏瞬间是否在播放（配合 autoPlayAfterUnlock 偏好）。 */
+    @Volatile
+    private var pausedForLock: Boolean = false
+
+    @Volatile
+    private var autoUnlockEnabled: Boolean = false
+
+    @Volatile
+    private var wasPlayingAtLock: Boolean = false
+
+    private val lockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            when (i?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    wasPlayingAtLock = autoUnlockEnabled && !pausedForLock
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    if (wasPlayingAtLock) {
+                        mpvViewRef?.setPause(false)
+                        wasPlayingAtLock = false
+                    }
+                }
+            }
+        }
+    }
+
     @Volatile
     private var frcHandle: Long = 0L
 
@@ -233,6 +264,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(lockReceiver) }
         stopFrc()
         stateSaver.stop()
         super.onDestroy()
@@ -272,6 +304,16 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val lockFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(lockReceiver, lockFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(lockReceiver, lockFilter)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -324,6 +366,19 @@ class PlayerActivity : ComponentActivity() {
                 val gestureVerticalOn by uiPreferences.gestureVertical.collectAsState(initial = true)
                 val gestureLongPressOn by uiPreferences.gestureLongPress.collectAsState(initial = true)
                 val gestureDoubleTapOn by uiPreferences.gestureDoubleTap.collectAsState(initial = true)
+                val doubleTapSeekOn by uiPreferences.doubleTapSeek.collectAsState(initial = true)
+                val doubleTapRippleOn by uiPreferences.doubleTapRipple.collectAsState(initial = true)
+                val centerSingleTapOn by uiPreferences.centerSingleTapPlayPause.collectAsState(initial = false)
+                val longPressSpeedPct by uiPreferences.longPressSpeedPct.collectAsState(initial = 200)
+                val pinchZoomOn by uiPreferences.pinchZoomEnabled.collectAsState(initial = true)
+                val keepScreenPausedPref by uiPreferences.keepScreenOnWhilePaused.collectAsState(initial = false)
+                val autoUnlockPref by uiPreferences.autoPlayAfterUnlock.collectAsState(initial = false)
+                val statusInfoBarModePref by uiPreferences.statusInfoBarMode.collectAsState(initial = "无")
+                val mediaBadgesPref by uiPreferences.mediaInfoBadges.collectAsState(initial = true)
+                val panelOpacityPref by uiPreferences.panelOpacityPercent.collectAsState(initial = 100)
+                val showStatusBarPref by uiPreferences.showSystemStatusBar.collectAsState(initial = false)
+                val navBarWithControlsPref by uiPreferences.showNavBarWithControls.collectAsState(initial = false)
+                val safeAreaPref by uiPreferences.safeAreaWindow.collectAsState(initial = false)
 
                 val context = LocalContext.current
                 val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -348,6 +403,8 @@ class PlayerActivity : ComponentActivity() {
                 var repeatMode by remember { mutableIntStateOf(0) }
                 var shuffle by remember { mutableStateOf(false) }
                 var zoomIdx by remember { mutableIntStateOf(0) }
+                var videoZoomScale by remember { mutableFloatStateOf(1f) }
+                var zoomHintJob by remember { mutableStateOf<Job?>(null) }
                 var speedNow by remember { mutableStateOf(speed) }
                 val ui = uiPreferences
                 val controlScale by ui.playerControlSize.collectAsState(initial = 100)
@@ -367,6 +424,26 @@ class PlayerActivity : ComponentActivity() {
                 val sliderWidthPref by ui.sliderWidthDp.collectAsState(initial = 15)
                 val rememberBrightnessPref by ui.rememberBrightness.collectAsState(initial = true)
                 val hrSeekPref by ui.useHrSeek.collectAsState(initial = true)
+
+                // 暂停保持常亮 / 解锁自动播放状态同步 / 系统栏显隐（显示组偏好）
+                LaunchedEffect(paused, keepScreenPausedPref) {
+                    if (!paused || keepScreenPausedPref) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+                LaunchedEffect(autoUnlockPref) { autoUnlockEnabled = autoUnlockPref }
+                LaunchedEffect(paused) { pausedForLock = paused }
+                LaunchedEffect(showStatusBarPref, navBarWithControlsPref, controlsVisible) {
+                    val ctrl = WindowInsetsControllerCompat(window, window.decorView)
+                    ctrl.systemBarsBehavior =
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    if (showStatusBarPref) ctrl.show(WindowInsetsCompat.Type.statusBars())
+                    else ctrl.hide(WindowInsetsCompat.Type.statusBars())
+                    if (navBarWithControlsPref && controlsVisible) ctrl.show(WindowInsetsCompat.Type.navigationBars())
+                    else ctrl.hide(WindowInsetsCompat.Type.navigationBars())
+                }
                 val cacheConfigPref by ui.enableCacheConfig.collectAsState(initial = false)
                 val exitPromptPref by ui.exitPlaybackPrompt.collectAsState(initial = false)
 
@@ -647,10 +724,28 @@ class PlayerActivity : ComponentActivity() {
                         )
                     }
 
-                    // 手势层：单击显隐控件；双击播放/暂停；左右滑动寻道；左右侧上下滑动亮度/音量；长按 2x 倍速
+                    // 手势层：单击显隐控件；双击左/右快退快进、双击中间播放/暂停；左右滑动寻道；左右侧上下滑动亮度/音量；长按倍速；双指缩放
                     if (!pipMode) {
                         Box(
-                            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                            modifier = Modifier.fillMaxSize()
+                                .pointerInput(pinchZoomOn) {
+                                    if (pinchZoomOn) {
+                                        detectTransformGestures { _, _, zoomChange, _ ->
+                                            if (zoomChange != 1f && MPVLib.isAvailable) {
+                                                videoZoomScale = (videoZoomScale * zoomChange).coerceIn(1f, 8f)
+                                                val log2 = kotlin.math.ln(videoZoomScale.toDouble()) / kotlin.math.ln(2.0)
+                                                MPVLib.setPropertyDouble("video-zoom", log2)
+                                                gestureHint = GestureHint.Zoom((videoZoomScale * 100).toInt())
+                                                zoomHintJob?.cancel()
+                                                zoomHintJob = scope.launch {
+                                                    delay(700)
+                                                    if (gestureHint is GestureHint.Zoom) gestureHint = null
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                .pointerInput(Unit) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val startPos = down.position
@@ -673,14 +768,21 @@ class PlayerActivity : ComponentActivity() {
                                             delay(viewConfiguration.longPressTimeoutMillis)
                                             if (view != null) {
                                                 longPressed = true
-                                                view?.setSpeed(2.0f)
-                                                gestureHint = GestureHint.Speed(2.0f)
+                                                val lpSpeed = (longPressSpeedPct / 100f).coerceIn(1.25f, 4f)
+                                                view?.setSpeed(lpSpeed)
+                                                gestureHint = GestureHint.Speed(lpSpeed)
                                             }
                                         }
                                     }
 
                                     while (true) {
                                         val event = awaitPointerEvent()
+                                        // 双指捏合期间不触发单指手势（缩放由 detectTransformGestures 处理）
+                                        if (event.changes.count { it.pressed } > 1) {
+                                            longPressJob?.cancel()
+                                            dragging = false
+                                            verticalMode = -1
+                                        }
                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                         if (!change.pressed) {
                                             longPressJob?.cancel()
@@ -694,21 +796,54 @@ class PlayerActivity : ComponentActivity() {
                                                 }
                                                 gestureHint = null
                                             } else if (!wasConsumed) {
-                                                // 单击/双击判定
+                                                // 单击/双击判定（对齐原版：双击左快退 / 双击右快进 / 双击中间播放暂停）
                                                 val now = SystemClock.uptimeMillis()
                                                 if (now - lastTapUp <= viewConfiguration.doubleTapTimeoutMillis) {
                                                     lastTapUp = 0L
                                                     pendingTapJob?.cancel()
                                                     pendingTapJob = null
-                                                    if (gestureDoubleTapOn) {
-                                                        view?.command("cycle", "pause")
+                                                    val tapX = startPos.x
+                                                    when {
+                                                        doubleTapSeekOn && tapX < screenW / 3f -> {
+                                                            val step = seekStepPref.toDouble()
+                                                            val target = (timePos - step).coerceAtLeast(0.0)
+                                                            view?.seekTo(target)
+                                                            if (doubleTapRippleOn) {
+                                                                gestureHint = GestureHint.Seek(-step, target)
+                                                                scope.launch {
+                                                                    delay(650)
+                                                                    if (gestureHint is GestureHint.Seek) gestureHint = null
+                                                                }
+                                                            }
+                                                        }
+                                                        doubleTapSeekOn && tapX > screenW * 2f / 3f -> {
+                                                            val step = seekStepPref.toDouble()
+                                                            val target = if (duration > 0) (timePos + step).coerceAtMost(duration) else timePos + step
+                                                            view?.seekTo(target)
+                                                            if (doubleTapRippleOn) {
+                                                                gestureHint = GestureHint.Seek(step, target)
+                                                                scope.launch {
+                                                                    delay(650)
+                                                                    if (gestureHint is GestureHint.Seek) gestureHint = null
+                                                                }
+                                                            }
+                                                        }
+                                                        gestureDoubleTapOn -> {
+                                                            view?.command("cycle", "pause")
+                                                        }
                                                     }
                                                 } else {
                                                     lastTapUp = now
                                                     pendingTapJob?.cancel()
+                                                    val tapX = startPos.x
+                                                    val centerTap = tapX >= screenW / 3f && tapX < screenW * 2f / 3f
                                                     pendingTapJob = scope.launch {
                                                         delay(viewConfiguration.doubleTapTimeoutMillis)
-                                                        controlsVisible = !controlsVisible
+                                                        if (centerSingleTapOn && centerTap) {
+                                                            view?.command("cycle", "pause")
+                                                        } else {
+                                                            controlsVisible = !controlsVisible
+                                                        }
                                                     }
                                                 }
                                             }
@@ -957,6 +1092,7 @@ class PlayerActivity : ComponentActivity() {
                                 when {
                                     hdr.contains("smpte2084", true) || hdr.contains("pq", true) -> "HDR10"
                                     hdr.contains("dolby", true) || hdr.contains("hlg", true) -> "HDR"
+                                    transfer.isNotBlank() || primaries.isNotBlank() || trc.isNotBlank() -> "SDR"
                                     else -> null
                                 }
                             }.getOrNull(),
@@ -990,6 +1126,11 @@ class PlayerActivity : ComponentActivity() {
                             }.getOrNull(),
                             runCatching { MPVLib.getPropertyInt("audio-params/channel-count") }.getOrNull()?.let { "$it.0" }
                         ).filterNotNull()
+                        Box(
+                            modifier = Modifier.then(
+                                if (safeAreaPref) Modifier.displayCutoutPadding() else Modifier
+                            )
+                        ) {
                         PlayerControlsOverlay(
                             index = curIndex,
                             total = playlist.size,
@@ -1000,12 +1141,42 @@ class PlayerActivity : ComponentActivity() {
                             tools = tools,
                             controlScale = controlScale / 100f,
                             showPrevNext = enablePrevNextNavPref,
-                            codecBadges = codecBadges,
+                            codecBadges = if (mediaBadgesPref) codecBadges else emptyList(),
+                            panelOpacity = panelOpacityPref / 100f,
                             onBack = { finish() },
                             onSeek = { seconds -> view?.seekTo(seconds) },
                             onPrev = { switchTo(curIndex - 1) },
                             onNext = { switchTo(curIndex + 1) },
                             onPlayPause = { view?.setPause(!paused) }
+                        )
+                        }
+                    }
+
+                    // 常驻状态信息条（原版显示组）：控件隐藏时左上角小字信息
+                    if (!pipMode && !controlsVisible && statusInfoBarModePref != "无") {
+                        val infoText = buildString {
+                            append(formatClock(timePos))
+                            if (duration > 0) append(" / ").append(formatClock(duration))
+                            append(" · ").append(displayMediaName(curPath))
+                            if (statusInfoBarModePref == "详细") {
+                                append(" · ")
+                                append("%.2fx".format(Locale.US, speedNow))
+                                append(" · ")
+                                append(if (hwdec == "no") "SW" else "HW+")
+                            }
+                        }
+                        Text(
+                            text = infoText,
+                            color = Color(0xFFD0D6E8),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 18.dp, top = 40.dp, end = 120.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x99000000))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
 
@@ -1016,6 +1187,7 @@ class PlayerActivity : ComponentActivity() {
                             is GestureHint.Brightness -> Icons.Filled.BrightnessHigh to "亮度 ${hint.percent}%"
                             is GestureHint.Volume -> Icons.Filled.VolumeUp to "音量 ${hint.percent}%"
                             is GestureHint.Speed -> Icons.Filled.Speed to "倍速 ${"%.1f".format(Locale.US, hint.speed)}x"
+                            is GestureHint.Zoom -> Icons.Filled.ZoomIn to "缩放 ${hint.percent}%"
                         }
                         Column(
                             modifier = Modifier
@@ -1459,6 +1631,7 @@ private fun PlayerControlsOverlay(
     controlScale: Float = 1f,
     showPrevNext: Boolean = true,
     codecBadges: List<String> = emptyList(),
+    panelOpacity: Float = 1f,
     onBack: () -> Unit,
     onSeek: (Double) -> Unit,
     onPrev: () -> Unit,
@@ -1470,10 +1643,10 @@ private fun PlayerControlsOverlay(
             .fillMaxSize()
             .background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to Color(0x99000000),
+                    0f to Color(0x99000000).copy(alpha = 0.6f * panelOpacity),
                     0.22f to Color(0x00000000),
                     0.62f to Color(0x00000000),
-                    1f to Color(0xCC000000)
+                    1f to Color(0xCC000000).copy(alpha = 0.8f * panelOpacity)
                 )
             )
             .navigationBarsPadding()

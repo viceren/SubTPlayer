@@ -42,17 +42,13 @@ class MainActivity : ComponentActivity() {
             val themeMode by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
             val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
             val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
+            val themeSeed by uiPrefs.themeSeed.collectAsState(initial = "lavender")
             val dark = when (themeMode) {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
-            val scheme = if (dark) {
-                darkColorScheme().copy(
-                    background = if (amoled) androidx.compose.ui.graphics.Color.Black else darkColorScheme().background,
-                    surface = if (amoled) androidx.compose.ui.graphics.Color.Black else darkColorScheme().surface
-                )
-            } else NeoLightColorScheme
+            val scheme = com.example.alistmpv.ui.neoplayer.neoColorScheme(this, themeSeed, dark, amoled)
             // CompositionLocalProvider 调整 density 实现应用界面缩放（80%–125%）
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
             val density = androidx.compose.ui.platform.LocalDensity.current

@@ -6,4 +6,5 @@ sealed interface GestureHint {
     data class Brightness(val percent: Int) : GestureHint
     data class Volume(val percent: Int) : GestureHint
     data class Speed(val speed: Float) : GestureHint
+    data class Zoom(val percent: Int) : GestureHint
 }

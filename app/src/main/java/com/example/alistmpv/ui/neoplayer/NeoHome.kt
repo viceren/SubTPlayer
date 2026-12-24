@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
@@ -638,7 +640,7 @@ private fun FolderGridCard(folder: NeoFolder, onClick: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(folder.name, fontSize = 18.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
-        Text("${folder.videos.size} Videos · ${formatBytes(folder.totalSize)}", fontSize = 12.sp, color = NeoColors.textSecondary)
+        Text("${folder.countLabel()} · ${formatBytes(folder.totalSize)}", fontSize = 12.sp, color = NeoColors.textSecondary)
     }
     Spacer(Modifier.height(10.dp))
 }
@@ -671,7 +673,7 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeoBadge("${folder.videos.size} Videos")
+                NeoBadge(folder.countLabel())
                 NeoBadge(formatBytes(folder.totalSize))
             }
         }
@@ -704,7 +706,7 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
             }
             Text(folder.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(10.dp))
-            Text("${folder.videos.size} Videos", fontSize = 14.sp, color = NeoColors.textSecondary)
+            Text(folder.countLabel(), fontSize = 14.sp, color = NeoColors.textSecondary)
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -752,14 +754,21 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
                     .background(Color(0xB3000000))
                     .padding(horizontal = 6.dp, vertical = 1.dp)
             ) {
-                Text(formatDurationShort(video.durationMs), fontSize = 12.sp, color = Color.White)
+                Text(formatDurationBadge(video.durationMs), fontSize = 12.sp, color = Color.White)
             }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(video.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text(formatBytes(video.size), fontSize = 14.sp, color = NeoColors.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val resBadge = resolutionBadge(video.width, video.height)
+                if (resBadge.isNotBlank()) {
+                    NeoBadge(resBadge)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(formatBytes(video.size), fontSize = 14.sp, color = NeoColors.textSecondary)
+            }
         }
     }
 }
@@ -778,8 +787,20 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
         ) {
             NeoTitle(L("本地网络", "Local Network"))
             Spacer(Modifier.weight(1f))
-            NeoTopIcon(Icons.Filled.GridView, "视图")
-            NeoTopIcon(Icons.Filled.Cloud, "云端")
+            NeoTopIcon(Icons.Filled.GridView, L("切换为网格视图", "Switch to grid view"))
+            NeoTopIcon(Icons.Filled.Cloud, "OpenList") {
+                runCatching {
+                    context.startForegroundService(
+                        Intent(context, com.example.alistmpv.openlist.AlistService::class.java)
+                            .setAction(com.example.alistmpv.openlist.AlistService.ACTION_STARTUP)
+                    )
+                }
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:5244/"))
+                    )
+                }
+            }
             NeoTopIcon(Icons.Filled.Settings, L("设置", "Settings"), onClick = onOpenSettings)
         }
         if (connections.isEmpty()) {
@@ -1336,6 +1357,10 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
     val context = LocalContext.current
     val recentDao: RecentPlayedDao = GlobalContext.get().get()
     val recent by recentDao.recent(20).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val recentRowState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var showAllRecent by remember { mutableStateOf(false) }
+    var showAllPlaylists by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
@@ -1390,9 +1415,31 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${L("最近播放", "Recently played")} ${recent.size}", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
-                    Icon(Icons.Filled.Visibility, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                val target = (recentRowState.firstVisibleItemIndex - 1).coerceAtLeast(0)
+                                recentRowState.animateScrollToItem(target)
+                            }
+                        },
+                        enabled = recent.isNotEmpty()
+                    ) {
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = L("向左滚动", "Scroll left"), tint = NeoColors.textMuted)
+                    }
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                val target = (recentRowState.firstVisibleItemIndex + 1).coerceAtMost((recent.size - 1).coerceAtLeast(0))
+                                recentRowState.animateScrollToItem(target)
+                            }
+                        },
+                        enabled = recent.isNotEmpty()
+                    ) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = L("向右滚动", "Scroll right"), tint = NeoColors.textMuted)
+                    }
+                    IconButton(onClick = { showAllRecent = true }, enabled = recent.isNotEmpty()) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -1400,7 +1447,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 if (recent.isEmpty()) {
                     Text("暂无最近播放", fontSize = 14.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyRow(state = recentRowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recent.take(12), key = { it.id }) { item ->
                             RecentCard(item.title, item.uri) {
                                 PlayerActivity.start(context, item.uri)
@@ -1414,9 +1461,9 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("播放列表", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
-                    Icon(Icons.Filled.Visibility, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
+                    IconButton(onClick = { showAllPlaylists = true }) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1432,6 +1479,60 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             item { ProfileRow(Icons.Filled.Settings, L("设置", "Settings")) { onOpenSettings() } }
             item { ProfileRow(Icons.Filled.Info, L("关于", "About")) { onMessage("AlistMpv 复刻 0.1.0-replica") } }
         }
+    }
+
+    if (showAllRecent) {
+        AlertDialog(
+            onDismissRequest = { showAllRecent = false },
+            title = { Text("${L("最近播放", "Recently played")} ${recent.size}", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                if (recent.isEmpty()) {
+                    Text("暂无最近播放", color = NeoColors.textSecondary, fontSize = 15.sp)
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(recent, key = { it.id }) { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        showAllRecent = false
+                                        PlayerActivity.start(context, item.uri)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(item.title, fontSize = 16.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAllRecent = false }) { Text("关闭", color = NeoColors.title) }
+            },
+            containerColor = NeoColors.bg
+        )
+    }
+
+    if (showAllPlaylists) {
+        AlertDialog(
+            onDismissRequest = { showAllPlaylists = false },
+            title = { Text("播放列表", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("还没有播放列表", fontSize = 17.sp, color = NeoColors.textDark)
+                    Spacer(Modifier.height(6.dp))
+                    Text("创建的播放列表会显示在这里", fontSize = 14.sp, color = NeoColors.textSecondary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAllPlaylists = false }) { Text("关闭", color = NeoColors.title) }
+            },
+            containerColor = NeoColors.bg
+        )
     }
 }
 
@@ -1473,6 +1574,19 @@ private fun RecentCard(title: String, uri: String, onClick: () -> Unit) {
             }.getOrNull()
         }
     }
+    // 原版最近播放卡片右下角时长徽标（「Ns」格式），时长由 MediaMetadataRetriever 读取
+    val badgeText by produceState(initialValue = "", uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val retriever = android.media.MediaMetadataRetriever()
+                if (uri.startsWith("content://")) retriever.setDataSource(context, Uri.parse(uri))
+                else retriever.setDataSource(uri)
+                val dur = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                retriever.release()
+                if (dur > 0) formatDurationBadge(dur) else ""
+            }.getOrDefault("")
+        }
+    }
     Column(
         modifier = Modifier.width(148.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
     ) {
@@ -1485,6 +1599,18 @@ private fun RecentCard(title: String, uri: String, onClick: () -> Unit) {
                 Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0x88FFFFFF), modifier = Modifier.size(28.dp))
+            }
+            if (badgeText.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xB3000000))
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                ) {
+                    Text(badgeText, fontSize = 11.sp, color = Color.White)
+                }
             }
         }
         Spacer(Modifier.height(8.dp))

@@ -1,6 +1,12 @@
 package com.example.alistmpv.ui.neoplayer
 
+import android.content.Context
+import android.os.Build
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -54,3 +60,32 @@ val NeoTextFieldStyle = TextStyle(fontSize = 16.sp, color = NeoColors.textDark)
 
 @Suppress("unused")
 val NeoAppTypography = Typography()
+
+/**
+ * 应用主题种子色（设置 → 外观 → 应用主题）：dynamic 跟随系统动态色，
+ * 其余为预设种子色（lavender 淡紫默认 / ocean 海洋蓝 / mint 薄荷绿 / peach 暖橙）。
+ */
+fun neoColorScheme(context: Context, seed: String, dark: Boolean, amoled: Boolean): ColorScheme {
+    val base = when (seed) {
+        "dynamic" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else if (dark) darkColorScheme() else NeoLightColorScheme
+        "ocean" -> if (dark) darkColorScheme(
+            primary = Color(0xFF90CAF9), primaryContainer = Color(0xFF0D47A1)
+        ) else NeoLightColorScheme.copy(
+            primary = Color(0xFF1565C0), primaryContainer = Color(0xFFBBDEFB), secondaryContainer = Color(0xFFD6EAF8)
+        )
+        "mint" -> if (dark) darkColorScheme(
+            primary = Color(0xFFA5D6A7), primaryContainer = Color(0xFF1B5E20)
+        ) else NeoLightColorScheme.copy(
+            primary = Color(0xFF2E7D32), primaryContainer = Color(0xFFC8E6C9), secondaryContainer = Color(0xFFDCEDD8)
+        )
+        "peach" -> if (dark) darkColorScheme(
+            primary = Color(0xFFFFCC80), primaryContainer = Color(0xFFE65100)
+        ) else NeoLightColorScheme.copy(
+            primary = Color(0xFFEF6C00), primaryContainer = Color(0xFFFFE0B2), secondaryContainer = Color(0xFFFFE8D6)
+        )
+        else -> if (dark) darkColorScheme() else NeoLightColorScheme
+    }
+    return if (dark && amoled) base.copy(background = Color.Black, surface = Color.Black) else base
+}

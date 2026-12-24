@@ -41,18 +41,14 @@ open class NeoSubActivity : ComponentActivity() {
         val themeMode by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
         val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
         val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
+        val themeSeed by uiPrefs.themeSeed.collectAsState(initial = "lavender")
         val dark = when (themeMode) {
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
-        val scheme = if (dark) {
-            darkColorScheme().copy(
-                background = if (amoled) Color.Black else darkColorScheme().background,
-                surface = if (amoled) Color.Black else darkColorScheme().surface
-            )
-        } else NeoLightColorScheme
+        val scheme = neoColorScheme(this, themeSeed, dark, amoled)
         val density = androidx.compose.ui.platform.LocalDensity.current
         val scaled = androidx.compose.ui.unit.Density(
             density.density * (uiScale / 100f),

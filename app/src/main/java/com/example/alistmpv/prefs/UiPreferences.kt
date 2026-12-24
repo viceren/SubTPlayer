@@ -185,6 +185,48 @@ class UiPreferences(context: Context) {
     val appLocale: Flow<String> = ds.data.map { it[APP_LOCALE] ?: "" }
     suspend fun setAppLocale(v: String) = ds.edit { it[APP_LOCALE] = v }
 
+    // ---- 播放器显示/手势扩展（对齐原版设置页「显示」与手势细项） ----
+    val keepScreenOnWhilePaused: Flow<Boolean> = ds.data.map { it[KEEP_SCREEN_PAUSED] ?: false }
+    val autoPlayAfterUnlock: Flow<Boolean> = ds.data.map { it[AUTO_PLAY_UNLOCK] ?: false }
+    val doubleTapRipple: Flow<Boolean> = ds.data.map { it[DOUBLE_TAP_RIPPLE] ?: true }
+    val doubleTapSeek: Flow<Boolean> = ds.data.map { it[DOUBLE_TAP_SEEK] ?: true }
+    val centerSingleTapPlayPause: Flow<Boolean> = ds.data.map { it[CENTER_SINGLE_TAP] ?: false }
+    /** 长按倍速（百分比，如 200 = 2.00x）。 */
+    val longPressSpeedPct: Flow<Int> = ds.data.map { it[LONG_PRESS_SPEED] ?: 200 }
+    val pinchZoomEnabled: Flow<Boolean> = ds.data.map { it[PINCH_ZOOM] ?: true }
+    /** 常驻状态信息条："无" / "精简" / "详细"。 */
+    val statusInfoBarMode: Flow<String> = ds.data.map { it[STATUS_INFO_BAR] ?: "无" }
+    val mediaInfoBadges: Flow<Boolean> = ds.data.map { it[MEDIA_INFO_BADGES] ?: true }
+    val panelOpacityPercent: Flow<Int> = ds.data.map { it[PANEL_OPACITY] ?: 100 }
+    val showSystemStatusBar: Flow<Boolean> = ds.data.map { it[SHOW_STATUS_BAR] ?: false }
+    val showNavBarWithControls: Flow<Boolean> = ds.data.map { it[SHOW_NAV_BAR] ?: false }
+    val safeAreaWindow: Flow<Boolean> = ds.data.map { it[SAFE_AREA_WINDOW] ?: false }
+
+    suspend fun setKeepScreenOnWhilePaused(v: Boolean) = ds.edit { it[KEEP_SCREEN_PAUSED] = v }
+    suspend fun setAutoPlayAfterUnlock(v: Boolean) = ds.edit { it[AUTO_PLAY_UNLOCK] = v }
+    suspend fun setDoubleTapRipple(v: Boolean) = ds.edit { it[DOUBLE_TAP_RIPPLE] = v }
+    suspend fun setDoubleTapSeek(v: Boolean) = ds.edit { it[DOUBLE_TAP_SEEK] = v }
+    suspend fun setCenterSingleTapPlayPause(v: Boolean) = ds.edit { it[CENTER_SINGLE_TAP] = v }
+    suspend fun setLongPressSpeedPct(v: Int) = ds.edit { it[LONG_PRESS_SPEED] = v.coerceIn(125, 400) }
+    suspend fun setPinchZoomEnabled(v: Boolean) = ds.edit { it[PINCH_ZOOM] = v }
+    suspend fun setStatusInfoBarMode(v: String) = ds.edit { it[STATUS_INFO_BAR] = v }
+    suspend fun setMediaInfoBadges(v: Boolean) = ds.edit { it[MEDIA_INFO_BADGES] = v }
+    suspend fun setPanelOpacityPercent(v: Int) = ds.edit { it[PANEL_OPACITY] = v.coerceIn(30, 100) }
+    suspend fun setShowSystemStatusBar(v: Boolean) = ds.edit { it[SHOW_STATUS_BAR] = v }
+    suspend fun setShowNavBarWithControls(v: Boolean) = ds.edit { it[SHOW_NAV_BAR] = v }
+    suspend fun setSafeAreaWindow(v: Boolean) = ds.edit { it[SAFE_AREA_WINDOW] = v }
+
+    // ---- 外观扩展：应用主题色 / 表现力布局 / 应用图标 ----
+    /** "dynamic" / "lavender" / "ocean" / "mint" / "peach"。 */
+    val themeSeed: Flow<String> = ds.data.map { it[THEME_SEED] ?: "lavender" }
+    suspend fun setThemeSeed(v: String) = ds.edit { it[THEME_SEED] = v }
+    /** "minimal" 极简纯平 / "default" 默认。 */
+    val expressiveLayout: Flow<String> = ds.data.map { it[EXPRESSIVE_LAYOUT] ?: "default" }
+    suspend fun setExpressiveLayout(v: String) = ds.edit { it[EXPRESSIVE_LAYOUT] = v }
+    /** "default" / "ocean" / "mint" / "peach" / "dark"。 */
+    val appIconVariant: Flow<String> = ds.data.map { it[APP_ICON] ?: "default" }
+    suspend fun setAppIconVariant(v: String) = ds.edit { it[APP_ICON] = v }
+
     companion object {
         private val TOOL_ORDER = stringPreferencesKey("ui_player_tool_order")
         private val TOOL_DISABLED = stringPreferencesKey("ui_player_tool_disabled")
@@ -222,5 +264,21 @@ class UiPreferences(context: Context) {
         private val SLIDER_WIDTH = intPreferencesKey("ui_slider_width")
         private val AMOLED_BLACK = booleanPreferencesKey("ui_amoled_black")
         private val UI_SCALE = intPreferencesKey("ui_scale_percent")
+        private val KEEP_SCREEN_PAUSED = booleanPreferencesKey("ui_keep_screen_paused")
+        private val AUTO_PLAY_UNLOCK = booleanPreferencesKey("ui_auto_play_unlock")
+        private val DOUBLE_TAP_RIPPLE = booleanPreferencesKey("ui_double_tap_ripple")
+        private val DOUBLE_TAP_SEEK = booleanPreferencesKey("ui_double_tap_seek")
+        private val CENTER_SINGLE_TAP = booleanPreferencesKey("ui_center_single_tap")
+        private val LONG_PRESS_SPEED = intPreferencesKey("ui_long_press_speed_pct")
+        private val PINCH_ZOOM = booleanPreferencesKey("ui_pinch_zoom")
+        private val STATUS_INFO_BAR = stringPreferencesKey("ui_status_info_bar")
+        private val MEDIA_INFO_BADGES = booleanPreferencesKey("ui_media_info_badges")
+        private val PANEL_OPACITY = intPreferencesKey("ui_panel_opacity")
+        private val SHOW_STATUS_BAR = booleanPreferencesKey("ui_show_status_bar")
+        private val SHOW_NAV_BAR = booleanPreferencesKey("ui_show_nav_bar")
+        private val SAFE_AREA_WINDOW = booleanPreferencesKey("ui_safe_area_window")
+        private val THEME_SEED = stringPreferencesKey("ui_theme_seed")
+        private val EXPRESSIVE_LAYOUT = stringPreferencesKey("ui_expressive_layout")
+        private val APP_ICON = stringPreferencesKey("ui_app_icon")
     }
 }

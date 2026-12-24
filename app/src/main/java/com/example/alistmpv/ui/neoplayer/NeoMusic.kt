@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -129,6 +130,23 @@ fun MusicTab(onOpenSettings: () -> Unit) {
         }
     }
 
+    // 定时关闭（原版音乐页 Timer 图标）：倒计时结束暂停播放
+    var sleepRemainingSec by remember { mutableIntStateOf(0) }
+    var sleepMinutesSel by remember { mutableIntStateOf(0) }
+    var sleepSession by remember { mutableIntStateOf(0) }
+    var showSleepDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(sleepSession) {
+        val hadTimer = sleepRemainingSec > 0
+        while (sleepRemainingSec > 0) {
+            delay(1000)
+            sleepRemainingSec--
+        }
+        if (hadTimer) {
+            controller?.pause()
+            sleepMinutesSel = 0
+        }
+    }
+
     fun playSongs(list: List<NeoSong>, index: Int) {
         val c = controller ?: return
         c.setMediaItems(list.map { s ->
@@ -150,7 +168,10 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             NeoTitle(L("本地音乐", "Local Music"), dropdown = true)
             Spacer(Modifier.weight(1f))
             NeoTopIcon(Icons.Filled.Sort, "排序")
-            NeoTopIcon(Icons.Filled.MusicOff, "清空")
+            NeoTopIcon(
+                Icons.Filled.Timer,
+                if (sleepRemainingSec > 0) "定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}" else "定时关闭"
+            ) { showSleepDialog = true }
             NeoTopIcon(Icons.Filled.Search, "搜索")
             NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
         }
@@ -229,7 +250,11 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 if (nowTitle.isNotBlank() && durMs > 0) {
-                    Text("${formatDurationShort(posMs)} / ${formatDurationShort(durMs)}", fontSize = 11.sp, color = NeoColors.textMuted)
+                    val base = "${formatDurationShort(posMs)} / ${formatDurationShort(durMs)}"
+                    Text(
+                        if (sleepRemainingSec > 0) "$base · 定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}" else base,
+                        fontSize = 11.sp, color = NeoColors.textMuted
+                    )
                 }
             }
             IconButton(onClick = {
@@ -248,6 +273,52 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                 Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = NeoColors.textDark)
             }
         }
+    }
+
+    if (showSleepDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showSleepDialog = false },
+            title = { Text("定时关闭", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    listOf(0 to "关闭定时", 10 to "10 分钟后暂停", 20 to "20 分钟后暂停", 30 to "30 分钟后暂停", 45 to "45 分钟后暂停", 60 to "60 分钟后暂停").forEach { (minutes, label) ->
+                        val selected = minutes == sleepMinutesSel
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                .clickable {
+                                    sleepRemainingSec = minutes * 60
+                                    sleepMinutesSel = minutes
+                                    sleepSession++
+                                    showSleepDialog = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(label, fontSize = 16.sp, color = if (selected) NeoColors.title else NeoColors.textDark, modifier = Modifier.weight(1f))
+                            if (selected) Text("✓", fontSize = 16.sp, color = NeoColors.title)
+                        }
+                    }
+                    if (sleepRemainingSec > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "剩余 ${formatDurationShort(sleepRemainingSec * 1000L)}",
+                            fontSize = 13.sp,
+                            color = NeoColors.textSecondary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showSleepDialog = false }) {
+                    Text("取消", color = NeoColors.title)
+                }
+            },
+            containerColor = NeoColors.bg
+        )
     }
 }
 
