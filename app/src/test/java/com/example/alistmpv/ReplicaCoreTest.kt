@@ -244,4 +244,18 @@ class ReplicaCoreTest {
         assertEquals(1, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 4000L))
         assertEquals(2, com.example.alistmpv.music.LocalLyrics.activeIndex(lines, 99999L))
     }
+    /** SRT/VTT 字幕解析与时间轴序列化。 */
+    @Test
+    fun parsesAndFormatsSubtitleSrt() {
+        val srt = "1\n00:00:01,250 --> 00:00:03,500\nHello\n\n2\n00:00:04,000 --> 00:00:05,000\nWorld\n"
+        val cues = com.example.alistmpv.repository.ai.SubtitleText.parseSrt(srt)
+        assertEquals(2, cues.size)
+        assertEquals(1250L, cues[0].startMs)
+        assertEquals(3500L, cues[0].endMs)
+        assertEquals("Hello", cues[0].text)
+        assertEquals("00:00:01,250 --> 00:00:03,500", com.example.alistmpv.repository.ai.SubtitleText.toSrt(cues).lines()[1])
+        assertEquals(1500L, com.example.alistmpv.repository.ai.SubtitleText.parseTime("00:00:01.500"))
+        assertEquals("zh", com.example.alistmpv.repository.ai.TranslationEngine.languageCode("中文"))
+        assertEquals("en", com.example.alistmpv.repository.ai.TranslationEngine.languageCode("English"))
+    }
 }

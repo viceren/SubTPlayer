@@ -96,5 +96,8 @@ dependencies {
     // M8 DLNA 接收端/发送端的轻量 HTTP 服务
     implementation("org.nanohttpd:nanohttpd:2.3.1")
 
+    // 在线翻译：ML Kit 离线翻译（官方 Maven 依赖，无需原版 libtranslate_jni.so）
+    implementation("com.google.mlkit:translate:17.0.3")
+
     testImplementation("junit:junit:4.13.2")
 }

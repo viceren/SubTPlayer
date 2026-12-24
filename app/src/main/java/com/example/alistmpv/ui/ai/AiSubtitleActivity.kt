@@ -4,17 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,15 +28,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.repository.ai.AiSubtitleGenerator
+import com.example.alistmpv.repository.ai.TranslateProvider
+import com.example.alistmpv.repository.ai.TranslationEngine
+import com.example.alistmpv.repository.ai.TranslationOutcome
+import com.example.alistmpv.ui.neoplayer.NeoSubActivity
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
-/** AI 字幕生成与翻译（M6）。 */
-class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
+/** AI 字幕生成与在线翻译（M6）：ML Kit 离线 + 多服务商云端 + 字幕文件翻译。 */
+class AiSubtitleActivity : NeoSubActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,14 +62,27 @@ class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                     endpoint = ep; apiKey = key; model = md
                 }
 
-                val pickAudio = remember { mutableStateOf<Uri?>(null) }
-                val launcher = rememberLauncherForActivityResult(
-                    androidx.activity.result.contract.ActivityResultContracts.GetContent()
-                ) { uri: Uri? -> pickAudio.value = uri }
-                var audioUri by pickAudio
-                var translateText by remember { mutableStateOf("") }
+                var provider by remember { mutableStateOf(TranslateProvider.ML_KIT) }
                 var targetLang by remember { mutableStateOf("中文") }
+                var translateText by remember { mutableStateOf("") }
                 var status by remember { mutableStateOf("") }
+
+                val pickAudio = remember { mutableStateOf<Uri?>(null) }
+                val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+                    pickAudio.value = uri
+                }
+                var audioUri by pickAudio
+
+                val pickSubtitle = remember { mutableStateOf<Uri?>(null) }
+                val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+                    pickSubtitle.value = uri
+                }
+                var subtitleUri by pickSubtitle
+
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    intent.getStringExtra(EXTRA_SUBTITLE_URI)?.let { subtitleUri = Uri.parse(it) }
+                    intent.getStringExtra(EXTRA_TARGET_LANG)?.let { targetLang = it }
+                }
 
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -71,16 +92,91 @@ class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
 
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("OpenAI 兼容端点配置", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(endpoint, { endpoint = it }, label = { Text("API Base（如 https://api.openai.com/v1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(model, { model = it }, label = { Text("转写模型（whisper-1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Text("翻译服务商", style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TranslateProvider.entries.forEach { p ->
+                                    val sel = provider == p
+                                    Button(
+                                        onClick = { provider = p },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (sel) Color(0xFF505D87) else Color(0xFFE1E2EC),
+                                            contentColor = if (sel) Color.White else Color(0xFF1B1B1F)
+                                        )
+                                    ) { Text(p.label, maxLines = 2, fontSize = 11.sp) }
+                                }
+                            }
+                            OutlinedTextField(targetLang, { targetLang = it }, label = { Text("目标语言（中文/英语/日语…）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            if (provider.needsKey) {
+                                OutlinedTextField(apiKey, { apiKey = it }, label = { Text("${provider.label} API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
+                            if (provider == TranslateProvider.OPENAI_COMPAT) {
+                                OutlinedTextField(endpoint, { endpoint = it }, label = { Text("API Base（如 https://api.openai.com/v1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
+                        }
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("字幕文件翻译（保留时间轴）", style = MaterialTheme.typography.titleMedium)
+                            Text("选择 .srt / .vtt 字幕文件，翻译后导出同名 .目标语言.srt")
+                            Button(onClick = { subtitleLauncher.launch("*/*") }) { Text("选择字幕文件") }
+                            subtitleUri?.let { uri ->
+                                Text("已选: ${uri.lastPathSegment}", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    scope.launch {
+                                        status = "翻译中…"
+                                        val input = runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                                        if (input.isNullOrBlank()) {
+                                            status = "无法读取字幕文件"
+                                            return@launch
+                                        }
+                                        val ep = if (provider == TranslateProvider.OPENAI_COMPAT) endpoint.trimEnd('/') + "/chat/completions" else ""
+                                        val r = TranslationEngine.translateSubtitle(
+                                            context = context,
+                                            input = input,
+                                            target = targetLang,
+                                            provider = provider,
+                                            apiKey = apiKey.trim(),
+                                            endpointOverride = ep,
+                                            onProgress = { done, total -> status = "翻译中 $done/$total" }
+                                        )
+                                        status = when (r) {
+                                            is TranslationOutcome.Ok -> {
+                                                val name = uri.lastPathSegment ?: "subtitle.srt"
+                                                val out = TranslationEngine.writeTranslatedSubtitle(
+                                                    java.io.File(context.filesDir, name),
+                                                    TranslationEngine.languageCode(targetLang),
+                                                    r.text
+                                                )
+                                                "已生成: ${out.absolutePath}"
+                                            }
+                                            is TranslationOutcome.Err -> "失败: ${r.message}"
+                                        }
+                                    }
+                                }) { Text("翻译字幕文件") }
+                            }
+                        }
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("文本翻译", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(translateText, { translateText = it }, label = { Text("待翻译文本") }, modifier = Modifier.fillMaxWidth())
                             Button(onClick = {
                                 scope.launch {
-                                    prefs.setAiConfig(endpoint.trim(), apiKey.trim(), model.trim())
-                                    status = "已保存 AI 配置"
+                                    status = "翻译中…"
+                                    val ep = if (provider == TranslateProvider.OPENAI_COMPAT) endpoint.trimEnd('/') + "/chat/completions" else ""
+                                    val r = if (provider == TranslateProvider.ML_KIT)
+                                        TranslationEngine.translateOffline(context, translateText, targetLang)
+                                    else
+                                        TranslationEngine.translateCloud(provider, translateText, targetLang, apiKey.trim(), ep)
+                                    status = when (r) {
+                                        is TranslationOutcome.Ok -> r.text
+                                        is TranslationOutcome.Err -> "失败: ${r.message}"
+                                    }
                                 }
-                            }) { Text("保存配置") }
+                            }) { Text("翻译") }
                         }
                     }
 
@@ -88,7 +184,7 @@ class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("语音转字幕", style = MaterialTheme.typography.titleMedium)
                             Text("选择本地音视频，上传音频至转写端点生成 .srt")
-                            Button(onClick = { launcher.launch("audio/*") }) { Text("选择音频文件") }
+                            Button(onClick = { audioLauncher.launch("audio/*") }) { Text("选择音频文件") }
                             audioUri?.let { uri ->
                                 Text("已选: $uri", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
@@ -111,30 +207,6 @@ class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                         }
                     }
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("文本翻译", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(translateText, { translateText = it }, label = { Text("待翻译文本") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(targetLang, { targetLang = it }, label = { Text("目标语言") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Button(onClick = {
-                                scope.launch {
-                                    status = "翻译中…"
-                                    val r = AiSubtitleGenerator.translate(
-                                        text = translateText,
-                                        targetLang = targetLang,
-                                        endpoint = endpoint.trimEnd('/') + "/chat/completions",
-                                        apiKey = apiKey.trim(),
-                                        model = "gpt-4o-mini"
-                                    )
-                                    status = when (r) {
-                                        is AiSubtitleGenerator.Result.Success -> r.text
-                                        is AiSubtitleGenerator.Result.Error -> "失败: ${r.message}"
-                                    }
-                                }
-                            }) { Text("翻译") }
-                        }
-                    }
-
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -142,8 +214,19 @@ class AiSubtitleActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
     }
 
     companion object {
+        const val EXTRA_SUBTITLE_URI = "subtitle_uri"
+        const val EXTRA_TARGET_LANG = "target_lang"
+
         fun start(context: Context) {
             context.startActivity(Intent(context, AiSubtitleActivity::class.java))
+        }
+
+        fun startForSubtitle(context: Context, subtitleUri: String, targetLang: String = "中文") {
+            context.startActivity(
+                Intent(context, AiSubtitleActivity::class.java)
+                    .putExtra(EXTRA_SUBTITLE_URI, subtitleUri)
+                    .putExtra(EXTRA_TARGET_LANG, targetLang)
+            )
         }
     }
 }

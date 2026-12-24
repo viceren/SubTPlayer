@@ -31,7 +31,8 @@ fun TrackSelectionDialog(
     onSelect: (MPVView.TrackInfo) -> Unit,
     onDismiss: () -> Unit,
     title: String = "轨道选择",
-    onSearchSubtitle: (() -> Unit)? = null
+    onSearchSubtitle: (() -> Unit)? = null,
+    onTranslateSubtitle: (() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -68,8 +69,15 @@ fun TrackSelectionDialog(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (onSearchSubtitle != null) {
-                        TextButton(onClick = onSearchSubtitle) { Text("在线字幕") }
+                    if (onSearchSubtitle != null || onTranslateSubtitle != null) {
+                        Row {
+                            if (onSearchSubtitle != null) {
+                                TextButton(onClick = onSearchSubtitle) { Text("在线字幕") }
+                            }
+                            if (onTranslateSubtitle != null) {
+                                TextButton(onClick = onTranslateSubtitle) { Text("翻译字幕") }
+                            }
+                        }
                     } else {
                         TextButton(onClick = {}) { Text("") }
                     }

@@ -1107,6 +1107,20 @@ class PlayerActivity : ComponentActivity() {
                                     }
                                 }
                             } else null,
+                            onTranslateSubtitle = if (tracks.firstOrNull()?.type != "audio") {
+                                {
+                                    showTracks = false
+                                    val subFile = File(curPath)
+                                    val ext = subFile.extension.lowercase()
+                                    if (ext in listOf("srt", "vtt", "ass", "ssa") && subFile.isFile) {
+                                        com.example.alistmpv.ui.ai.AiSubtitleActivity.startForSubtitle(
+                                            context, subFile.absolutePath
+                                        )
+                                    } else {
+                                        com.example.alistmpv.ui.ai.AiSubtitleActivity.start(context)
+                                    }
+                                }
+                            } else null,
                             onSelect = { t ->
                                 if (t.type == "audio") view?.setAudioTrack(t.id)
                                 else if (t.type == "sub") view?.setSubtitleTrack(t.id)
