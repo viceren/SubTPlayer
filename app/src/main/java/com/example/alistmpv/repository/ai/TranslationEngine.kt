@@ -126,12 +126,14 @@ object TranslationEngine {
         source: String = "auto"
     ): TranslationOutcome {
         val targetCode = offlineLanguages[target] ?: TranslateLanguage.CHINESE
-        val sourceCode = offlineLanguages[source]
-        val options = if (sourceCode != null && sourceCode != targetCode) {
-            TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
-        } else {
-            TranslatorOptions.Builder().setTargetLanguage(targetCode).build()
-        }
+        // ML Kit translate 17.x 没有 AUTO 常量，Builder 要求源语言非空；
+        // 未指定时默认：目标为英语则源选中文，否则源选英语。
+        val sourceCode = offlineLanguages[source]?.takeIf { it != targetCode }
+            ?: if (targetCode == TranslateLanguage.ENGLISH) TranslateLanguage.CHINESE else TranslateLanguage.ENGLISH
+        val options = TranslatorOptions.Builder()
+            .setSourceLanguage(sourceCode)
+            .setTargetLanguage(targetCode)
+            .build()
         val translator: Translator = Translation.getClient(options)
         return try {
             val downloadOk = suspendCancellableCoroutine<Boolean> { cont ->
@@ -148,7 +150,11 @@ object TranslationEngine {
         } catch (t: Throwable) {
             TranslationOutcome.Err(t.message ?: "离线翻译失败")
         } finally {
-            translator.close()
+            try {
+                translator.close()
+            } catch (_: Throwable) {
+                // ML Kit 在某些设备上重复 close 会抛 RuntimeException，忽略
+            }
         }
     }
 
