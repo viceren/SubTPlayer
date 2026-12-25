@@ -42,9 +42,22 @@ object OnlineLyrics {
         return stream?.bufferedReader()?.use { it.readText() }.orEmpty()
     }
 
-    /** 兼容 {code:200,data:[{title,artist,lrc}]}、[{...}] 与 {lyrics:"..."} 形式。 */
+    /** 兼容 {code:200,data:[{title,artist,lrc}]}、[{...}] 与 {lyrics:"..."} 形式；纯文本响应按行生成伪时间轴 LRC。 */
     fun parseResponse(body: String, fallbackTitle: String): List<LyricHit> {
         if (body.isBlank()) return emptyList()
+        val trimmed = body.trim()
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+            // api.lrc.cx/lyrics directly returns plain lyric text (no timestamps, lines may start with [!text])
+            val lines = trimmed.lines()
+                .map { it.removePrefix("[!text]").trim() }
+                .filter { it.isNotBlank() }
+            if (lines.isEmpty()) return emptyList()
+            val pseudoLrc = lines.mapIndexed { i, line ->
+                val sec = i * 4
+                "[%02d:%02d.00]%s".format(sec / 60, sec % 60, line)
+            }.joinToString("\n")
+            return listOf(LyricHit(fallbackTitle, "", pseudoLrc))
+        }
         return runCatching {
             val root = org.json.JSONTokener(body).nextValue()
             val items = when (root) {
