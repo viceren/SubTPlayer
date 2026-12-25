@@ -46,19 +46,9 @@ object OnlineLyrics {
     fun parseResponse(body: String, fallbackTitle: String): List<LyricHit> {
         if (body.isBlank()) return emptyList()
         val trimmed = body.trim()
-        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
-            // api.lrc.cx/lyrics directly returns plain lyric text (no timestamps, lines may start with [!text])
-            val lines = trimmed.lines()
-                .map { it.removePrefix("[!text]").trim() }
-                .filter { it.isNotBlank() }
-            if (lines.isEmpty()) return emptyList()
-            val pseudoLrc = lines.mapIndexed { i, line ->
-                val sec = i * 4
-                "[%02d:%02d.00]%s".format(sec / 60, sec % 60, line)
-            }.joinToString("\n")
-            return listOf(LyricHit(fallbackTitle, "", pseudoLrc))
-        }
-        return runCatching {
+        // api.lrc.cx/lyrics 返回纯文本歌词：首行以 [!text] 开头（以 [ 开头但不是 JSON 数组）
+        if (trimmed.startsWith("[!")) return plainTextHits(trimmed, fallbackTitle)
+        val jsonHits = runCatching {
             val root = org.json.JSONTokener(body).nextValue()
             val items = when (root) {
                 is org.json.JSONArray -> root
@@ -81,5 +71,21 @@ object OnlineLyrics {
                 )
             }
         }.getOrDefault(emptyList())
+        if (jsonHits.isNotEmpty()) return jsonHits
+        // 非 JSON 文本兜底：按纯文本歌词处理
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[{")) return plainTextHits(trimmed, fallbackTitle)
+        return emptyList()
+    }
+
+    private fun plainTextHits(body: String, fallbackTitle: String): List<LyricHit> {
+        val lines = body.lines()
+            .map { it.removePrefix("[!text]").trim() }
+            .filter { it.isNotBlank() }
+        if (lines.isEmpty()) return emptyList()
+        val pseudoLrc = lines.mapIndexed { i, line ->
+            val sec = i * 4
+            "[%02d:%02d.00]%s".format(sec / 60, sec % 60, line)
+        }.joinToString("\n")
+        return listOf(LyricHit(fallbackTitle, "", pseudoLrc))
     }
 }
