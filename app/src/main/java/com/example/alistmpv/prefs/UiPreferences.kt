@@ -108,6 +108,16 @@ class UiPreferences(context: Context) {
     suspend fun setAmoledBlack(v: Boolean) = ds.edit { it[AMOLED_BLACK] = v }
     suspend fun setUiScalePercent(v: Int) = ds.edit { it[UI_SCALE] = v.coerceIn(80, 125) }
 
+    // ---- 画质增强模式（Anime4K / HDR Toys） ----
+    val anime4kMode: Flow<String> = ds.data.map { it[ANIME4K_MODE] ?: "B_PLUS" }
+    val anime4kQuality: Flow<String> = ds.data.map { it[ANIME4K_QUALITY] ?: "BALANCED" }
+    val hdrtTone: Flow<String> = ds.data.map { it[HDR_TONE] ?: "BT2390" }
+    val hdrtGamut: Flow<String> = ds.data.map { it[HDR_GAMUT] ?: "BOTTOSSON" }
+    suspend fun setAnime4kMode(v: String) = ds.edit { it[ANIME4K_MODE] = v }
+    suspend fun setAnime4kQuality(v: String) = ds.edit { it[ANIME4K_QUALITY] = v }
+    suspend fun setHdrtTone(v: String) = ds.edit { it[HDR_TONE] = v }
+    suspend fun setHdrtGamut(v: String) = ds.edit { it[HDR_GAMUT] = v }
+
     // ---- 书签（按媒体 key 存 JSON） ----
     data class Bookmark(val positionMs: Long, val note: String, val createdAt: Long)
 
@@ -280,5 +290,9 @@ class UiPreferences(context: Context) {
         private val THEME_SEED = stringPreferencesKey("ui_theme_seed")
         private val EXPRESSIVE_LAYOUT = stringPreferencesKey("ui_expressive_layout")
         private val APP_ICON = stringPreferencesKey("ui_app_icon")
+        private val ANIME4K_MODE = stringPreferencesKey("ui_anime4k_mode")
+        private val ANIME4K_QUALITY = stringPreferencesKey("ui_anime4k_quality")
+        private val HDR_TONE = stringPreferencesKey("ui_hdrt_tone")
+        private val HDR_GAMUT = stringPreferencesKey("ui_hdrt_gamut")
     }
 }

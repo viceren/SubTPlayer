@@ -124,6 +124,7 @@ class LocalStreamProxy(
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
     val port: Int get() = serverSocket?.localPort ?: -1
+    val localUrl: String get() = "http://127.0.0.1:$port/stream"
 
     fun start(): Int {
         if (serverSocket != null) return port
@@ -145,29 +146,35 @@ class LocalStreamProxy(
 
     private fun handle(socket: Socket) {
         socket.use { s ->
-            val input = s.getInputStream().bufferedReader()
-            val requestLine = input.readLine() ?: return
-            // 读掉请求头
+            s.soTimeout = 30_000
+            val reader = s.getInputStream().bufferedReader()
+            val requestLine = reader.readLine() ?: return
+            val method = requestLine.substringBefore(" ").uppercase()
+            var range: String? = null
             while (true) {
-                val line = input.readLine() ?: break
+                val line = reader.readLine() ?: break
                 if (line.isEmpty()) break
+                if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(":").trim()
             }
-            val method = requestLine.substringBefore(' ')
-            val upstream = Request.Builder().url(upstreamUrl).apply {
+            val reqBuilder = Request.Builder().url(upstreamUrl).apply {
                 headers.forEach { (k, v) -> header(k, v) }
-            }.build()
-            val resp = client.newCall(upstream).execute()
+                if (range != null) header("Range", range!!)
+                if (method == "HEAD") head()
+            }
+            val resp = client.newCall(reqBuilder.build()).execute()
+            val body = resp.body
             val out = s.getOutputStream()
-            val body = if (method.equals("HEAD", true)) ByteArray(0) else (resp.body?.bytes() ?: ByteArray(0))
             val headersText = buildString {
-                append("HTTP/1.1 200 OK\r\n")
+                append("HTTP/1.1 ").append(resp.code).append(" OK\r\n")
                 append("Content-Type: ").append(resp.header("Content-Type") ?: "application/octet-stream").append("\r\n")
-                append("Content-Length: ").append(body.size).append("\r\n")
-                append("Accept-Ranges: bytes\r\n")
-                append("Connection: close\r\n\r\n")
+                resp.header("Content-Length")?.let { append("Content-Length: ").append(it).append("\r\n") }
+                resp.header("Content-Range")?.let { append("Content-Range: ").append(it).append("\r\n") }
+                append("Accept-Ranges: bytes\r\nConnection: close\r\n\r\n")
             }
             out.write(headersText.toByteArray())
-            out.write(body)
+            if (method != "HEAD" && body != null) {
+                body.byteStream().use { input -> input.copyTo(out, 32 * 1024) }
+            }
             out.flush()
         }
     }

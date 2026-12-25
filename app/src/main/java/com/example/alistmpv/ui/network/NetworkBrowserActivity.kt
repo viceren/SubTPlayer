@@ -245,7 +245,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                                     val next = if (currentPath.trimEnd('/') == "") "/${f.name}" else "${currentPath.trimEnd('/')}/${f.name}"
                                                     refreshDir(conn, next)
                                                 } else {
-                                                    val urls = files.filterNot { it.isDirectory }.map { repo.streamUrl(conn, it) }
+                                                    val urls = files.filterNot { it.isDirectory }.map { com.example.alistmpv.domain.network.NetworkStreamResolver.streamUrlForFile(repo, conn, it) }
                                                     val startIdx = files.filterNot { it.isDirectory }.indexOfFirst { it.path == f.path }.coerceAtLeast(0)
                                                     PlayerActivity.startPlaylist(this@NetworkBrowserActivity, ArrayList(urls), startIdx)
                                                 }

@@ -41,6 +41,8 @@ val appModule = module {
     single { get<AppDatabase>().playbackStateDao() }
     single { get<AppDatabase>().recentPlayedDao() }
     single { get<AppDatabase>().networkConnectionDao() }
+    single { get<AppDatabase>().downloadTaskDao() }
+    single { get<AppDatabase>().musicPlaylistDao() }
 
     single<DanmakuServerRepository> { DanmakuServerRepositoryImpl(get(), androidContext()) }
     single<DanmakuRepository> { DanmakuRepositoryImpl(get(), get()) }

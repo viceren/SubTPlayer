@@ -104,4 +104,6 @@
     <string name="widget_name_immersive">音乐 Immersive</string>
     <string name="widget_desc_immersive">Immersive 尺寸本地音乐小组件</string>
     <string name="widget_placeholder">未播放</string>
+    <string name="shortcut_play_music">播放音乐</string>
+    <string name="shortcut_downloads">下载管理</string>
 </resources>

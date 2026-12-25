@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -95,6 +97,9 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
     var posMs by remember { mutableLongStateOf(0L) }
     var durMs by remember { mutableLongStateOf(0L) }
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+    var lyricStatus by remember { mutableStateOf("") }
+    var onlineHits by remember { mutableStateOf<List<OnlineLyrics.LyricHit>>(emptyList()) }
+    var showOnlineLyrics by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var shuffle by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
@@ -127,6 +132,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
         val c = controller ?: return@LaunchedEffect
         val uri = c.currentMediaItem?.localConfiguration?.uri
         lyrics = LocalLyrics.loadForAudio(context, uri, title)
+        lyricStatus = ""
     }
 
     val activeLine = LocalLyrics.activeIndex(lyrics, posMs)
@@ -148,6 +154,8 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                 Text("正在播放", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, modifier = Modifier.weight(1f))
                 Text("队列 ${queue.size}", fontSize = 14.sp, color = NeoColors.title,
                     modifier = Modifier.clickable { showQueue = !showQueue }.padding(8.dp))
+                Text("在线歌词", fontSize = 14.sp, color = NeoColors.title,
+                    modifier = Modifier.clickable { showOnlineLyrics = !showOnlineLyrics }.padding(8.dp))
             }
 
             // 封面占位
@@ -168,11 +176,27 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
             // 歌词区
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
                 if (lyrics.isEmpty()) {
-                    Text(
-                        "未找到同名 .lrc 歌词文件\n将 .lrc 放在音频同目录即可自动加载",
-                        fontSize = 14.sp, color = NeoColors.textMuted,
-                        modifier = Modifier.align(Alignment.Center), textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "未找到同名 .lrc 歌词文件\n点击右上角「在线歌词」搜索",
+                            fontSize = 14.sp, color = NeoColors.textMuted, textAlign = TextAlign.Center
+                        )
+                        Button(onClick = {
+                            scope.launch {
+                                lyricStatus = "正在搜索在线歌词…"
+                                onlineHits = OnlineLyrics.search(title, artist)
+                                lyricStatus = if (onlineHits.isEmpty()) "未找到在线歌词" else "找到 ${onlineHits.size} 条在线歌词"
+                                if (onlineHits.isNotEmpty()) {
+                                    lyrics = LocalLyrics.parse(onlineHits[0].lrc)
+                                    showOnlineLyrics = true
+                                }
+                            }
+                        }, modifier = Modifier.padding(top = 12.dp)) { Text("搜索在线歌词", fontSize = 13.sp) }
+                        if (lyricStatus.isNotBlank()) Text(lyricStatus, fontSize = 12.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+                    }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         itemsIndexed(lyrics, key = { i, l -> "$i-${l.timeMs}" }) { i, l ->
@@ -244,6 +268,42 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                     Icon(Icons.Filled.Repeat, contentDescription = "循环", tint = if (repeatMode != Player.REPEAT_MODE_OFF) NeoColors.title else NeoColors.textMuted)
                 }
             }
+        }
+
+        if (showOnlineLyrics) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showOnlineLyrics = false },
+                title = { Text("在线歌词", color = NeoColors.title) },
+                text = {
+                    Column {
+                        if (lyricStatus.isNotBlank()) Text(lyricStatus, fontSize = 13.sp, color = NeoColors.textSecondary)
+                        Button(onClick = {
+                            scope.launch {
+                                lyricStatus = "正在搜索…"
+                                onlineHits = OnlineLyrics.search(title, artist)
+                                lyricStatus = if (onlineHits.isEmpty()) "未找到在线歌词" else "找到 ${onlineHits.size} 条"
+                            }
+                        }) { Text("搜索「$title」") }
+                        LazyColumn {
+                            items(onlineHits, key = { it.title + it.artist }) { hit ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        lyrics = LocalLyrics.parse(hit.lrc)
+                                        showOnlineLyrics = false
+                                    }.padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(hit.title, fontSize = 16.sp)
+                                        Text(hit.artist, fontSize = 12.sp, color = NeoColors.textMuted)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { showOnlineLyrics = false }) { Text("关闭") } }
+            )
         }
 
         if (showQueue) {

@@ -201,7 +201,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                tabIndex == 4 -> PlaylistPlaceholder()
+                tabIndex == 4 -> PlaylistPanel(songs) { list, idx -> playSongs(list, idx) }
                 tabIndex == 0 && songs.isNotEmpty() -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 26.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)

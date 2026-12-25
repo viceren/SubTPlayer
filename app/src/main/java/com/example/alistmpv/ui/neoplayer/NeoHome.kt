@@ -1518,21 +1518,21 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
     }
 
     if (showAllPlaylists) {
-        AlertDialog(
-            onDismissRequest = { showAllPlaylists = false },
-            title = { Text("播放列表", color = NeoColors.title, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text("还没有播放列表", fontSize = 17.sp, color = NeoColors.textDark)
-                    Spacer(Modifier.height(6.dp))
-                    Text("创建的播放列表会显示在这里", fontSize = 14.sp, color = NeoColors.textSecondary)
+        Dialog(onDismissRequest = { showAllPlaylists = false }) {
+            Card(modifier = Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = NeoColors.bg)) {
+                PlaylistPanel(emptyList()) { list, idx ->
+                    showAllPlaylists = false
+                    if (list.isNotEmpty()) {
+                        com.example.alistmpv.music.MusicService.playUris(
+                            context,
+                            ArrayList(list.map { it.title }),
+                            ArrayList(list.map { it.uri.toString() }),
+                            idx
+                        )
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAllPlaylists = false }) { Text("关闭", color = NeoColors.title) }
-            },
-            containerColor = NeoColors.bg
-        )
+            }
+        }
     }
 }
 

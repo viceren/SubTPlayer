@@ -63,5 +63,34 @@ class MusicService : MediaSessionService() {
 
         @JvmStatic
         fun activePlayer(): androidx.media3.common.Player? = active?.mediaSession?.player
+
+        /** 从任意页面直接让音乐服务播放一组 URI（MediaController 连接后下发）。 */
+        fun playUris(context: android.content.Context, titles: ArrayList<String>, uris: ArrayList<String>, index: Int) {
+            if (uris.isEmpty()) return
+            val token = androidx.media3.session.SessionToken(
+                context, android.content.ComponentName(context, MusicService::class.java)
+            )
+            androidx.media3.session.MediaController.Builder(context, token).buildAsync().apply {
+                addListener({
+                    runCatching {
+                        val controller = get()
+                        val items = uris.mapIndexed { i, u ->
+                            androidx.media3.common.MediaItem.Builder()
+                                .setUri(u)
+                                .setMediaId(uris.hashCode().toString() + i)
+                                .setMediaMetadata(
+                                    androidx.media3.common.MediaMetadata.Builder()
+                                        .setTitle(titles.getOrNull(i).orEmpty())
+                                        .build()
+                                )
+                                .build()
+                        }
+                        controller.setMediaItems(items, index.coerceIn(0, items.lastIndex), 0L)
+                        controller.prepare()
+                        controller.play()
+                    }
+                }, { it.run() })
+            }
+        }
     }
 }

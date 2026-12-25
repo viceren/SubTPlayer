@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.HdrOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -646,17 +647,18 @@ class PlayerActivity : ComponentActivity() {
                                     val hdrNow = !anime4kNow && runBlocking { advancedPreferences.enableHdrToys.first() }
                                     val frcNow = runBlocking { advancedPreferences.enableFrc.first() }
                                     if (anime4kNow) {
+                                        val a4kMode = runBlocking { uiPreferences.anime4kMode.first() }
+                                        val a4kQuality = runBlocking { uiPreferences.anime4kQuality.first() }
+                                        val mode = runCatching { com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.valueOf(a4kMode) }.getOrDefault(com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.B_PLUS)
+                                        val quality = runCatching { com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.valueOf(a4kQuality) }.getOrDefault(com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.BALANCED)
                                         val chain = com.example.alistmpv.domain.anime4k.Anime4KManager(ctx)
-                                            .let { mgr ->
-                                                if (mgr.initialize()) mgr.getShaderChain(
-                                                    com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.B_PLUS,
-                                                    com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.BALANCED
-                                                ) else ""
-                                            }
+                                            .let { mgr -> if (mgr.initialize()) mgr.getShaderChain(mode, quality) else "" }
                                         if (chain.isNotBlank()) options["glsl-shaders"] = chain
                                     } else if (hdrNow) {
+                                        val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
+                                        val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.BOTTOSSON)
                                         val applied = com.example.alistmpv.domain.hdr.HdrToysManager(ctx)
-                                            .apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile())
+                                            .apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
                                         if (!applied) toast = "HDR Toys shader 不可用"
                                     }
                                     val ok = mpvView.initialize(
@@ -943,7 +945,9 @@ class PlayerActivity : ComponentActivity() {
                                 val next = !hdrOn
                                 scope.launch { advancedPreferences.setEnableHdrToys(next) }
                                 val mgr = com.example.alistmpv.domain.hdr.HdrToysManager(context)
-                                if (next) mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile()) else mgr.clear()
+                                val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
+                                val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.BOTTOSSON)
+                                if (next) mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut)) else mgr.clear()
                                 toast = if (next) "HDR 屏幕输出已开启" else "HDR 屏幕输出已关闭"
                             },
                             PlayerToolId.AUDIO.id to PlayerTool(
@@ -1143,6 +1147,7 @@ class PlayerActivity : ComponentActivity() {
                             showPrevNext = enablePrevNextNavPref,
                             codecBadges = if (mediaBadgesPref) codecBadges else emptyList(),
                             panelOpacity = panelOpacityPref / 100f,
+                            onMediaInfo = { com.example.alistmpv.ui.mediainfo.MediaInfoActivity.start(context, curPath) },
                             onBack = { finish() },
                             onSeek = { seconds -> view?.seekTo(seconds) },
                             onPrev = { switchTo(curIndex - 1) },
@@ -1632,6 +1637,7 @@ private fun PlayerControlsOverlay(
     showPrevNext: Boolean = true,
     codecBadges: List<String> = emptyList(),
     panelOpacity: Float = 1f,
+    onMediaInfo: () -> Unit = {},
     onBack: () -> Unit,
     onSeek: (Double) -> Unit,
     onPrev: () -> Unit,
@@ -1667,6 +1673,16 @@ private fun PlayerControlsOverlay(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = {
+                onMediaInfo()
+            }) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Filled.Info,
+                    contentDescription = "媒体信息",
+                    tint = Color.White,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
         }
         // 原版标题下方的画质标签行：分辨率 / HDR / 编码 / 音频 / 位深 / 声道
         if (codecBadges.isNotEmpty()) {

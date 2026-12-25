@@ -695,7 +695,38 @@ private fun SettingsSub(
                         }
                     }
                     SwitchRow("HDR Toys", "HDR 色调映射 shader", hdrOn) { scope.launch { advanced.setEnableHdrToys(it) } }
-                    SwitchRow("Anime4K", "动画超分 shader（B+ 均衡）", anime4kOn) { scope.launch { advanced.setEnableAnime4k(it) } }
+                    val a4kMode by uiPrefs.anime4kMode.collectAsState(initial = "B_PLUS")
+                    val a4kQuality by uiPrefs.anime4kQuality.collectAsState(initial = "BALANCED")
+                    val hdrtTone by uiPrefs.hdrtTone.collectAsState(initial = "BT2390")
+                    val hdrtGamut by uiPrefs.hdrtGamut.collectAsState(initial = "BOTTOSSON")
+                    if (hdrOn) {
+                        ActionRow("HDR 色调映射", com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.entries
+                            .firstOrNull { it.name == hdrtTone }?.name ?: hdrtTone) {
+                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.entries
+                            val next = entries[(entries.indexOfFirst { it.name == hdrtTone } + 1) % entries.size]
+                            scope.launch { uiPrefs.setHdrtTone(next.name) }
+                        }
+                        ActionRow("HDR 色域映射", hdrtGamut) {
+                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.entries
+                            val next = entries[(entries.indexOfFirst { it.name == hdrtGamut } + 1) % entries.size]
+                            scope.launch { uiPrefs.setHdrtGamut(next.name) }
+                        }
+                    }
+                    SwitchRow("Anime4K", "动画超分 shader", anime4kOn) { scope.launch { advanced.setEnableAnime4k(it) } }
+                    if (anime4kOn) {
+                        ActionRow("Anime4K 模式", com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.entries
+                            .firstOrNull { it.name == a4kMode }?.label ?: a4kMode) {
+                            val entries = com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.entries
+                            val next = entries[(entries.indexOfFirst { it.name == a4kMode } + 1) % entries.size]
+                            scope.launch { uiPrefs.setAnime4kMode(next.name) }
+                        }
+                        ActionRow("Anime4K 画质", com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.entries
+                            .firstOrNull { it.name == a4kQuality }?.label ?: a4kQuality) {
+                            val entries = com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.entries
+                            val next = entries[(entries.indexOfFirst { it.name == a4kQuality } + 1) % entries.size]
+                            scope.launch { uiPrefs.setAnime4kQuality(next.name) }
+                        }
+                    }
                     SwitchRow(
                         "FRC 运动补帧",
                         if (live.alist.mpv.ui.player.frc.FrcNativeBridge.isAvailable) "libmpvex_frc 已加载" else "libmpvex_frc 不可用（纯源码构建不含）",

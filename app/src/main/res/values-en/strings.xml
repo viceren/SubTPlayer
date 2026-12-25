@@ -104,4 +104,6 @@
     <string name="widget_name_immersive">Music Immersive</string>
     <string name="widget_desc_immersive">Immersive local music widget</string>
     <string name="widget_placeholder">Not playing</string>
+    <string name="shortcut_play_music">Play Music</string>
+    <string name="shortcut_downloads">Downloads</string>
 </resources>
