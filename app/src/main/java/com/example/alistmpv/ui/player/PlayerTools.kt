@@ -19,7 +19,12 @@ enum class PlayerToolId(val id: String, val label: String) {
     SHUFFLE("shuffle", "随机播放"),
     ZOOM("zoom", "视频缩放"),
     CLIP("clip", "视频剪辑"),
-    FRC("frc", "运动补帧");
+    FRC("frc", "运动补帧"),
+    FRAME_NAV("frame_nav", "帧导航"),
+    ASPECT("aspect", "宽高比"),
+    PIP("pip", "画中画"),
+    LOCK("lock", "锁定控制"),
+    MORE("more", "更多选项");
 
     companion object {
         val defaultOrder: List<String> = entries.map { it.id }

@@ -35,7 +35,16 @@ object VideoClipper {
         return (total * 1000.0).toLong()
     }
 
-    suspend fun clip(context: Context, source: String, startMs: Long, endMs: Long): Result =
+    suspend fun clip(
+        context: Context,
+        source: String,
+        startMs: Long,
+        endMs: Long,
+        audioOnly: Boolean = false,
+        muteAudio: Boolean = false,
+        frameAccurate: Boolean = false,
+        outputName: String? = null
+    ): Result =
         withContext(Dispatchers.IO) {
             if (startMs < 0) return@withContext Result(false, message = "开始时间不能为负")
             if (endMs <= startMs) return@withContext Result(false, message = "结束时间需大于开始时间")
@@ -62,7 +71,11 @@ object VideoClipper {
                 for (i in 0 until trackCount) {
                     val fmt = extractor.getTrackFormat(i)
                     val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
-                    if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                    val isVideo = mime.startsWith("video/")
+                    val isAudio = mime.startsWith("audio/")
+                    if (audioOnly && !isAudio) continue
+                    if (muteAudio && isAudio) continue
+                    if (isVideo || isAudio) {
                         mimeByTrack[i] = mime
                         formatByTrack[i] = fmt
                     }
@@ -73,7 +86,16 @@ object VideoClipper {
                 outDir.mkdirs()
                 val base = source.substringAfterLast('/').substringBeforeLast('.').ifBlank { "video" }
                     .replace(Regex("[^A-Za-z0-9_\\-\\u4e00-\\u9fa5]"), "_")
-                val outFile = File(outDir, "${base}_${startMs / 1000}-${endMs / 1000}.mp4")
+                val ext = if (audioOnly) "m4a" else "mp4"
+                val custom = outputName?.trim()?.takeIf { it.isNotBlank() }
+                    ?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.take(80)
+                val outFile = if (custom != null) {
+                    // 自定义文件名（补充扩展名）
+                    val withExt = if (custom.contains('.')) custom else "$custom.$ext"
+                    File(outDir, withExt)
+                } else {
+                    File(outDir, "${base}_${startMs / 1000}-${endMs / 1000}.$ext")
+                }
                 if (outFile.exists()) outFile.delete()
 
                 muxer = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -92,7 +114,11 @@ object VideoClipper {
                 val startUs = startMs * 1000L
                 val endUs = endMs * 1000L
                 for (i in mimeByTrack.keys) extractor.selectTrack(i)
-                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                // 帧级精准：从起点后第一个关键帧开始（不含起点前画面）；否则从起点前关键帧开始并保留前导帧
+                extractor.seekTo(
+                    startUs,
+                    if (frameAccurate) MediaExtractor.SEEK_TO_NEXT_SYNC else MediaExtractor.SEEK_TO_PREVIOUS_SYNC
+                )
 
                 muxer.start()
                 val bufferSize = 4 * 1024 * 1024

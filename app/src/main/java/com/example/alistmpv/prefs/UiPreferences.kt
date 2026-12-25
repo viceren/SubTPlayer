@@ -118,6 +118,16 @@ class UiPreferences(context: Context) {
     suspend fun setHdrtTone(v: String) = ds.edit { it[HDR_TONE] = v }
     suspend fun setHdrtGamut(v: String) = ds.edit { it[HDR_GAMUT] = v }
 
+    // ---- 音频均衡器自定义预设 ----
+    val eqCustomName: Flow<String> = ds.data.map { it[EQ_CUSTOM_NAME] ?: "" }
+    val eqCustomGains: Flow<List<Float>> = ds.data.map { p ->
+        p[EQ_CUSTOM_GAINS]?.split(',')?.mapNotNull { it.trim().toFloatOrNull() } ?: emptyList()
+    }
+    suspend fun setEqCustom(name: String, gains: List<Float>) = ds.edit {
+        it[EQ_CUSTOM_NAME] = name
+        it[EQ_CUSTOM_GAINS] = gains.joinToString(",") { "%.1f".format(it) }
+    }
+
     // ---- 书签（按媒体 key 存 JSON） ----
     data class Bookmark(val positionMs: Long, val note: String, val createdAt: Long)
 
@@ -294,5 +304,7 @@ class UiPreferences(context: Context) {
         private val ANIME4K_QUALITY = stringPreferencesKey("ui_anime4k_quality")
         private val HDR_TONE = stringPreferencesKey("ui_hdrt_tone")
         private val HDR_GAMUT = stringPreferencesKey("ui_hdrt_gamut")
+        private val EQ_CUSTOM_NAME = stringPreferencesKey("ui_eq_custom_name")
+        private val EQ_CUSTOM_GAINS = stringPreferencesKey("ui_eq_custom_gains")
     }
 }

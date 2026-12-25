@@ -193,6 +193,32 @@ class MPVView @JvmOverloads constructor(
         if (mpvCreated) MPVLib.command(arrayOf("sub-add", path, if (select) "select" else "auto"))
     }
 
+    fun removeSubtitle(id: Int) {
+        if (mpvCreated) MPVLib.command(arrayOf("sub-remove", id.toString()))
+    }
+
+    fun addAudio(path: String, select: Boolean = true) {
+        if (mpvCreated) MPVLib.command(arrayOf("audio-add", path, if (select) "select" else "auto"))
+    }
+
+    fun removeAudio(id: Int) {
+        if (mpvCreated) MPVLib.command(arrayOf("audio-remove", id.toString()))
+    }
+
+    data class ChapterInfo(val title: String, val timeSec: Double)
+
+    /** 读取 mpv `chapter-list`（逐项属性，兼容上游 JNI）。 */
+    fun chapterList(): List<ChapterInfo> {
+        if (!mpvCreated || !MPVLib.ensureLoaded()) return emptyList()
+        val count = runCatching { MPVLib.getPropertyInt("chapter-list/count") }.getOrNull() ?: 0
+        return (0 until count).map { i ->
+            ChapterInfo(
+                title = runCatching { MPVLib.getPropertyString("chapter-list/$i/title") }.getOrNull().orEmpty(),
+                timeSec = runCatching { MPVLib.getPropertyDouble("chapter-list/$i/time") }.getOrNull() ?: 0.0
+            )
+        }
+    }
+
     fun setAudioTrack(id: Int) {
         aid = id
         if (mpvCreated) MPVLib.setPropertyInt("aid", id)

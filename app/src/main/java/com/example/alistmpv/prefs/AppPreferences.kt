@@ -84,13 +84,48 @@ class SubtitlePreferences(context: Context) {
     val subSpeed: Flow<Float> = ds.data.map { it[SPEED] ?: 1.0f }
     val font: Flow<String> = ds.data.map { it[FONT] ?: "" }
     val forceStyle: Flow<Boolean> = ds.data.map { it[FORCE_STYLE] ?: false }
+    /** ARGB 形式的 Long（字幕文字色，默认白）。 */
     val color: Flow<Long> = ds.data.map { it[COLOR] ?: 0xFFFFFFFFL }
+    val borderSize: Flow<Int> = ds.data.map { it[BORDER_SIZE] ?: 3 }
+    val shadowOffset: Flow<Int> = ds.data.map { it[SHADOW_OFFSET] ?: 0 }
+    val borderColor: Flow<Long> = ds.data.map { it[BORDER_COLOR] ?: 0xFF000000L }
+    val backColor: Flow<Long> = ds.data.map { it[BACK_COLOR] ?: 0x00000000L }
+    /** "outline" 描边与阴影 / "box" 不透明框。 */
+    val styleMode: Flow<String> = ds.data.map { it[STYLE_MODE] ?: "outline" }
+    val scaleByWindow: Flow<Boolean> = ds.data.map { it[SCALE_BY_WINDOW] ?: true }
+    /** 字幕与视频融合（sub-use-margins=no）。 */
+    val subtitleFusion: Flow<Boolean> = ds.data.map { it[SUB_FUSION] ?: false }
+    val scale: Flow<Float> = ds.data.map { it[SUB_SCALE] ?: 1.0f }
+    val pos: Flow<Int> = ds.data.map { it[SUB_POS] ?: 100 }
+    /** 自定义字体目录（SAF 树 URI 字符串）。 */
+    val fontsDir: Flow<String> = ds.data.map { it[FONTS_DIR] ?: "" }
+    /** 字幕保存目录（SAF 树 URI 字符串）。 */
+    val saveDir: Flow<String> = ds.data.map { it[SAVE_DIR] ?: "" }
+    val saveToVideoDir: Flow<Boolean> = ds.data.map { it[SAVE_TO_VIDEO_DIR] ?: false }
+    val languages: Flow<String> = ds.data.map { it[LANGUAGES] ?: "English, Chinese" }
+    val sources: Flow<String> = ds.data.map { it[SOURCES] ?: "" }
 
     suspend fun setAutoLoad(v: Boolean) = ds.edit { it[AUTO_LOAD] = v }
     suspend fun setFontSize(v: Int) = ds.edit { it[FONT_SIZE] = v }
     suspend fun setDelayMs(v: Long) = ds.edit { it[DELAY_MS] = v }
     suspend fun setSubSpeed(v: Float) = ds.edit { it[SPEED] = v }
     suspend fun setFont(v: String) = ds.edit { it[FONT] = v }
+    suspend fun setForceStyle(v: Boolean) = ds.edit { it[FORCE_STYLE] = v }
+    suspend fun setColor(v: Long) = ds.edit { it[COLOR] = v }
+    suspend fun setBorderSize(v: Int) = ds.edit { it[BORDER_SIZE] = v.coerceIn(0, 20) }
+    suspend fun setShadowOffset(v: Int) = ds.edit { it[SHADOW_OFFSET] = v.coerceIn(0, 20) }
+    suspend fun setBorderColor(v: Long) = ds.edit { it[BORDER_COLOR] = v }
+    suspend fun setBackColor(v: Long) = ds.edit { it[BACK_COLOR] = v }
+    suspend fun setStyleMode(v: String) = ds.edit { it[STYLE_MODE] = v }
+    suspend fun setScaleByWindow(v: Boolean) = ds.edit { it[SCALE_BY_WINDOW] = v }
+    suspend fun setSubtitleFusion(v: Boolean) = ds.edit { it[SUB_FUSION] = v }
+    suspend fun setScale(v: Float) = ds.edit { it[SUB_SCALE] = v.coerceIn(0.5f, 2f) }
+    suspend fun setPos(v: Int) = ds.edit { it[SUB_POS] = v.coerceIn(85, 110) }
+    suspend fun setFontsDir(v: String) = ds.edit { it[FONTS_DIR] = v }
+    suspend fun setSaveDir(v: String) = ds.edit { it[SAVE_DIR] = v }
+    suspend fun setSaveToVideoDir(v: Boolean) = ds.edit { it[SAVE_TO_VIDEO_DIR] = v }
+    suspend fun setLanguages(v: String) = ds.edit { it[LANGUAGES] = v }
+    suspend fun setSources(v: String) = ds.edit { it[SOURCES] = v }
 
     companion object {
         private val AUTO_LOAD = booleanPreferencesKey("sub_auto_load")
@@ -100,6 +135,20 @@ class SubtitlePreferences(context: Context) {
         private val FONT = stringPreferencesKey("sub_font")
         private val FORCE_STYLE = booleanPreferencesKey("sub_force_style")
         private val COLOR = longPreferencesKey("sub_color")
+        private val BORDER_SIZE = intPreferencesKey("sub_border_size")
+        private val SHADOW_OFFSET = intPreferencesKey("sub_shadow_offset")
+        private val BORDER_COLOR = longPreferencesKey("sub_border_color")
+        private val BACK_COLOR = longPreferencesKey("sub_back_color")
+        private val STYLE_MODE = stringPreferencesKey("sub_style_mode")
+        private val SCALE_BY_WINDOW = booleanPreferencesKey("sub_scale_by_window")
+        private val SUB_FUSION = booleanPreferencesKey("sub_fusion")
+        private val SUB_SCALE = floatPreferencesKey("sub_scale")
+        private val SUB_POS = intPreferencesKey("sub_pos")
+        private val FONTS_DIR = stringPreferencesKey("sub_fonts_dir")
+        private val SAVE_DIR = stringPreferencesKey("sub_save_dir")
+        private val SAVE_TO_VIDEO_DIR = booleanPreferencesKey("sub_save_to_video_dir")
+        private val LANGUAGES = stringPreferencesKey("sub_languages")
+        private val SOURCES = stringPreferencesKey("sub_sources")
     }
 }
 

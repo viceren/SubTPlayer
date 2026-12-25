@@ -26,6 +26,15 @@ data class MpvConfig(
     val subtitleDelayMs: Long = 0L,
     val subtitleSpeed: Float = 1.0f,
     val subtitleForceStyle: Boolean = false,
+    val subtitleBorderSize: Int = 3,
+    val subtitleShadowOffset: Int = 0,
+    val subtitleColor: Long = 0xFFFFFFFF,
+    val subtitleBorderColor: Long = 0xFF000000,
+    val subtitleBackColor: Long = 0x00000000,
+    val subtitleScaleByWindow: Boolean = true,
+    val subtitleFusion: Boolean = false,
+    val subtitleScale: Float = 1.0f,
+    val subtitlePos: Int = 100,
     val audioDelayMs: Long = 0L,
     val audioPitchCorrection: Boolean = true,
     val volumeMax: Int = 100,
@@ -164,22 +173,23 @@ object MpvOptions {
             o["secondary-sub-ass-override"] = "no"
         }
         val fontSize = config.subtitleFontSize
+        fun argb(v: Long): String = "#%08X".format(v)
         for (prefix in listOf("sub-", "secondary-sub-")) {
             o["${prefix}font-size"] = fontSize.toString()
             o["${prefix}bold"] = "no"
             o["${prefix}italic"] = "no"
             o["${prefix}justify"] = "center"
-            o["${prefix}color"] = "#FFFFFFFF"
-            o["${prefix}back-color"] = "#80000000"
-            o["${prefix}border-color"] = "#FF000000"
+            o["${prefix}color"] = argb(config.subtitleColor)
+            o["${prefix}back-color"] = argb(config.subtitleBackColor)
+            o["${prefix}border-color"] = argb(config.subtitleBorderColor)
             o["${prefix}shadow-color"] = "#80000000"
-            o["${prefix}border-size"] = "3"
-            o["${prefix}border-style"] = "outline"
-            o["${prefix}shadow-offset"] = "0"
-            o["${prefix}scale"] = "1.0"
-            o["${prefix}pos"] = "50"
-            o["${prefix}scale-by-window"] = "yes"
-            o["${prefix}use-margins"] = "yes"
+            o["${prefix}border-size"] = config.subtitleBorderSize.toString()
+            o["${prefix}border-style"] = if (config.subtitleBackColor ushr 24 > 0x7F) "box" else "outline"
+            o["${prefix}shadow-offset"] = config.subtitleShadowOffset.toString()
+            o["${prefix}scale"] = config.subtitleScale.toString()
+            o["${prefix}pos"] = config.subtitlePos.toString()
+            o["${prefix}scale-by-window"] = if (config.subtitleScaleByWindow) "yes" else "no"
+            o["${prefix}use-margins"] = if (config.subtitleFusion) "no" else "yes"
         }
 
         // ---- 音频 ----

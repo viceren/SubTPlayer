@@ -56,11 +56,19 @@ import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.HdrOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
@@ -78,6 +86,10 @@ import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +99,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -137,6 +150,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
 import org.koin.core.context.GlobalContext
@@ -499,8 +513,52 @@ class PlayerActivity : ComponentActivity() {
                 var bookmarks by remember { mutableStateOf<List<UiPreferences.Bookmark>>(emptyList()) }
                 var showClip by remember { mutableStateOf(false) }
                 var showEqualizer by remember { mutableStateOf(false) }
+                var frameNavVisible by remember { mutableStateOf(false) }
+                var aspectIdx by remember { mutableIntStateOf(0) }
+                var lockedControls by remember { mutableStateOf(false) }
+                var showMoreOptions by remember { mutableStateOf(false) }
+                var allToolsForMore by remember { mutableStateOf<List<PlayerTool>>(emptyList()) }
+                var showSubtitleDialog by remember { mutableStateOf(false) }
+                var showAudioDialog by remember { mutableStateOf(false) }
+                var showSubtitleStyle by remember { mutableStateOf(false) }
+                var showSubtitleDelay by remember { mutableStateOf(false) }
+                var showAudioDelay by remember { mutableStateOf(false) }
+                var audioChannelMode by remember { mutableStateOf("自动（安全）") }
+                var networkPickerFor by remember { mutableStateOf<String?>(null) }
+                val pickExternalSub = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        scope.launch {
+                            val f = copyExternalToCache(context, uri)
+                            if (f != null) {
+                                view?.addSubtitle(f.absolutePath)
+                                tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
+                                toast = "已添加外挂字幕"
+                            } else toast = "添加外挂字幕失败"
+                        }
+                    }
+                }
+                val pickExternalAudio = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        scope.launch {
+                            val f = copyExternalToCache(context, uri)
+                            if (f != null) {
+                                view?.addAudio(f.absolutePath)
+                                tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
+                                toast = "已添加外挂音轨"
+                            } else toast = "添加外挂音轨失败"
+                        }
+                    }
+                }
+                var chapters by remember { mutableStateOf<List<MPVView.ChapterInfo>>(emptyList()) }
+                var lastSubChangeWallMs by remember { mutableLongStateOf(0L) }
+                var lastSubTextSeen by remember { mutableStateOf("") }
                 var clipRunning by remember { mutableStateOf(false) }
                 var clipStartText by remember { mutableStateOf("") }
+                var clipResText by remember { mutableStateOf("") }
                 var clipEndText by remember { mutableStateOf("") }
 
                 // 控件自动隐藏
@@ -508,6 +566,17 @@ class PlayerActivity : ComponentActivity() {
                     if (controlsVisible) {
                         delay(4500)
                         controlsVisible = false
+                    }
+                }
+                // 字幕文本变化时间戳（供字幕延迟校准助手估算偏差）
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        val t = runCatching { MPVLib.getPropertyString("sub-text") }.getOrNull().orEmpty()
+                        if (t != lastSubTextSeen) {
+                            lastSubTextSeen = t
+                            lastSubChangeWallMs = SystemClock.uptimeMillis()
+                        }
+                        delay(150)
                     }
                 }
                 LaunchedEffect(toast) {
@@ -617,6 +686,19 @@ class PlayerActivity : ComponentActivity() {
                                 if (!MPVLib.isAvailable) {
                                     toast = "原生库未加载：libplayer.so / libmpv.so 缺失或 ABI 不匹配"
                                 } else {
+                                    // 字幕样式偏好工厂内同步读取（factory 只执行一次）
+                                    val subBorderSizeNow = runBlocking { subtitlePreferences.borderSize.first() }
+                                    val subShadowNow = runBlocking { subtitlePreferences.shadowOffset.first() }
+                                    val subColorNow = runBlocking { subtitlePreferences.color.first() }
+                                    val subBorderColorNow = runBlocking { subtitlePreferences.borderColor.first() }
+                                    val subBackColorNow = runBlocking { subtitlePreferences.backColor.first() }
+                                    val subScaleByWindowNow = runBlocking { subtitlePreferences.scaleByWindow.first() }
+                                    val subFusionNow = runBlocking { subtitlePreferences.subtitleFusion.first() }
+                                    val subScaleNow = runBlocking { subtitlePreferences.scale.first() }
+                                    val subPosNow = runBlocking { subtitlePreferences.pos.first() }
+                                    val subForceStyleNow = runBlocking { subtitlePreferences.forceStyle.first() }
+                                    val subFontNow = runBlocking { subtitlePreferences.font.first() }
+                                    val subFontsDirPref = runBlocking { subtitlePreferences.fontsDir.first() }
                                     val config = MpvConfig(
                                         vo = voPref,
                                         gpuApi = gpuApiPref.ifBlank { "opengl" },
@@ -634,11 +716,22 @@ class PlayerActivity : ComponentActivity() {
                                         subtitleFontSize = subtitleFontSize,
                                         subtitleDelayMs = subtitleDelayMs,
                                         subtitleSpeed = subtitleSpeed,
+                                        subtitleFont = subFontNow,
+                                        subtitleForceStyle = subForceStyleNow,
+                                        subtitleBorderSize = subBorderSizeNow,
+                                        subtitleShadowOffset = subShadowNow,
+                                        subtitleColor = subColorNow,
+                                        subtitleBorderColor = subBorderColorNow,
+                                        subtitleBackColor = subBackColorNow,
+                                        subtitleScaleByWindow = subScaleByWindowNow,
+                                        subtitleFusion = subFusionNow,
+                                        subtitleScale = subScaleNow,
+                                        subtitlePos = subPosNow,
                                         audioDelayMs = audioDelayMs,
                                         audioPitchCorrection = audioPitch,
                                         volumeMax = volumeMax,
                                         dynaudnorm = dynaudnorm,
-                                        subtitleFontsDir = ctx.filesDir.absolutePath + "/fonts/",
+                                        subtitleFontsDir = subFontsDirPref.ifBlank { ctx.filesDir.absolutePath + "/fonts/" },
                                         screenshotDirectory = ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)?.absolutePath.orEmpty()
                                     )
                                     val options = MpvOptions.build(config)
@@ -727,7 +820,7 @@ class PlayerActivity : ComponentActivity() {
                     }
 
                     // 手势层：单击显隐控件；双击左/右快退快进、双击中间播放/暂停；左右滑动寻道；左右侧上下滑动亮度/音量；长按倍速；双指缩放
-                    if (!pipMode) {
+                    if (!pipMode && !lockedControls) {
                         Box(
                             modifier = Modifier.fillMaxSize()
                                 .pointerInput(pinchZoomOn) {
@@ -898,7 +991,7 @@ class PlayerActivity : ComponentActivity() {
                         )
                     }
 
-                    if (!pipMode && controlsVisible) {
+                    if (!pipMode && controlsVisible && !lockedControls) {
                         val toolMap: Map<String, PlayerTool> = mapOf(
                             PlayerToolId.EPISODES.id to PlayerTool(
                                 id = PlayerToolId.EPISODES.id,
@@ -956,7 +1049,7 @@ class PlayerActivity : ComponentActivity() {
                                 label = PlayerToolId.AUDIO.label
                             ) {
                                 tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
-                                showTracks = true
+                                showAudioDialog = true
                             },
                             PlayerToolId.EQUALIZER.id to PlayerTool(
                                 id = PlayerToolId.EQUALIZER.id,
@@ -971,7 +1064,7 @@ class PlayerActivity : ComponentActivity() {
                                 label = PlayerToolId.SUBTITLE.label
                             ) {
                                 tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
-                                showTracks = true
+                                showSubtitleDialog = true
                             },
                             PlayerToolId.BOOKMARK.id to PlayerTool(
                                 id = PlayerToolId.BOOKMARK.id,
@@ -980,6 +1073,7 @@ class PlayerActivity : ComponentActivity() {
                             ) {
                                 scope.launch {
                                     bookmarks = uiPreferences.getBookmarks(curPath)
+                                    chapters = withContext(kotlinx.coroutines.Dispatchers.IO) { view?.chapterList().orEmpty() }
                                     showBookmarks = true
                                 }
                             },
@@ -1050,8 +1144,13 @@ class PlayerActivity : ComponentActivity() {
                                 icon = Icons.Filled.ContentCut,
                                 label = PlayerToolId.CLIP.label
                             ) {
-                                clipStartText = formatClock(timePos)
-                                clipEndText = formatClock(duration)
+                                clipStartText = formatTenths(timePos)
+                                clipEndText = formatTenths(duration)
+                                clipResText = runCatching {
+                                    val w = MPVLib.getPropertyInt("video-params/w")
+                                    val h = MPVLib.getPropertyInt("video-params/h")
+                                    if (w != null && h != null && w > 0 && h > 0) "${w}×${h}" else ""
+                                }.getOrNull().orEmpty()
                                 showClip = true
                             },
                             PlayerToolId.FRC.id to PlayerTool(
@@ -1071,12 +1170,78 @@ class PlayerActivity : ComponentActivity() {
                                     scope.launch { advancedPreferences.setEnableFrc(frcActive) }
                                     toast = r
                                 }
+                            },
+                            PlayerToolId.FRAME_NAV.id to PlayerTool(
+                                id = PlayerToolId.FRAME_NAV.id,
+                                icon = Icons.Filled.FastForward,
+                                label = PlayerToolId.FRAME_NAV.label,
+                                active = frameNavVisible
+                            ) {
+                                frameNavVisible = !frameNavVisible
+                                toast = if (frameNavVisible) "帧导航已展开" else "帧导航已收起"
+                            },
+                            PlayerToolId.ASPECT.id to PlayerTool(
+                                id = PlayerToolId.ASPECT.id,
+                                icon = Icons.Filled.AspectRatio,
+                                label = PlayerToolId.ASPECT.label
+                            ) {
+                                val aspects = listOf("自动", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9")
+                                aspectIdx = (aspectIdx + 1) % aspects.size
+                                val label = aspects[aspectIdx]
+                                val value = if (label == "自动") "-1" else label
+                                runCatching { MPVLib.setPropertyString("video-aspect", value) }
+                                toast = "宽高比：$label"
+                            },
+                            PlayerToolId.PIP.id to PlayerTool(
+                                id = PlayerToolId.PIP.id,
+                                icon = Icons.Filled.PictureInPictureAlt,
+                                label = PlayerToolId.PIP.label
+                            ) {
+                                enterPip()
+                            },
+                            PlayerToolId.LOCK.id to PlayerTool(
+                                id = PlayerToolId.LOCK.id,
+                                icon = Icons.Filled.Lock,
+                                label = PlayerToolId.LOCK.label,
+                                active = lockedControls
+                            ) {
+                                lockedControls = true
+                                controlsVisible = false
+                                toast = "控制已锁定"
+                            },
+                            PlayerToolId.MORE.id to PlayerTool(
+                                id = PlayerToolId.MORE.id,
+                                icon = Icons.Filled.MoreHoriz,
+                                label = PlayerToolId.MORE.label
+                            ) {
+                                showMoreOptions = true
                             }
                         )
                         val order = if (toolOrderPref.isEmpty()) PlayerToolId.defaultOrder else toolOrderPref
                         val orderedIds = order + toolMap.keys.filter { it !in order }
                         val tools = orderedIds.mapNotNull { id ->
                             if (id in toolDisabled) null else toolMap[id]
+                        }
+                        // 帧导航展开时在运动补帧后插入 上一帧/截取屏幕/下一帧（对齐原版）
+                        val toolsWithFrame = if (frameNavVisible) {
+                            val frameTools = listOf(
+                                PlayerTool(id = "frame_prev", icon = Icons.Filled.SkipPrevious, label = "上一帧") {
+                                    view?.command("frame-back-step")
+                                },
+                                PlayerTool(id = "frame_shot", icon = Icons.Filled.PhotoCamera, label = "截取屏幕") {
+                                    view?.command("screenshot")
+                                    toast = "已截取屏幕到相册目录"
+                                },
+                                PlayerTool(id = "frame_next", icon = Icons.Filled.SkipNext, label = "下一帧") {
+                                    view?.command("frame-step")
+                                }
+                            )
+                            val frcIdx = tools.indexOfFirst { it.id == PlayerToolId.FRC.id }
+                            val insertAt = if (frcIdx >= 0) frcIdx + 1 else tools.size
+                            tools.toMutableList().apply { addAll(insertAt, frameTools) }
+                        } else tools
+                        SideEffect {
+                            allToolsForMore = PlayerToolId.defaultOrder.mapNotNull { toolMap[it] }
                         }
                         // 从 mpv 读取媒体信息，生成原版标题下方的画质标签行
                         val codecBadges = listOf(
@@ -1142,7 +1307,7 @@ class PlayerActivity : ComponentActivity() {
                             timePos = timePos,
                             duration = duration,
                             paused = paused || eof,
-                            tools = tools,
+                            tools = toolsWithFrame,
                             controlScale = controlScale / 100f,
                             showPrevNext = enablePrevNextNavPref,
                             codecBadges = if (mediaBadgesPref) codecBadges else emptyList(),
@@ -1158,7 +1323,7 @@ class PlayerActivity : ComponentActivity() {
                     }
 
                     // 常驻状态信息条（原版显示组）：控件隐藏时左上角小字信息
-                    if (!pipMode && !controlsVisible && statusInfoBarModePref != "无") {
+                    if (!pipMode && !controlsVisible && !lockedControls && statusInfoBarModePref != "无") {
                         val infoText = buildString {
                             append(formatClock(timePos))
                             if (duration > 0) append(" / ").append(formatClock(duration))
@@ -1183,6 +1348,24 @@ class PlayerActivity : ComponentActivity() {
                                 .background(Color(0x99000000))
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         )
+                    }
+
+                    // 锁定控制时仅显示解锁按钮（对齐原版锁定控制）
+                    if (!pipMode && lockedControls) {
+                        IconButton(
+                            onClick = {
+                                lockedControls = false
+                                controlsVisible = true
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 96.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(Color(0xCC1B1B1F))
+                                .size(56.dp)
+                        ) {
+                            Icon(Icons.Filled.LockOpen, contentDescription = "解锁控制", tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
                     }
 
                     gestureHint?.let { hint ->
@@ -1250,6 +1433,25 @@ class PlayerActivity : ComponentActivity() {
                                 view?.setSpeed(s)
                                 scope.launch { playerPreferences.setSpeed(s) }
                             },
+                            pitchOn = audioPitch,
+                            onPitchChange = { on ->
+                                scope.launch { audioPreferences.setPitchCorrection(on) }
+                                runCatching { MPVLib.setPropertyBoolean("audio-pitch-correction", on) }
+                            },
+                            onSetDefault = {
+                                scope.launch { playerPreferences.setSpeed(speedNow) }
+                                toast = "已设为默认速度 ${"%.2f".format(Locale.US, speedNow)}x"
+                            },
+                            onReset = {
+                                speedNow = 1.0f
+                                view?.setSpeed(1.0f)
+                                runCatching { MPVLib.setPropertyBoolean("audio-pitch-correction", true) }
+                                scope.launch {
+                                    playerPreferences.setSpeed(1.0f)
+                                    audioPreferences.setPitchCorrection(true)
+                                }
+                                toast = "速度已重置"
+                            },
                             onDismiss = { showSpeedDialog = false }
                         )
                     }
@@ -1270,40 +1472,135 @@ class PlayerActivity : ComponentActivity() {
                         )
                     }
 
-                    if (!pipMode && showTracks) {
-                        TrackSelectionDialog(
+                    if (!pipMode && showSubtitleDialog) {
+                        PlayerSubtitleDialog(
                             tracks = tracks,
-                            title = if (tracks.firstOrNull()?.type == "audio") "音轨" else "字幕",
-                            onSearchSubtitle = if (tracks.firstOrNull()?.type != "audio") {
-                                {
-                                    showTracks = false
-                                    runCatching {
-                                        val intent = Intent(context, com.example.alistmpv.ui.subtitle.SubtitleSearchActivity::class.java)
-                                            .putExtra("media", curPath)
-                                        context.startActivity(intent)
-                                    }
-                                }
-                            } else null,
-                            onTranslateSubtitle = if (tracks.firstOrNull()?.type != "audio") {
-                                {
-                                    showTracks = false
-                                    val subFile = File(curPath)
-                                    val ext = subFile.extension.lowercase()
-                                    if (ext in listOf("srt", "vtt", "ass", "ssa") && subFile.isFile) {
-                                        com.example.alistmpv.ui.ai.AiSubtitleActivity.startForSubtitle(
-                                            context, subFile.absolutePath
-                                        )
-                                    } else {
-                                        com.example.alistmpv.ui.ai.AiSubtitleActivity.start(context)
-                                    }
-                                }
-                            } else null,
                             onSelect = { t ->
-                                if (t.type == "audio") view?.setAudioTrack(t.id)
-                                else if (t.type == "sub") view?.setSubtitleTrack(t.id)
-                                showTracks = false
+                                view?.setSubtitleTrack(t.id)
+                                tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
+                                showSubtitleDialog = false
                             },
-                            onDismiss = { showTracks = false }
+                            onDisable = {
+                                runCatching { MPVLib.setPropertyString("sid", "no") }
+                                view?.setSubtitleTrack(-1)
+                                tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
+                                showSubtitleDialog = false
+                                toast = "字幕已关闭"
+                            },
+                            onAddExternal = {
+                                runCatching {
+                                    pickExternalSub.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
+                                }
+                            },
+                            onNetwork = { networkPickerFor = "sub" },
+                            onOnline = {
+                                showSubtitleDialog = false
+                                runCatching {
+                                    val intent = Intent(context, com.example.alistmpv.ui.subtitle.SubtitleSearchActivity::class.java)
+                                        .putExtra("media", curPath)
+                                    context.startActivity(intent)
+                                }
+                            },
+                            onTranslate = {
+                                showSubtitleDialog = false
+                                val subFile = File(curPath)
+                                val ext = subFile.extension.lowercase()
+                                if (ext in listOf("srt", "vtt", "ass", "ssa") && subFile.isFile) {
+                                    com.example.alistmpv.ui.ai.AiSubtitleActivity.startForSubtitle(context, subFile.absolutePath)
+                                } else {
+                                    com.example.alistmpv.ui.ai.AiSubtitleActivity.start(context)
+                                }
+                            },
+                            onOpenStyle = { showSubtitleStyle = true },
+                            onOpenDelay = { showSubtitleDelay = true },
+                            onDismiss = { showSubtitleDialog = false }
+                        )
+                    }
+
+                    if (!pipMode && showAudioDialog) {
+                        PlayerAudioDialog(
+                            tracks = tracks,
+                            channelMode = audioChannelMode,
+                            onSelect = { t ->
+                                view?.setAudioTrack(t.id)
+                                tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
+                                showAudioDialog = false
+                            },
+                            onAddExternal = {
+                                runCatching {
+                                    pickExternalAudio.launch(arrayOf("audio/*", "application/octet-stream", "*/*"))
+                                }
+                            },
+                            onNetwork = { networkPickerFor = "audio" },
+                            onOpenEqualizer = {
+                                showAudioDialog = false
+                                showEqualizer = true
+                            },
+                            onOpenDelay = { showAudioDelay = true },
+                            onChannelMode = { mode ->
+                                audioChannelMode = mode
+                                val value = mapOf(
+                                    "自动" to "auto",
+                                    "自动（安全）" to "auto-safe",
+                                    "单声道" to "mono",
+                                    "立体声" to "stereo",
+                                    "反向立体声" to "reverse-stereo"
+                                )[mode] ?: "auto"
+                                runCatching { MPVLib.setPropertyString("audio-channels", value) }
+                                toast = "声道模式：$mode"
+                            },
+                            onDismiss = { showAudioDialog = false }
+                        )
+                    }
+
+                    if (!pipMode && showSubtitleStyle) {
+                        PlayerSubtitleStyleDialog(onDismiss = { showSubtitleStyle = false })
+                    }
+
+                    if (!pipMode && showSubtitleDelay) {
+                        PlayerSubtitleDelayDialog(
+                            lastSubChangeWallMs = lastSubChangeWallMs,
+                            onDismiss = { showSubtitleDelay = false },
+                            onToast = { toast = it }
+                        )
+                    }
+
+                    if (!pipMode && showAudioDelay) {
+                        PlayerAudioDelayDialog(
+                            onDismiss = { showAudioDelay = false },
+                            onToast = { toast = it }
+                        )
+                    }
+
+                    if (!pipMode && networkPickerFor != null) {
+                        val isSub = networkPickerFor == "sub"
+                        NetworkFilePickerDialog(
+                            title = if (isSub) "选择网络字幕" else "选择网络音频",
+                            extensions = if (isSub) setOf("srt", "ass", "ssa", "vtt", "ttml") else setOf("mp3", "aac", "flac", "wav", "ogg", "m4a", "opus"),
+                            onPick = { url ->
+                                networkPickerFor = null
+                                if (isSub) {
+                                    view?.addSubtitle(url)
+                                    tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
+                                    toast = "已添加网络字幕"
+                                } else {
+                                    view?.addAudio(url)
+                                    tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
+                                    toast = "已添加网络音频"
+                                }
+                            },
+                            onDismiss = { networkPickerFor = null }
+                        )
+                    }
+
+                    if (!pipMode && showMoreOptions) {
+                        MoreOptionsDialog(
+                            tools = PlayerToolId.defaultOrder.mapNotNull { id -> allToolsForMore.firstOrNull { it.id == id } }.filter { it.id != PlayerToolId.MORE.id },
+                            onPick = { tool ->
+                                showMoreOptions = false
+                                tool.onClick()
+                            },
+                            onDismiss = { showMoreOptions = false }
                         )
                     }
 
@@ -1322,6 +1619,7 @@ class PlayerActivity : ComponentActivity() {
                     if (!pipMode && showBookmarks) {
                         BookmarkDialog(
                             bookmarks = bookmarks,
+                            chapters = chapters,
                             positionMs = (timePos * 1000).toLong(),
                             onAdd = { note ->
                                 scope.launch {
@@ -1335,6 +1633,11 @@ class PlayerActivity : ComponentActivity() {
                                 showBookmarks = false
                                 toast = "跳转到 ${formatClock(b.positionMs / 1000.0)}"
                             },
+                            onSeekChapter = { sec ->
+                                view?.seekTo(sec)
+                                showBookmarks = false
+                                toast = "跳转到章节 ${formatClock(sec)}"
+                            },
                             onDelete = { b ->
                                 scope.launch {
                                     uiPreferences.removeBookmark(curPath, b.createdAt)
@@ -1347,39 +1650,60 @@ class PlayerActivity : ComponentActivity() {
 
                     if (!pipMode && showClip) {
                         ClipDialog(
-                            startText = clipStartText,
-                            endText = clipEndText,
+                            initialStartText = clipStartText,
+                            initialEndText = clipEndText,
                             running = clipRunning,
-                            curPosText = formatClock(timePos),
-                            durationText = formatClock(duration),
-                            onStartChange = { clipStartText = it },
-                            onEndChange = { clipEndText = it },
-                            onSetStart = { clipStartText = formatClock(timePos) },
-                            onSetEnd = { clipEndText = formatClock(timePos) },
-                            onExport = {
-                                val startMs = VideoClipper.parseClockToMs(clipStartText)
-                                val endMs = VideoClipper.parseClockToMs(clipEndText)
-                                when {
-                                    startMs == null || endMs == null -> toast = "时间格式无效（示例：00:05 或 12.5）"
-                                    endMs <= startMs -> toast = "结束时间需大于开始时间"
-                                    clipRunning -> Unit
-                                    else -> scope.launch {
-                                        clipRunning = true
-                                        val r = VideoClipper.clip(context, curPath, startMs, endMs)
-                                        clipRunning = false
-                                        if (r.ok) showClip = false
-                                        toast = r.message
-                                    }
+                            curPosSec = timePos,
+                            durationSec = duration,
+                            fileSizeBytes = runCatching { File(curPath).length() }.getOrDefault(0L),
+                            resText = clipResText,
+                            onExport = { startMs, endMs, opts ->
+                                if (!clipRunning) scope.launch {
+                                    clipRunning = true
+                                    val r = VideoClipper.clip(
+                                        context, curPath, startMs, endMs,
+                                        audioOnly = opts.audioOnly,
+                                        muteAudio = opts.muteAudio,
+                                        frameAccurate = opts.frameAccurate,
+                                        outputName = opts.outputName
+                                    )
+                                    clipRunning = false
+                                    if (r.ok) showClip = false
+                                    toast = r.message
                                 }
                             },
+                            onLoopPreview = { s, e, on ->
+                                if (on) {
+                                    runCatching { MPVLib.setPropertyDouble("ab-loop-a", s / 1000.0) }
+                                    runCatching { MPVLib.setPropertyDouble("ab-loop-b", e / 1000.0) }
+                                    toast = "A-B 循环试看已开启"
+                                } else {
+                                    view?.command("set", "ab-loop-a", "no")
+                                    view?.command("set", "ab-loop-b", "no")
+                                    toast = "A-B 循环已关闭"
+                                }
+                            },
+                            onToast = { toast = it },
                             onDismiss = { if (!clipRunning) showClip = false }
                         )
                     }
 
                     if (!pipMode && showEqualizer) {
+                        val eqName by uiPreferences.eqCustomName.collectAsState(initial = "")
+                        val eqGains by uiPreferences.eqCustomGains.collectAsState(initial = emptyList())
                         EqualizerDialog(
-                            onBass = { v -> runCatching { MPVLib.setPropertyString("af", "lavfi=[equalizer=f=100:width_type=o:w=1:g=$v]") } },
-                            onTreble = { v -> runCatching { MPVLib.setPropertyString("af", "lavfi=[equalizer=f=4000:width_type=o:w=1:g=$v]") } },
+                            customPreset = if (eqName.isNotBlank() && eqGains.size == 10) eqName to eqGains else null,
+                            onApply = { gains ->
+                                val freqs = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+                                val chain = if (gains.all { kotlin.math.abs(it) < 0.05f }) "" else {
+                                    "lavfi=[" + gains.mapIndexed { i, g -> "equalizer=f=${freqs[i]}:width_type=o:width=1:g=${"%.1f".format(Locale.US, g)}" }.joinToString(",") + "]"
+                                }
+                                runCatching { MPVLib.setPropertyString("af", chain) }
+                            },
+                            onSavePreset = { name, gains ->
+                                scope.launch { uiPreferences.setEqCustom(name, gains) }
+                                toast = "已保存均衡器预设：$name"
+                            },
                             onReset = { runCatching { MPVLib.setPropertyString("af", "") } },
                             onDismiss = { showEqualizer = false }
                         )
@@ -1477,9 +1801,11 @@ private fun EpisodePickerDialog(
 @Composable
 private fun BookmarkDialog(
     bookmarks: List<UiPreferences.Bookmark>,
+    chapters: List<MPVView.ChapterInfo> = emptyList(),
     positionMs: Long,
     onAdd: (String) -> Unit,
     onSeek: (UiPreferences.Bookmark) -> Unit,
+    onSeekChapter: (Double) -> Unit = {},
     onDelete: (UiPreferences.Bookmark) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1487,9 +1813,39 @@ private fun BookmarkDialog(
     val sdf = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("书签", color = Color.White) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("章节 / 书签", color = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text("${chapters.size + bookmarks.size}", color = Color(0xFF9A9CA6), fontSize = 14.sp)
+            }
+        },
         text = {
             Column {
+                if (chapters.isNotEmpty()) {
+                    Text("章节", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
+                        itemsIndexed(chapters, key = { i, c -> "ch$i" }) { i, c ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .clickable { onSeekChapter(c.timeSec) }
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    c.title.ifBlank { "章节 ${i + 1}" },
+                                    color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(formatClock(c.timeSec), color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("书签", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = note,
@@ -1563,58 +1919,172 @@ private fun BookmarkDialog(
     )
 }
 
+private data class ClipUiOptions(
+    val audioOnly: Boolean = false,
+    val muteAudio: Boolean = false,
+    val frameAccurate: Boolean = false,
+    val outputName: String? = null
+)
+
+private fun formatTenths(sec: Double): String {
+    val total = (sec.coerceAtLeast(0.0) * 10).toLong()
+    val m = total / 600
+    val s = (total % 600) / 10
+    val t = total % 10
+    return "%02d:%02d.%d".format(m, s, t)
+}
+
 @Composable
 private fun ClipDialog(
-    startText: String,
-    endText: String,
+    initialStartText: String,
+    initialEndText: String,
     running: Boolean,
-    curPosText: String,
-    durationText: String,
-    onStartChange: (String) -> Unit,
-    onEndChange: (String) -> Unit,
-    onSetStart: () -> Unit,
-    onSetEnd: () -> Unit,
-    onExport: () -> Unit,
+    curPosSec: Double,
+    durationSec: Double,
+    fileSizeBytes: Long,
+    resText: String,
+    onExport: (Long, Long, ClipUiOptions) -> Unit,
+    onLoopPreview: (Long, Long, Boolean) -> Unit,
+    onToast: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var startText by remember(initialStartText) { mutableStateOf(initialStartText) }
+    var endText by remember(initialEndText) { mutableStateOf(initialEndText) }
+    var fileName by remember { mutableStateOf("") }
+    var mode by remember { mutableIntStateOf(0) } // 0 无损MP4 / 2 纯音频（1 画面裁切需重编码，暂不支持）
+    var frameAccurate by remember { mutableStateOf(false) }
+    var burnSub by remember { mutableStateOf(false) }
+    var muteExport by remember { mutableStateOf(false) }
+    var loopOn by remember { mutableStateOf(false) }
+
+    fun msOf(t: String): Long? = VideoClipper.parseClockToMs(t)
+    fun setStartMs(ms: Long) { startText = formatTenths(ms / 1000.0) }
+    fun setEndMs(ms: Long) { endText = formatTenths(ms / 1000.0) }
+    val startMs = msOf(startText)
+    val endMs = msOf(endText)
+    val segMs = if (startMs != null && endMs != null && endMs > startMs) endMs - startMs else null
+    val estBytes = if (segMs != null && durationSec > 0 && fileSizeBytes > 0) {
+        (fileSizeBytes * segMs / (durationSec * 1000).toLong()).coerceAtLeast(0L)
+    } else 0L
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("视频剪辑（导出片段）", color = Color.White) },
-        text = {
-            Column {
-                Text(
-                    "当前进度 $curPosText / 总时长 $durationText。不重新编码，直接复制所选区间（起点对齐关键帧），仅支持本地文件。",
-                    color = Color(0xFFC7D0F0),
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = startText,
-                    onValueChange = onStartChange,
-                    label = { Text("开始时间") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onSetStart) { Text("开始=当前位置") }
-                    TextButton(onClick = onSetEnd) { Text("结束=当前位置") }
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("视频剪辑", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss, enabled = !running) {
+                    Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White)
                 }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 560.dp)) {
                 OutlinedTextField(
-                    value = endText,
-                    onValueChange = onEndChange,
-                    label = { Text("结束时间") },
+                    value = fileName,
+                    onValueChange = { fileName = it },
+                    label = { Text("自定义文件名") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (fileName.isNotEmpty()) {
+                            TextButton(onClick = { fileName = "" }) { Text("清除") }
+                        }
+                    }
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("无损 MP4" to 0, "画面裁切" to 1, "纯音频" to 2).forEach { (label, m) ->
+                        val selected = mode == m
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(11.dp))
+                                .background(if (selected) Color(0xFF2A3A66) else if (m == 1) Color(0xFF23232B) else Color(0xFF2A2A33))
+                                .clickable {
+                                    if (m == 1) onToast("画面裁切需要重新编码，暂未支持")
+                                    else mode = m
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
+                            Text(label, color = if (m == 1) Color(0xFF9A9CA6) else Color.White, fontSize = 14.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("帧级精准：从起点后关键帧导出（不含起点前画面）", color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = frameAccurate, onCheckedChange = { frameAccurate = it }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2A3A66)))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("烧录字幕（需重编码，暂不支持）", color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = burnSub, onCheckedChange = { onToast("烧录字幕需要重新编码，暂未支持") }, enabled = false)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("起", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                        OutlinedTextField(value = startText, onValueChange = { startText = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text("开始") }
+                    }
+                    Text(
+                        "时长：${segMs?.let { formatTenths(it / 1000.0) } ?: "--:--.-"}",
+                        color = Color(0xFFD0D6E8), fontSize = 13.sp,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("止", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                        OutlinedTextField(value = endText, onValueChange = { endText = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text("结束") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text("范围起点") }
+                    OutlinedButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text("范围终点") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { setStartMs(((startMs ?: 0) - 33).coerceAtLeast(0)) }) { Text("-1 帧") }
+                    TextButton(onClick = { setStartMs((startMs ?: 0) + 33) }) { Text("+1 帧") }
+                    TextButton(onClick = {
+                        val s = startMs; val e = endMs
+                        if (s == null || e == null || e <= s) {
+                            onToast("时间无效，无法试看")
+                        } else {
+                            loopOn = !loopOn
+                            onLoopPreview(s, e, loopOn)
+                        }
+                    }) { Text(if (loopOn) "停止 A-B 循环" else "A-B 循环试看") }
+                    TextButton(onClick = { setEndMs(((endMs ?: 0) - 33).coerceAtLeast(0)) }) { Text("-1 帧") }
+                    TextButton(onClick = { setEndMs((endMs ?: 0) + 33) }) { Text("+1 帧") }
+                }
+                if (resText.isNotBlank() || estBytes > 0) {
+                    Text(
+                        buildString {
+                            if (resText.isNotBlank()) append("尺寸：$resText")
+                            if (estBytes > 0) append(if (isNotEmpty()) "   ·   " else "").append("预估大小：约 ${com.example.alistmpv.ui.neoplayer.formatBytes(estBytes)}")
+                        },
+                        color = Color(0xFF9A9CA6), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("静音导出", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = muteExport || mode == 2, onCheckedChange = { muteExport = it }, enabled = mode != 2, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2A3A66)))
+                }
                 if (running) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("正在导出片段…", color = Color(0xFFBCCAFB), fontSize = 14.sp)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onExport, enabled = !running) {
-                Text(if (running) "导出中…" else "导出片段")
+            Button(onClick = {
+                val s = msOf(startText); val e = msOf(endText)
+                when {
+                    s == null || e == null -> onToast("时间格式无效（示例：00:05.0）")
+                    e <= s -> onToast("结束时间需大于开始时间")
+                    else -> onExport(s, e, ClipUiOptions(audioOnly = mode == 2, muteAudio = muteExport, frameAccurate = frameAccurate, outputName = fileName.trim().ifBlank { null }))
+                }
+            }, enabled = !running) {
+                Text(if (running) "导出中…" else "保存片段")
             }
         },
         dismissButton = {
@@ -1824,6 +2294,21 @@ private fun WavySeekBar(progress: Float, modifier: Modifier = Modifier, onSeek: 
 }
 
 /** 播放器标题用媒体名：本地路径取文件名；流 URL 去掉 query（如 Jellyfin stream?api_key=... 显示为 stream）。 */
+/** 将 SAF 选择的外部字幕/音轨复制到缓存目录，供 mpv sub-add/audio-add 使用。 */
+private fun copyExternalToCache(context: Context, uri: android.net.Uri): File? = runCatching {
+    val name = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull() ?: ("ext_" + System.currentTimeMillis())
+    val dir = File(context.cacheDir, "ext_imports").apply { mkdirs() }
+    val out = File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        out.outputStream().use { output -> input.copyTo(output) }
+    } ?: return null
+    out
+}.getOrNull()
+
 private fun displayMediaName(path: String): String {
     val noQuery = path.substringBefore('?')
     val name = noQuery.substringAfterLast('/').substringAfterLast('\\')
@@ -1842,39 +2327,102 @@ private fun formatClock(seconds: Double): String {
 /** 简易均衡器弹窗：高音/低音增益（通过 mpv lavfi equalizer 滤镜实时生效）。 */
 @Composable
 private fun EqualizerDialog(
-    onBass: (Float) -> Unit,
-    onTreble: (Float) -> Unit,
+    customPreset: Pair<String, List<Float>>? = null,
+    onApply: (List<Float>) -> Unit,
+    onSavePreset: (String, List<Float>) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var bass by remember { mutableFloatStateOf(0f) }
-    var treble by remember { mutableFloatStateOf(0f) }
+    val bandLabels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+    val gains = androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateListOf<Float>().apply { repeat(10) { add(0f) } }
+    }
+    var showSavePrompt by remember { mutableStateOf(false) }
+    var presetName by remember { mutableStateOf("") }
+    val presets = buildList {
+        add("平直" to List(10) { 0f })
+        add("对白" to listOf(-3f, -2f, 0f, 2f, 3f, 4f, 3f, 1f, 0f, -2f))
+        add("影院" to listOf(3f, 2f, 1f, 0f, 0f, 0f, 1f, 2f, 3f, 3f))
+        add("夜间" to listOf(4f, 3f, 2f, 1f, 0f, -1f, -2f, -3f, -3f, -3f))
+        add("低音增强" to listOf(6f, 5f, 4f, 2f, 1f, 0f, 0f, 0f, 0f, 0f))
+        add("清晰人声" to listOf(-2f, -1f, 1f, 3f, 5f, 5f, 4f, 2f, 0f, -1f))
+        add("耳机" to listOf(2f, 1f, 0f, 1f, 2f, 2f, 1f, 1f, 2f, 2f))
+        add("体育" to listOf(3f, 2f, 2f, 2f, 1f, 0f, 0f, 1f, 2f, 3f))
+        if (customPreset != null) add(customPreset)
+    }
+    fun applyGains() = onApply(gains.toList())
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("均衡器", color = Color.White, fontWeight = FontWeight.Bold) },
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("音频均衡器", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = {
+                    gains.indices.forEach { gains[it] = 0f }
+                    onReset()
+                }) { Icon(Icons.Filled.RestartAlt, contentDescription = "重置", tint = Color.White) }
+                IconButton(onClick = { showSavePrompt = true }) {
+                    Icon(Icons.Filled.Save, contentDescription = "保存预设", tint = Color.White)
+                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White) }
+            }
+        },
         text = {
-            Column {
-                Text("低音 ${String.format(Locale.US, "%+.1f", bass)} dB", color = Color(0xFFD0D6E8), fontSize = 14.sp)
-                androidx.compose.material3.Slider(
-                    value = bass, onValueChange = { bass = it; onBass(it) },
-                    valueRange = -12f..12f, steps = 24
-                )
-                Spacer(Modifier.height(12.dp))
-                Text("高音 ${String.format(Locale.US, "%+.1f", treble)} dB", color = Color(0xFFD0D6E8), fontSize = 14.sp)
-                androidx.compose.material3.Slider(
-                    value = treble, onValueChange = { treble = it; onTreble(it) },
-                    valueRange = -12f..12f, steps = 24
-                )
+            Column(modifier = Modifier.heightIn(max = 540.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.forEach { (name, presetGains) ->
+                        val selected = gains.toList() == presetGains
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) Color(0xFF2A3A66) else Color(0xFF2A2A33))
+                                .clickable {
+                                    presetGains.forEachIndexed { i, g -> if (i < gains.size) gains[i] = g }
+                                    applyGains()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) { Text(name, color = Color.White, fontSize = 13.sp) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                bandLabels.forEachIndexed { i, label ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = Color(0xFFD0D6E8), fontSize = 13.sp, modifier = Modifier.width(44.dp))
+                        Slider(
+                            value = gains[i],
+                            onValueChange = { gains[i] = it; applyGains() },
+                            valueRange = -12f..12f,
+                            steps = 23,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("%+.0f".format(Locale.US, gains[i]), color = Color.White, fontSize = 13.sp, modifier = Modifier.width(40.dp))
+                    }
+                }
+                if (showSavePrompt) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it },
+                        label = { Text("预设名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        if (presetName.isNotBlank()) {
+                            onSavePreset(presetName.trim(), gains.toList())
+                            showSavePrompt = false
+                        }
+                    }) { Text("保存预设") }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { bass = 0f; treble = 0f; onReset(); onDismiss() }) {
-                Text("重置", color = Color(0xFFBCCAFB))
-            }
-        },
-        dismissButton = {
             TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFFBCCAFB)) }
         },
         containerColor = Color(0xFF1E1E24)
     )
 }
+
+

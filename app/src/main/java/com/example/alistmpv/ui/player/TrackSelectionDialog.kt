@@ -88,16 +88,20 @@ fun TrackSelectionDialog(
     }
 }
 
-/** 倍速选择弹窗（替代原先点击循环切换）：常用档位 + 逐 0.1 调节。 */
+/** 倍速选择弹窗（替代原先点击循环切换）：常用档位 + 逐 0.1 调节（对齐原版速度弹窗）。 */
 @Composable
 fun SpeedPickerDialog(
     current: Float,
     onPick: (Float) -> Unit,
     onDismiss: () -> Unit,
-    onAdjust: (Float) -> Unit = {}
+    onAdjust: (Float) -> Unit = {},
+    pitchOn: Boolean = true,
+    onPitchChange: (Boolean) -> Unit = {},
+    onSetDefault: (() -> Unit)? = null,
+    onReset: (() -> Unit)? = null
 ) {
     var live by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(current) }
-    val presets = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f)
+    val presets = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -129,7 +133,18 @@ fun SpeedPickerDialog(
                         }
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("原速播放 · 1.00x", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("启用音高校正", style = MaterialTheme.typography.bodyMedium)
+                        Text("在倍速播放时防止音调变尖或变低", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
+                    }
+                    androidx.compose.material3.Switch(checked = pitchOn, onCheckedChange = onPitchChange)
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = {
                         live = (live - 0.1f).coerceAtLeast(0.25f)
                         onAdjust(live)
@@ -139,6 +154,16 @@ fun SpeedPickerDialog(
                         onAdjust(live)
                     }) { Text("+0.1x") }
                     TextButton(onClick = onDismiss) { Text("关闭") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (onSetDefault != null) {
+                        TextButton(onClick = onSetDefault) { Text("设为默认速度") }
+                    } else {
+                        TextButton(onClick = {}) { Text("") }
+                    }
+                    if (onReset != null) {
+                        TextButton(onClick = { live = 1.0f; onReset() }) { Text("重置") }
+                    }
                 }
             }
         }

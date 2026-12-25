@@ -2,9 +2,14 @@ package com.example.alistmpv.ui.subtitle
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,9 +36,39 @@ import com.example.alistmpv.domain.subtitle.OnlineSubtitleRepository
 import com.example.alistmpv.domain.subtitle.SubtitleEndpoints
 import com.example.alistmpv.domain.subtitle.SubtitleSearchResult
 import com.example.alistmpv.prefs.AdvancedPreferences
+import com.example.alistmpv.prefs.SubtitlePreferences
 import com.example.alistmpv.ui.player.PlayerActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
+
+/**
+ * 将 SAF 树 URI（externalstorage / downloads / media provider）尽量还原为文件系统路径。
+ * 无法识别时返回 null，由调用方回退为保存 URI 字符串。
+ */
+internal fun treeUriToPath(uri: Uri): String? {
+    val authority = uri.authority.orEmpty()
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+        ?: runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+        ?: return null
+    return when {
+        authority == "com.android.externalstorage.documents" -> {
+            val parts = docId.split(':', limit = 2)
+            val volume = parts[0]
+            val rel = parts.getOrElse(1) { "" }.trimStart('/')
+            val root = if (volume.equals("primary", ignoreCase = true)) {
+                Environment.getExternalStorageDirectory()?.absolutePath ?: "/storage/emulated/0"
+            } else {
+                "/storage/$volume"
+            }
+            if (rel.isEmpty()) root else "$root/$rel"
+        }
+        authority == "com.android.providers.downloads.documents" && docId.startsWith("raw:") -> {
+            docId.removePrefix("raw:")
+        }
+        else -> null
+    }
+}
 
 /** 在线字幕搜索与下载（M5）：Subdl / OpenSubtitles / Wyzie / 迅雷。 */
 class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
@@ -48,6 +83,7 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                 val koin = GlobalContext.get()
                 val repo: OnlineSubtitleRepository = koin.get()
                 val prefs: AdvancedPreferences = koin.get()
+                val subPrefs: SubtitlePreferences = koin.get()
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
 
@@ -56,6 +92,56 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                 var source by remember { mutableStateOf<OnlineSubtitleRepository.Source>(OnlineSubtitleRepository.Source.Subdl) }
                 var results by remember { mutableStateOf<List<SubtitleSearchResult>>(emptyList()) }
                 var status by remember { mutableStateOf("") }
+                var fontsDir by remember { mutableStateOf("") }
+                var saveDir by remember { mutableStateOf("") }
+                var saveToVideoDir by remember { mutableStateOf(false) }
+                var sourcesFilter by remember { mutableStateOf("") }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    fontsDir = subPrefs.fontsDir.first()
+                    saveDir = subPrefs.saveDir.first()
+                    saveToVideoDir = subPrefs.saveToVideoDir.first()
+                    sourcesFilter = subPrefs.sources.first()
+                    val langs = subPrefs.languages.first()
+                    val first = langs.split(',').firstOrNull()?.trim().orEmpty()
+                    lang = when {
+                        first.equals("English", true) || first.equals("en", true) -> "en"
+                        first.equals("Chinese", true) || first.equals("zh", true) || first.contains("中文") -> "zh"
+                        first.isNotBlank() -> first
+                        else -> lang
+                    }
+                }
+                val pickFontsTree = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        val p = treeUriToPath(uri) ?: uri.toString()
+                        fontsDir = p
+                        scope.launch { subPrefs.setFontsDir(p) }
+                        status = "已设置字体目录"
+                    }
+                }
+                val pickSaveTree = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        val p = treeUriToPath(uri) ?: uri.toString()
+                        saveDir = p
+                        scope.launch { subPrefs.setSaveDir(p) }
+                        status = "已设置字幕保存位置"
+                    }
+                }
+                fun resolveSaveDir(): java.io.File {
+                    if (saveToVideoDir && mediaPath.isNotBlank()) {
+                        val parent = java.io.File(mediaPath).parentFile
+                        if (parent != null) return parent
+                    }
+                    if (saveDir.isNotBlank() && !saveDir.startsWith("content://")) {
+                        return java.io.File(saveDir).apply { mkdirs() }
+                    }
+                    return java.io.File(context.filesDir, SubtitleEndpoints.SUBTITLE_DIR)
+                }
 
                 var subdlKey by remember { mutableStateOf("") }
                 var osKey by remember { mutableStateOf("") }
@@ -92,7 +178,13 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     Button(onClick = {
                         scope.launch {
                             status = "搜索中…"
-                            results = repo.search(source, query, lang)
+                            val all = repo.search(source, query, lang)
+                            val tokens = sourcesFilter.split(',', '，').map { it.trim() }.filter { it.isNotBlank() }
+                            results = if (tokens.isEmpty()) all else all.filter { r ->
+                                tokens.any { tok ->
+                                    r.source.contains(tok, ignoreCase = true) || r.language.contains(tok, ignoreCase = true) || r.name.contains(tok, ignoreCase = true)
+                                }
+                            }
                             status = "找到 ${results.size} 条（${source.label}）"
                         }
                     }) { Text("搜索") }
@@ -105,7 +197,7 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                 Text("来源: ${r.source} · id=${r.id}", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
-                                        val target = java.io.File(context.filesDir, SubtitleEndpoints.SUBTITLE_DIR)
+                                        val target = resolveSaveDir()
                                         val file = repo.download(r, target, r.name.ifBlank { query })
                                         status = if (file != null) {
                                             if (mediaPath.isNotBlank()) {
@@ -119,13 +211,66 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                         }
                     }
 
+                    // 字幕设置（对齐原版字幕搜索设置页）
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("字幕设置", style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { pickFontsTree.launch(null) }.padding(vertical = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("字体目录", style = MaterialTheme.typography.bodyMedium)
+                                    Text(fontsDir.ifBlank { "未设置（使用系统字体）" }, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { pickSaveTree.launch(null) }.padding(vertical = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("字幕保存位置", style = MaterialTheme.typography.bodyMedium)
+                                    Text(saveDir.ifBlank { "未设置（将使用视频默认）" }, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("保存字幕到视频所在目录", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "优先将下载的字幕保存到视频同目录（支持本地、SMB、WebDAV、FTP），无写入权限或不支持时自动回退至本机目录",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                androidx.compose.material3.Switch(
+                                    checked = saveToVideoDir,
+                                    onCheckedChange = {
+                                        saveToVideoDir = it
+                                        scope.launch { subPrefs.setSaveToVideoDir(it) }
+                                    }
+                                )
+                            }
+                            OutlinedTextField(sourcesFilter, { sourcesFilter = it }, label = { Text("字幕来源（空为全部语言，可选择过滤）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            androidx.compose.material3.TextButton(onClick = {
+                                scope.launch { subPrefs.setSources(sourcesFilter.trim()) }
+                                status = "已保存字幕来源设置"
+                            }) { Text("保存来源设置") }
+                            androidx.compose.material3.OutlinedButton(onClick = {
+                                scope.launch {
+                                    val dir = resolveSaveDir()
+                                    val n = dir.listFiles()?.count { it.isFile && runCatching { it.delete() }.getOrDefault(false) } ?: 0
+                                    status = "已清除 $n 个已下载字幕文件"
+                                }
+                            }) { Text("清除字幕下载") }
+                        }
+                    }
+
                     // API key 配置
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("字幕服务 API Key（自行申请）", style = MaterialTheme.typography.titleMedium)
                             OutlinedTextField(subdlKey, { subdlKey = it }, label = { Text("Subdl API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(osKey, { osKey = it }, label = { Text("OpenSubtitles API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(wyzieKey, { wyzieKey = it }, label = { Text("Wyzie API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(wyzieKey, { wyzieKey = it }, label = { Text("Wyzie API Key") }, supportingText = { Text("使用 sub.wyzie.io 字幕搜索需要此密钥。在 sub.wyzie.io/redeem 获取免费密钥。") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Button(onClick = {
                                 scope.launch {
                                     prefs.setSubtitleApiKeys(subdlKey.trim(), osKey.trim(), wyzieKey.trim())
@@ -136,6 +281,9 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     }
 
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (source == OnlineSubtitleRepository.Source.Wyzie) {
+                        Text("字幕搜索由 sub.wyzie.io 提供", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
