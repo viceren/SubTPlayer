@@ -35,11 +35,12 @@ class SmbClient(private val connection: NetworkConnection) {
 
     /** 列出指定 share/path 下的目录项。 */
     fun list(shareName: String, path: String = ""): List<NetworkFile> =
-        client.connect(connection.host).use { conn ->
+        client.connect(connection.host, connection.effectivePort()).use { conn ->
             val session = conn.authenticate(auth())
             val disk = session.connectShare(shareName) as? DiskShare ?: return emptyList()
             val base = path.trim('/')
             val full = if (base.isBlank()) "" else "$base/"
+            val portSuffix = if (connection.port > 0 && connection.port != connection.protocol.defaultPort) ":${connection.port}" else ""
             return disk.list(full).map { info ->
                 NetworkFile(
                     name = info.getFileName(),
@@ -47,7 +48,7 @@ class SmbClient(private val connection: NetworkConnection) {
                     isDirectory = (info.getFileAttributes() and 0x10L) != 0L,
                     size = info.getEndOfFile(),
                     modifiedAt = info.getLastWriteTime().toEpochMillis(),
-                    uri = "smb://${connection.host}/$shareName/$full${info.getFileName()}"
+                    uri = "smb://${connection.host}$portSuffix/$shareName/$full${info.getFileName()}"
                 )
             }
         }
@@ -55,7 +56,7 @@ class SmbClient(private val connection: NetworkConnection) {
     /** 下载文件到 OutputStream，返回是否成功。 */
     fun download(shareName: String, remotePath: String, out: java.io.OutputStream): Boolean =
         try {
-            client.connect(connection.host).use { conn ->
+            client.connect(connection.host, connection.effectivePort()).use { conn ->
                 val session = conn.authenticate(auth())
                 val disk = session.connectShare(shareName) as? DiskShare ?: return false
                 disk.openFile(
