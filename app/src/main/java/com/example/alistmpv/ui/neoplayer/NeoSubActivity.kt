@@ -50,10 +50,8 @@ open class NeoSubActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
         val scheme = neoColorScheme(this, themeSeed, dark, amoled)
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val scaled = androidx.compose.ui.unit.Density(
-            density.density * (uiScale / 100f),
-            density.fontScale * (uiScale / 100f)
-        )
+        val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val scaled = neoAdaptiveDensity(density, uiScale, widthDp)
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides scaled
         ) {

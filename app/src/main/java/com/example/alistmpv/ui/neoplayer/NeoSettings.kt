@@ -112,7 +112,7 @@ fun NeoSettingsPage(onBack: () -> Unit, onOpenWallpaper: () -> Unit = {}) {
             Text(
                 message,
                 color = Color.White,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 60.dp)
@@ -194,7 +194,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.settings_title), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Text(stringResource(R.string.settings_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = {
                 searchOpen = !searchOpen
@@ -224,7 +224,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             if (visible.isEmpty()) {
                 Text(
                     stringResource(R.string.settings_search_empty),
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     color = NeoColors.textSecondary,
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -246,10 +246,10 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
 private fun GroupLabel(text: String) {
     Text(
         text,
-        fontSize = 15.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = NeoColors.title,
-        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp, start = 4.dp)
     )
 }
 
@@ -257,26 +257,26 @@ private fun GroupLabel(text: String) {
 private fun SettingItem(icon: ImageVector, title: String, subtitle: String, showDivider: Boolean = true, onClick: () -> Unit) {
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(NeoColors.tile),
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(NeoColors.tile),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(24.dp))
+                Icon(icon, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 20.sp, color = NeoColors.textDark)
-                Spacer(Modifier.height(2.dp))
-                Text(subtitle, fontSize = 13.sp, color = NeoColors.textSecondary)
+                Text(title, fontSize = 15.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(1.dp))
+                Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
             }
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
         }
         if (showDivider) {
-            Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(1.dp).background(NeoColors.divider))
+            Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp).background(NeoColors.divider))
         }
     }
 }
@@ -318,7 +318,7 @@ private fun SettingsSub(
                 "dandanplay 凭据" -> stringResource(R.string.settings_dandanplay_title)
                 else -> title
             }
-            Text(headerText, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Text(headerText, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
         }
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -333,14 +333,14 @@ private fun SettingsSub(
                     ) {
                         Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(44.dp))
                     }
-                    Text(stringResource(R.string.pro_hero_subtitle), fontSize = 17.sp, color = NeoColors.textDark)
+                    Text(stringResource(R.string.pro_hero_subtitle), fontSize = 14.sp, color = NeoColors.textDark)
                     listOf(
                         R.string.pro_benefit_1, R.string.pro_benefit_2, R.string.pro_benefit_3,
                         R.string.pro_benefit_4, R.string.pro_benefit_5
                     ).forEach { res ->
                         Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("✓", fontSize = 17.sp, color = NeoColors.title, modifier = Modifier.width(28.dp))
-                            Text(stringResource(res), fontSize = 16.sp, color = NeoColors.textDark)
+                            Text("✓", fontSize = 14.sp, color = NeoColors.title, modifier = Modifier.width(28.dp))
+                            Text(stringResource(res), fontSize = 14.sp, color = NeoColors.textDark)
                         }
                     }
                     InfoText(stringResource(R.string.pro_note))
@@ -377,12 +377,12 @@ private fun SettingsSub(
                         ) {
                             Text(
                                 label,
-                                fontSize = 18.sp,
+                                fontSize = 15.sp,
                                 color = if (tag == value) NeoColors.title else NeoColors.textDark,
                                 fontWeight = if (tag == value) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (tag == value) Text("✓", fontSize = 18.sp, color = NeoColors.title)
+                            if (tag == value) Text("✓", fontSize = 15.sp, color = NeoColors.title)
                         }
                     }
                 }
@@ -525,11 +525,11 @@ private fun SettingsSub(
                                             Spacer(Modifier.width(14.dp))
                                             Text(
                                                 AppIconManager.labelOf(variant),
-                                                fontSize = 17.sp,
+                                                fontSize = 14.sp,
                                                 color = NeoColors.textDark,
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            if (selected) Text("✓", fontSize = 17.sp, color = NeoColors.title)
+                                            if (selected) Text("✓", fontSize = 14.sp, color = NeoColors.title)
                                         }
                                     }
                                 }
@@ -805,18 +805,18 @@ private fun NeoSettingRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 78.dp)
+                .heightIn(min = 62.dp)
                 .clickable { if (checked == null) onClick() else onChange(!checked) }
-                .padding(vertical = 12.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(Modifier.width(8.dp))
-            Icon(icon, contentDescription = null, tint = NeoColors.title, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(22.dp))
+            Spacer(Modifier.width(4.dp))
+            Icon(icon, contentDescription = null, tint = NeoColors.title, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 20.sp, color = NeoColors.textDark)
-                Spacer(Modifier.height(2.dp))
-                Text(subtitle, fontSize = 13.sp, color = NeoColors.textSecondary)
+                Text(title, fontSize = 15.sp, color = NeoColors.textDark)
+                Spacer(Modifier.height(1.dp))
+                Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
             }
             if (checked == null) {
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
@@ -828,7 +828,7 @@ private fun NeoSettingRow(
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(NeoColors.divider))
+        Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(1.dp).background(NeoColors.divider))
     }
 }
 
@@ -836,16 +836,16 @@ private fun NeoSettingRow(
 private fun SectionLabel(text: String) {
     Text(
         text,
-        fontSize = 15.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = NeoColors.title,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
     )
 }
 
 @Composable
 private fun InfoText(text: String) {
-    Text(text, fontSize = 15.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 12.dp))
+    Text(text, fontSize = 13.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 12.dp))
 }
 
 @Composable
@@ -855,8 +855,8 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 18.sp, color = NeoColors.textDark)
-            if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = NeoColors.textSecondary)
+            Text(title, fontSize = 15.sp, color = NeoColors.textDark)
+            if (subtitle != null) Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
         }
         Switch(
             checked = checked,
@@ -873,8 +873,8 @@ private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 18.sp, color = NeoColors.textDark)
-            Text(subtitle, fontSize = 13.sp, color = NeoColors.textSecondary)
+            Text(title, fontSize = 15.sp, color = NeoColors.textDark)
+            Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
     }
@@ -904,7 +904,7 @@ private fun PlayerLayoutEditor() {
                         .background(if (sel) NeoColors.navSelected else NeoColors.badge)
                         .clickable { sandboxOrientation = label }
                         .padding(horizontal = 22.dp, vertical = 10.dp)
-                ) { Text(label, fontSize = 16.sp, color = if (sel) NeoColors.title else NeoColors.textDark) }
+                ) { Text(label, fontSize = 14.sp, color = if (sel) NeoColors.title else NeoColors.textDark) }
             }
         }
         Box(
@@ -919,10 +919,10 @@ private fun PlayerLayoutEditor() {
             Text(
                 "NeoPlayer · 1080P UltraHD",
                 color = Color(0xFFD8DDF0),
-                fontSize = 13.sp,
+                fontSize = 11.sp,
                 modifier = Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 8.dp)
             )
-            Text("+$enabledCount", color = Color(0xFF9FB0F0), fontSize = 13.sp,
+            Text("+$enabledCount", color = Color(0xFF9FB0F0), fontSize = 11.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp))
             Box(
                 modifier = Modifier
@@ -933,7 +933,7 @@ private fun PlayerLayoutEditor() {
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("底部工具栏 · $enabledCount 项 · ${controlSize}%", color = Color.White, fontSize = 14.sp)
+                Text("底部工具栏 · $enabledCount 项 · ${controlSize}%", color = Color.White, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -963,10 +963,10 @@ private fun PlayerLayoutEditor() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(meta.label, fontSize = 17.sp, color = NeoColors.textDark)
+                    Text(meta.label, fontSize = 14.sp, color = NeoColors.textDark)
                     Text(
                         if (id in disabled) "已隐藏" else "显示在工具栏",
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = NeoColors.textSecondary
                     )
                 }

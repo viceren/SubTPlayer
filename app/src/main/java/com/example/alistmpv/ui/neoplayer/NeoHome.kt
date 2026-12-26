@@ -192,7 +192,7 @@ fun NeoHomeScreen() {
                     Text(
                         text = message,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 110.dp)
@@ -220,26 +220,26 @@ fun NeoHomeScreen() {
 @Composable
 fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxHeight().width(56.dp),
+        modifier = Modifier.fillMaxHeight().width(60.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(NeoColors.navSelected)
                 .clickable { },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(24.dp))
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.weight(0.29f))
         NeoTab.entries.forEach { t ->
             Box(
                 modifier = Modifier
                     .padding(vertical = 8.dp)
-                    .size(54.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(if (t == selected) NeoColors.navSelected else Color.Transparent)
                     .clickable { onSelect(t) },
@@ -256,7 +256,7 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
                     t.icon,
                     contentDescription = tabLabel,
                     tint = if (t == selected) Color(0xFF1B2A5B) else NeoColors.iconTint,
-                    modifier = Modifier.size(25.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -269,7 +269,7 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            fontSize = 30.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = NeoColors.title,
             letterSpacing = (-0.4).sp,
@@ -277,15 +277,15 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
         )
         if (dropdown) {
             Spacer(Modifier.width(6.dp))
-            Text("▾", fontSize = 22.sp, color = NeoColors.title)
+            Text("▾", fontSize = 18.sp, color = NeoColors.title)
         }
     }
 }
 
 @Composable
 fun NeoTopIcon(icon: ImageVector, desc: String, onClick: () -> Unit = {}) {
-    IconButton(onClick = onClick, modifier = Modifier.size(46.dp)) {
-        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(25.dp))
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -386,10 +386,10 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                             onValueChange = { query = it },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, color = NeoColors.textDark),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, color = NeoColors.textDark),
                             decorationBox = { inner ->
                                 if (query.isEmpty()) {
-                                    Text(L("搜索视频...", "Search videos..."), fontSize = 22.sp, color = NeoColors.textSecondary)
+                                    Text(L("搜索视频...", "Search videos..."), fontSize = 18.sp, color = NeoColors.textSecondary)
                                 }
                                 inner()
                             }
@@ -417,7 +417,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         verticalArrangement = Arrangement.Center
                     ) {
                         Box(
-                            modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.badge),
+                            modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.badge),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = NeoColors.folder, modifier = Modifier.size(46.dp))
@@ -425,14 +425,14 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         Spacer(Modifier.height(20.dp))
                         Text(
                             if (query.isNotBlank()) L("未找到匹配的视频", "No matching videos") else L("暂无本地视频", "No local videos"),
-                            fontSize = 22.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = NeoColors.textDark
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             if (query.isNotBlank()) L("换个关键字试试", "Try another keyword") else if (granted) L("未发现本地视频文件，或视频文件夹已加入隐私文件夹", "No video files found, or folders are in the private folder") else L("授予视频读取权限后即可浏览本地视频", "Grant video permission to browse local videos"),
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             color = NeoColors.textSecondary
                         )
                     }
@@ -491,8 +491,8 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                                     Icon(Icons.Filled.Folder, contentDescription = "Folder", tint = NeoColors.folder, modifier = Modifier.size(38.dp))
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(dir, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${list.size} ${L("个文件", "files")}", fontSize = 13.sp, color = NeoColors.textSecondary)
+                                        Text(dir, fontSize = 14.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${list.size} ${L("个文件", "files")}", fontSize = 11.sp, color = NeoColors.textSecondary)
                                     }
                                 }
                             }
@@ -503,8 +503,8 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 26.dp, bottom = 28.dp)
-                        .size(62.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(NeoColors.fab)
                         .clickable {
                             folders.firstOrNull()?.let { f ->
@@ -519,7 +519,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -536,9 +536,9 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     .padding(horizontal = 18.dp, vertical = 18.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(L("排序和视图选项", "Sort & View Options"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
+                Text(L("排序和视图选项", "Sort & View Options"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
                 Spacer(Modifier.height(18.dp))
-                Text(L("排序方式", "Sort by"), fontSize = 18.sp, color = NeoColors.textDark)
+                Text(L("排序方式", "Sort by"), fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 val sortKeys = listOf(
                     Triple("标题", NeoVideoSort.NAME_ASC, NeoVideoSort.NAME_DESC),
@@ -555,10 +555,10 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                                 .padding(vertical = 14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(label.first().toString(), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                            Text(label.first().toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold,
                                 color = if (active) NeoColors.title else NeoColors.iconTint)
                             Spacer(Modifier.height(4.dp))
-                            Text(label, fontSize = 16.sp, color = NeoColors.textDark)
+                            Text(label, fontSize = 14.sp, color = NeoColors.textDark)
                         }
                     }
                 }
@@ -578,17 +578,17 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                                 }
                             }.padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
-                    ) { Text("∧  A-Z", fontSize = 18.sp, color = NeoColors.textDark) }
+                    ) { Text("∧  A-Z", fontSize = 15.sp, color = NeoColors.textDark) }
                     Box(
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
                             .background(if (!asc) NeoColors.navSelected else Color.Transparent)
                             .clickable { sortMode = NeoVideoSort.NAME_DESC }
                             .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
-                    ) { Text("∨  Z-A", fontSize = 18.sp, color = NeoColors.textDark) }
+                    ) { Text("∨  Z-A", fontSize = 15.sp, color = NeoColors.textDark) }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text(L("视图模式", "View mode"), fontSize = 18.sp, color = NeoColors.textDark)
+                Text(L("视图模式", "View mode"), fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -601,11 +601,11 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                                 .background(if (viewMode == t) NeoColors.navSelected else Color.Transparent)
                                 .clickable { viewMode = t }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
+                        ) { Text(t, fontSize = 14.sp, color = NeoColors.textDark) }
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Text(L("布局", "Layout"), fontSize = 18.sp, color = NeoColors.textDark)
+                Text(L("布局", "Layout"), fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -617,7 +617,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                                 .background(if (layoutMode == t) NeoColors.navSelected else Color.Transparent)
                                 .clickable { layoutMode = t }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text(t, fontSize = 17.sp, color = NeoColors.textDark) }
+                        ) { Text(t, fontSize = 14.sp, color = NeoColors.textDark) }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -638,9 +638,9 @@ private fun FolderGridCard(folder: NeoFolder, onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.Folder, contentDescription = "Folder", tint = NeoColors.folder, modifier = Modifier.size(52.dp))
         Spacer(Modifier.height(8.dp))
-        Text(folder.name, fontSize = 18.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(folder.name, fontSize = 15.sp, color = Color(0xFF74508C), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
-        Text("${folder.countLabel()} · ${formatBytes(folder.totalSize)}", fontSize = 12.sp, color = NeoColors.textSecondary)
+        Text("${folder.countLabel()} · ${formatBytes(folder.totalSize)}", fontSize = 11.sp, color = NeoColors.textSecondary)
     }
     Spacer(Modifier.height(10.dp))
 }
@@ -652,27 +652,27 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             Icons.Filled.Folder,
             contentDescription = "Folder",
             tint = NeoColors.folder,
-            modifier = Modifier.size(72.dp)
+            modifier = Modifier.size(48.dp)
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(folder.name, fontSize = 23.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folder.name, fontSize = 16.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 folder.path,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 color = NeoColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeoBadge(folder.countLabel())
                 NeoBadge(formatBytes(folder.totalSize))
             }
@@ -684,12 +684,12 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
 private fun NeoBadge(text: String) {
     Text(
         text = text,
-        fontSize = 13.sp,
+        fontSize = 11.sp,
         color = NeoColors.textDark,
         modifier = Modifier
             .clip(RoundedCornerShape(9.dp))
             .background(NeoColors.badge)
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
     )
 }
 
@@ -704,9 +704,9 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.iconTint)
             }
-            Text(folder.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folder.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(10.dp))
-            Text(folder.countLabel(), fontSize = 14.sp, color = NeoColors.textSecondary)
+            Text(folder.countLabel(), fontSize = 12.sp, color = NeoColors.textSecondary)
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -732,7 +732,7 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(width = 144.dp, height = 82.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
+            modifier = Modifier.size(width = 108.dp, height = 60.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
             contentAlignment = Alignment.Center
         ) {
             val bmp = thumb
@@ -754,12 +754,12 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
                     .background(Color(0xB3000000))
                     .padding(horizontal = 6.dp, vertical = 1.dp)
             ) {
-                Text(formatDurationBadge(video.durationMs), fontSize = 12.sp, color = Color.White)
+                Text(formatDurationBadge(video.durationMs), fontSize = 11.sp, color = Color.White)
             }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(video.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(video.name, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val resBadge = resolutionBadge(video.width, video.height)
@@ -767,7 +767,7 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
                     NeoBadge(resBadge)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(formatBytes(video.size), fontSize = 14.sp, color = NeoColors.textSecondary)
+                Text(formatBytes(video.size), fontSize = 12.sp, color = NeoColors.textSecondary)
             }
         }
     }
@@ -810,17 +810,17 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
-                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.badge),
+                    modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.badge),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(46.dp))
+                    Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("未添加网络连接", fontSize = 23.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text("未添加网络连接", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     L("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", "Add SMB, FTP or WebDAV to browse network files"),
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     color = NeoColors.textSecondary
                 )
                 Spacer(Modifier.height(20.dp))
@@ -833,7 +833,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("添加", fontSize = 17.sp)
+                    Text("添加", fontSize = 14.sp)
                 }
             }
         } else {
@@ -859,10 +859,10 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(conn.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(conn.name, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${conn.protocol} · ${conn.host}:${conn.port}",
-                                    fontSize = 13.sp,
+                                    fontSize = 11.sp,
                                     color = NeoColors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1052,17 +1052,17 @@ fun LibraryTab() {
             ) {
                 Spacer(Modifier.height(28.dp))
                 Box(
-                    modifier = Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)).background(NeoColors.logo),
+                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.logo),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(58.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(48.dp))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text(L("连接你的服务器", "Connect your server"), fontSize = 29.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
+                Text(L("连接你的服务器", "Connect your server"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     L("设置 Jellyfin、Emby、Plex、飞牛影视或绿联影视服务器地址即可开始串流", "Enter your Jellyfin, Emby, Plex or NAS server address to start streaming"),
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     color = NeoColors.textSecondary,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -1074,7 +1074,7 @@ fun LibraryTab() {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(L("连接设置", "Connection settings"), fontSize = 19.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                        Text(L("连接设置", "Connection settings"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LibraryKind.entries.forEach { k ->
                                 val selected = kind == k
@@ -1087,7 +1087,7 @@ fun LibraryTab() {
                                 ) {
                                     Text(
                                         k.label,
-                                        fontSize = 15.sp,
+                                        fontSize = 13.sp,
                                         color = if (selected) NeoColors.title else NeoColors.textSecondary,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                     )
@@ -1098,8 +1098,8 @@ fun LibraryTab() {
                             value = server,
                             onValueChange = { server = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(L("服务器地址", "Server address"), fontSize = 17.sp, color = NeoColors.textSecondary) },
-                            label = { Text("服务器地址", fontSize = 14.sp) },
+                            placeholder = { Text(L("服务器地址", "Server address"), fontSize = 14.sp, color = NeoColors.textSecondary) },
+                            label = { Text("服务器地址", fontSize = 12.sp) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp)
                         )
@@ -1108,8 +1108,8 @@ fun LibraryTab() {
                                 value = username,
                                 onValueChange = { username = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("用户名", fontSize = 17.sp, color = NeoColors.textSecondary) },
-                                label = { Text("用户名", fontSize = 14.sp) },
+                                placeholder = { Text("用户名", fontSize = 14.sp, color = NeoColors.textSecondary) },
+                                label = { Text("用户名", fontSize = 12.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp)
                             )
@@ -1117,8 +1117,8 @@ fun LibraryTab() {
                                 value = password,
                                 onValueChange = { password = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("密码", fontSize = 17.sp, color = NeoColors.textSecondary) },
-                                label = { Text("密码", fontSize = 14.sp) },
+                                placeholder = { Text("密码", fontSize = 14.sp, color = NeoColors.textSecondary) },
+                                label = { Text("密码", fontSize = 12.sp) },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1129,8 +1129,8 @@ fun LibraryTab() {
                                 value = password,
                                 onValueChange = { password = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 15.sp, color = NeoColors.textSecondary) },
-                                label = { Text("X-Plex-Token", fontSize = 14.sp) },
+                                placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 13.sp, color = NeoColors.textSecondary) },
+                                label = { Text("X-Plex-Token", fontSize = 12.sp) },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 shape = RoundedCornerShape(16.dp)
@@ -1145,7 +1145,7 @@ fun LibraryTab() {
                                 containerColor = NeoColors.tonal,
                                 contentColor = NeoColors.textSecondary
                             )
-                        ) { Text(if (busy) L("连接中…", "Connecting...") else L("连接服务器", "Connect"), fontSize = 17.sp) }
+                        ) { Text(if (busy) L("连接中…", "Connecting...") else L("连接服务器", "Connect"), fontSize = 14.sp) }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(NeoColors.divider))
                         OutlinedButton(
                             onClick = {
@@ -1170,12 +1170,12 @@ fun LibraryTab() {
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, NeoColors.plexGold),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoColors.textDark)
-                        ) { Text(L("Plex 账号一键登录", "Plex sign in"), fontSize = 16.sp) }
+                        ) { Text(L("Plex 账号一键登录", "Plex sign in"), fontSize = 14.sp) }
                     }
                 }
                 if (status.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
-                    Text(status, fontSize = 13.sp, color = NeoColors.textSecondary)
+                    Text(status, fontSize = 11.sp, color = NeoColors.textSecondary)
                 }
                 Spacer(Modifier.height(30.dp))
             }
@@ -1198,24 +1198,24 @@ fun LibraryTab() {
                         views = emptyList(); currentView = null; items = emptyList(); password = ""
                         status = "已断开连接"
                     }
-                }) { Text("断开连接", color = NeoColors.title, fontSize = 15.sp) }
+                }) { Text("断开连接", color = NeoColors.title, fontSize = 13.sp) }
             }
             Text(
                 "已连接 $connectedName · $baseUrl",
-                fontSize = 13.sp,
+                fontSize = 11.sp,
                 color = NeoColors.textSecondary,
                 modifier = Modifier.padding(start = 28.dp, bottom = 4.dp)
             )
             if (status.isNotBlank()) {
-                Text(status, fontSize = 13.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
+                Text(status, fontSize = 11.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
             }
             if (busy) {
-                Text("加载中…", fontSize = 14.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 10.dp))
+                Text("加载中…", fontSize = 12.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 10.dp))
             }
             if (currentView == null) {
                 if (views.isEmpty() && !busy && restored) {
                     Column(Modifier.padding(start = 28.dp, top = 24.dp)) {
-                        Text("暂无媒体库", fontSize = 17.sp, color = NeoColors.textDark)
+                        Text("暂无媒体库", fontSize = 14.sp, color = NeoColors.textDark)
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = {
                             if (!busy) scope.launch {
@@ -1249,9 +1249,9 @@ fun LibraryTab() {
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(view.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(view.name, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (view.type.isNotBlank()) {
-                                        Text(view.type, fontSize = 13.sp, color = NeoColors.textSecondary)
+                                        Text(view.type, fontSize = 11.sp, color = NeoColors.textSecondary)
                                     }
                                 }
                                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
@@ -1261,7 +1261,7 @@ fun LibraryTab() {
                 }
             } else {
                 if (items.isEmpty() && !busy) {
-                    Text("该媒体库暂无视频", fontSize = 15.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, top = 20.dp))
+                    Text("该媒体库暂无视频", fontSize = 13.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, top = 20.dp))
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -1291,9 +1291,9 @@ fun LibraryTab() {
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.name, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(item.name, fontSize = 14.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     val sub = listOf(item.type, if (item.durationMs > 0) formatDurationShort(item.durationMs) else "").filter { it.isNotBlank() }.joinToString(" · ")
-                                    if (sub.isNotBlank()) Text(sub, fontSize = 13.sp, color = NeoColors.textSecondary)
+                                    if (sub.isNotBlank()) Text(sub, fontSize = 11.sp, color = NeoColors.textSecondary)
                                 }
                             }
                         }
@@ -1311,25 +1311,25 @@ fun LibraryTab() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         "请在浏览器打开授权页，输入以下 PIN 码完成授权：",
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = NeoColors.textSecondary
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
                         plexPinCode,
-                        fontSize = 34.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = NeoColors.textDark
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         plexPinLink(plexPinCode),
-                        fontSize = 13.sp,
+                        fontSize = 11.sp,
                         color = NeoColors.textMuted
                     )
                     if (plexPinStatus.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
-                        Text(plexPinStatus, fontSize = 13.sp, color = NeoColors.textSecondary)
+                        Text(plexPinStatus, fontSize = 11.sp, color = NeoColors.textSecondary)
                     }
                 }
             },
@@ -1376,13 +1376,13 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(contentAlignment = Alignment.BottomEnd) {
                         Box(
-                            modifier = Modifier.size(86.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(72.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(44.dp))
+                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(32.dp))
                         }
                         Box(
-                            modifier = Modifier.size(26.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(22.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(14.dp))
@@ -1390,9 +1390,9 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                     }
                     Spacer(Modifier.width(20.dp))
                     Column {
-                        Text("用户", fontSize = 21.sp, color = NeoColors.textDark)
+                        Text("用户", fontSize = 15.sp, color = NeoColors.textDark)
                         Spacer(Modifier.height(4.dp))
-                        Text(L("${recent.size} 最近播放 · 0 播放列表", "${recent.size} recently played · 0 playlists"), fontSize = 14.sp, color = NeoColors.textSecondary)
+                        Text(L("${recent.size} 最近播放 · 0 播放列表", "${recent.size} recently played · 0 playlists"), fontSize = 12.sp, color = NeoColors.textSecondary)
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -1413,7 +1413,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${L("最近播放", "Recently played")} ${recent.size}", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Text("${L("最近播放", "Recently played")} ${recent.size}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
                     IconButton(
                         onClick = {
@@ -1445,7 +1445,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 if (recent.isEmpty()) {
-                    Text("暂无最近播放", fontSize = 14.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
+                    Text("暂无最近播放", fontSize = 12.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
                 } else {
                     LazyRow(state = recentRowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recent.take(12), key = { it.id }) { item ->
@@ -1459,7 +1459,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("播放列表", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Text("播放列表", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { showAllPlaylists = true }) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
@@ -1468,8 +1468,8 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("还没有播放列表", fontSize = 18.sp, color = NeoColors.textDark)
-                        Text("创建的播放列表会显示在这里", fontSize = 14.sp, color = NeoColors.textSecondary)
+                        Text("还没有播放列表", fontSize = 14.sp, color = NeoColors.textDark)
+                        Text("创建的播放列表会显示在这里", fontSize = 12.sp, color = NeoColors.textSecondary)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -1487,7 +1487,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             title = { Text("${L("最近播放", "Recently played")} ${recent.size}", color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 if (recent.isEmpty()) {
-                    Text("暂无最近播放", color = NeoColors.textSecondary, fontSize = 15.sp)
+                    Text("暂无最近播放", color = NeoColors.textSecondary, fontSize = 13.sp)
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(recent, key = { it.id }) { item ->
@@ -1504,7 +1504,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(12.dp))
-                                Text(item.title, fontSize = 16.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(item.title, fontSize = 14.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -1542,9 +1542,9 @@ private fun ProfileShortcut(icon: ImageVector, label: String, onClick: () -> Uni
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(8.dp))
-        Text(label, fontSize = 14.sp, color = NeoColors.textSecondary)
+        Text(label, fontSize = 12.sp, color = NeoColors.textSecondary)
     }
 }
 
@@ -1556,7 +1556,7 @@ private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = null, tint = NeoColors.textDark, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(24.dp))
-        Text(label, fontSize = 19.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
+        Text(label, fontSize = 16.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted)
     }
 }
@@ -1588,10 +1588,10 @@ private fun RecentCard(title: String, uri: String, onClick: () -> Unit) {
         }
     }
     Column(
-        modifier = Modifier.width(148.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+        modifier = Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2B2B33)),
+            modifier = Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
             contentAlignment = Alignment.Center
         ) {
             val bmp = thumb
@@ -1609,11 +1609,11 @@ private fun RecentCard(title: String, uri: String, onClick: () -> Unit) {
                         .background(Color(0xB3000000))
                         .padding(horizontal = 6.dp, vertical = 1.dp)
                 ) {
-                    Text(badgeText, fontSize = 11.sp, color = Color.White)
+                    Text(badgeText, fontSize = 9.sp, color = Color.White)
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(title, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, fontSize = 12.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

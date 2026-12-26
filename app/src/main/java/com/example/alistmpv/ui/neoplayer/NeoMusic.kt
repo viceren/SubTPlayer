@@ -179,20 +179,20 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             tabs.forEachIndexed { i, t ->
                 val selected = i == tabIndex
                 Column(
-                    modifier = Modifier.weight(1f).clickable { tabIndex = i }.padding(vertical = 4.dp),
+                    modifier = Modifier.weight(1f).clickable { tabIndex = i }.padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         t,
-                        fontSize = 17.sp,
+                        fontSize = 14.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) NeoColors.title else NeoColors.textSecondary
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     Box(
                         Modifier
-                            .width(38.dp)
-                            .height(3.dp)
+                            .width(28.dp)
+                            .height(2.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(if (selected) NeoColors.title else androidx.compose.ui.graphics.Color.Transparent)
                     )
@@ -227,24 +227,24 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 12.dp, bottom = 12.dp, top = 4.dp)
                 .clickable { com.example.alistmpv.music.MusicPlayerActivity.start(context) }
-                .height(66.dp)
-                .shadow(6.dp, RoundedCornerShape(33.dp))
-                .clip(RoundedCornerShape(33.dp))
+                .height(58.dp)
+                .shadow(6.dp, RoundedCornerShape(29.dp))
+                .clip(RoundedCornerShape(29.dp))
                 .background(NeoColors.card)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(46.dp).clip(CircleShape).background(Color0xE2E5F4),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color0xE2E5F4),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color0xFF74777F, modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color0xFF74777F, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     nowTitle.ifBlank { "未播放" },
-                    fontSize = 16.sp,
+                    fontSize = 13.sp,
                     color = if (nowTitle.isBlank()) NeoColors.textSecondary else NeoColors.textDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -298,15 +298,15 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(label, fontSize = 16.sp, color = if (selected) NeoColors.title else NeoColors.textDark, modifier = Modifier.weight(1f))
-                            if (selected) Text("✓", fontSize = 16.sp, color = NeoColors.title)
+                            Text(label, fontSize = 13.sp, color = if (selected) NeoColors.title else NeoColors.textDark, modifier = Modifier.weight(1f))
+                            if (selected) Text("✓", fontSize = 13.sp, color = NeoColors.title)
                         }
                     }
                     if (sleepRemainingSec > 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "剩余 ${formatDurationShort(sleepRemainingSec * 1000L)}",
-                            fontSize = 13.sp,
+                            fontSize = 11.sp,
                             color = NeoColors.textSecondary
                         )
                     }
@@ -332,14 +332,14 @@ private fun MusicRow(title: String, subtitle: String, durationMs: Long, onClick:
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Text(subtitle, fontSize = 14.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, fontSize = 12.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(formatDurationShort(durationMs), fontSize = 14.sp, color = NeoColors.textMuted)
+        Text(formatDurationShort(durationMs), fontSize = 12.sp, color = NeoColors.textMuted)
     }
 }
 
@@ -364,15 +364,15 @@ private fun EmptyMusic(onScan: () -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            modifier = Modifier.size(104.dp).clip(CircleShape).background(NeoColors.badge),
+            modifier = Modifier.size(88.dp).clip(CircleShape).background(NeoColors.badge),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color(0xFF5B6591), modifier = Modifier.size(44.dp))
+            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color(0xFF5B6591), modifier = Modifier.size(34.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("暂无歌曲", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+        Text("暂无歌曲", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
         Spacer(Modifier.height(10.dp))
-        Text(L("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", "No local music found. Tap below to rescan your library."), fontSize = 15.sp, color = NeoColors.textSecondary)
+        Text(L("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", "No local music found. Tap below to rescan your library."), fontSize = 13.sp, color = NeoColors.textSecondary)
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = onScan,
@@ -382,7 +382,7 @@ private fun EmptyMusic(onScan: () -> Unit) {
         ) {
             Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("扫描曲库", fontSize = 16.sp)
+            Text("扫描曲库", fontSize = 13.sp)
         }
     }
 }
@@ -394,8 +394,8 @@ private fun PlaylistPlaceholder() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("还没有播放列表", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+        Text("还没有播放列表", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
         Spacer(Modifier.height(8.dp))
-        Text("创建的播放列表会显示在这里", fontSize = 15.sp, color = NeoColors.textSecondary)
+        Text("创建的播放列表会显示在这里", fontSize = 13.sp, color = NeoColors.textSecondary)
     }
 }

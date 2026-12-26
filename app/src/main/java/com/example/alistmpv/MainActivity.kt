@@ -52,9 +52,8 @@ class MainActivity : ComponentActivity() {
             // CompositionLocalProvider 调整 density 实现应用界面缩放（80%–125%）
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val scaled = androidx.compose.ui.unit.Density(
-                density.density * (uiScale / 100f),
-                density.fontScale * (uiScale / 100f)
+            val scaled = com.example.alistmpv.ui.neoplayer.neoAdaptiveDensity(
+                density, uiScale, configuration.screenWidthDp
             )
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides scaled
