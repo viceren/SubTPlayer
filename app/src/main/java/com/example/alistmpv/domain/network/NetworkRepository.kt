@@ -44,6 +44,9 @@ class NetworkRepository(
                     NetworkProtocol.WEBDAV -> WebDavClient(okHttpClient, conn).list(path ?: conn.path)
                     NetworkProtocol.SMB -> {
                         val full = (path ?: conn.path).trim('/')
+                        require(full.isNotBlank()) {
+                            "SMB 路径需包含共享名（如 /共享名 或 /共享名/目录），当前为：${path ?: conn.path}"
+                        }
                         val share = full.substringBefore('/')
                         val sub = full.substringAfter('/', "")
                         SmbClient(conn).list(share, sub)

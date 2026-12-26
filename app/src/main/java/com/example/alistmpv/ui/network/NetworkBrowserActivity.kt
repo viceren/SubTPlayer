@@ -242,7 +242,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                             .clip(RoundedCornerShape(14.dp))
                                             .clickable {
                                                 if (f.isDirectory) {
-                                                    val next = if (currentPath.trimEnd('/') == "") "/${f.name}" else "${currentPath.trimEnd('/')}/${f.name}"
+                                                    val next = if (conn.protocol == "SMB") f.path else if (currentPath.trimEnd('/') == "") "/${f.name}" else "${currentPath.trimEnd('/')}/${f.name}"
                                                     refreshDir(conn, next)
                                                 } else {
                                                     val urls = files.filterNot { it.isDirectory }.map { com.example.alistmpv.domain.network.NetworkStreamResolver.streamUrlForFile(repo, conn, it) }

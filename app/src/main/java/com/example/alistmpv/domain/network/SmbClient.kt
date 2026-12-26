@@ -38,17 +38,20 @@ class SmbClient(private val connection: NetworkConnection) {
         client.connect(connection.host, connection.effectivePort()).use { conn ->
             val session = conn.authenticate(auth())
             val disk = session.connectShare(shareName) as? DiskShare ?: return emptyList()
+            val cleanShare = shareName.trim('/')
             val base = path.trim('/')
             val full = if (base.isBlank()) "" else "$base/"
             val portSuffix = if (connection.port > 0 && connection.port != connection.protocol.defaultPort) ":${connection.port}" else ""
             return disk.list(full).map { info ->
                 NetworkFile(
                     name = info.getFileName(),
-                    path = "$full${info.getFileName()}",
+                    // path 统一为带共享名的完整路径（/share/sub/file），与 NetworkRepository.list 的入参约定一致，
+                    // 避免下游（本地代理 / 文件选择器）把子目录名误当成共享名。
+                    path = "/$cleanShare/$full${info.getFileName()}",
                     isDirectory = (info.getFileAttributes() and 0x10L) != 0L,
                     size = info.getEndOfFile(),
                     modifiedAt = info.getLastWriteTime().toEpochMillis(),
-                    uri = "smb://${connection.host}$portSuffix/$shareName/$full${info.getFileName()}"
+                    uri = "smb://${connection.host}$portSuffix/$cleanShare/$full${info.getFileName()}"
                 )
             }
         }

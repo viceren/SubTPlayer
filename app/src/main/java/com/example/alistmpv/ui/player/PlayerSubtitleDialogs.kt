@@ -358,7 +358,11 @@ fun NetworkFilePickerDialog(
                             Row(
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                                     if (f.isDirectory) {
-                                        path = if (path.isBlank()) f.name else "${path.trimEnd('/')}/${f.name}"
+                                        path = when {
+                                            conn.protocol == "SMB" -> f.path
+                                            path.isBlank() -> f.name
+                                            else -> "${path.trimEnd('/')}/${f.name}"
+                                        }
                                     } else if (ext in extensions) {
                                         val url = NetworkStreamResolver.streamUrlForFile(repo, conn, f)
                                         onPick(url)
