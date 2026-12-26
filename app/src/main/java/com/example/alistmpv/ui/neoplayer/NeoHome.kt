@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -271,14 +272,19 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
 
 @Composable
 fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = false, titleSize: androidx.compose.ui.unit.TextUnit = 28.sp) {
+    // 窄屏（<400dp，如折叠外屏 360dp）标题上限 24sp，避免顶栏放不下；标题过长时省略而不是挤压图标
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+    val effectiveSize = if (compact && titleSize.value > 22f) 22.sp else titleSize
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            fontSize = titleSize,
+            fontSize = effectiveSize,
             fontWeight = FontWeight.Bold,
             color = NeoColors.title,
             letterSpacing = (-0.4).sp,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (dropdown) {
             Spacer(Modifier.width(6.dp))
@@ -289,8 +295,10 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
 
 @Composable
 fun NeoTopIcon(icon: ImageVector, desc: String, onClick: () -> Unit = {}) {
-    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
-        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(24.dp))
+    // 窄屏（<400dp，如折叠外屏 360dp）收紧按钮尺寸，避免顶栏图标被挤出屏幕
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+    IconButton(onClick = onClick, modifier = Modifier.size(if (compact) 34.dp else 40.dp)) {
+        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(if (compact) 21.dp else 24.dp))
     }
 }
 
@@ -354,8 +362,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeoTitle("NeoPlayer")
-            Spacer(Modifier.weight(1f))
+            NeoTitle("NeoPlayer", modifier = Modifier.weight(1f))
             NeoTopIcon(Icons.Filled.Shield, L("隐私文件夹", "Private folder")) {
                 com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
             }
@@ -1080,7 +1087,11 @@ fun LibraryTab() {
                 ) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(L("连接设置", "Connection settings"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // 窄屏（如 360dp 外屏）下协议较多时横向滚动，避免标签被折行裁切
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             LibraryKind.entries.forEach { k ->
                                 val selected = kind == k
                                 Box(
@@ -1094,7 +1105,9 @@ fun LibraryTab() {
                                         k.label,
                                         fontSize = 13.sp,
                                         color = if (selected) NeoColors.title else NeoColors.textSecondary,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
