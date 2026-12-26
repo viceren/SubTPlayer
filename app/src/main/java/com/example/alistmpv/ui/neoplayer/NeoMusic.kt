@@ -165,7 +165,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeoTitle(L("本地音乐", "Local Music"), dropdown = true)
+            NeoTitle(L("本地音乐", "Local Music"), dropdown = true, titleSize = 24.sp)
             Spacer(Modifier.weight(1f))
             NeoTopIcon(Icons.Filled.Sort, "排序")
             NeoTopIcon(

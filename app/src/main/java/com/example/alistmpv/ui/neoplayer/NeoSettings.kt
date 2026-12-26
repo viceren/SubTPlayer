@@ -246,7 +246,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
 private fun GroupLabel(text: String) {
     Text(
         text,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         color = NeoColors.title,
         modifier = Modifier.padding(top = 14.dp, bottom = 4.dp, start = 4.dp)
@@ -270,7 +270,7 @@ private fun SettingItem(icon: ImageVector, title: String, subtitle: String, show
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(1.dp))
-                Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
+                Text(subtitle, fontSize = 12.sp, color = NeoColors.textSecondary)
             }
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
@@ -816,7 +816,7 @@ private fun NeoSettingRow(
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(1.dp))
-                Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
+                Text(subtitle, fontSize = 12.sp, color = NeoColors.textSecondary)
             }
             if (checked == null) {
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
@@ -836,7 +836,7 @@ private fun NeoSettingRow(
 private fun SectionLabel(text: String) {
     Text(
         text,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         color = NeoColors.title,
         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
@@ -856,7 +856,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, color = NeoColors.textDark)
-            if (subtitle != null) Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
+            if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = NeoColors.textSecondary)
         }
         Switch(
             checked = checked,
@@ -874,7 +874,7 @@ private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, color = NeoColors.textDark)
-            Text(subtitle, fontSize = 11.sp, color = NeoColors.textSecondary)
+            Text(subtitle, fontSize = 12.sp, color = NeoColors.textSecondary)
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF9A9CA6))
     }

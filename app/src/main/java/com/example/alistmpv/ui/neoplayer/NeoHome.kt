@@ -226,20 +226,20 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
         Spacer(Modifier.height(12.dp))
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(NeoColors.navSelected)
                 .clickable { },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.weight(0.29f))
         NeoTab.entries.forEach { t ->
             Box(
                 modifier = Modifier
                     .padding(vertical = 8.dp)
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(if (t == selected) NeoColors.navSelected else Color.Transparent)
                     .clickable { onSelect(t) },
@@ -256,7 +256,7 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
                     t.icon,
                     contentDescription = tabLabel,
                     tint = if (t == selected) Color(0xFF1B2A5B) else NeoColors.iconTint,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -265,11 +265,11 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
 }
 
 @Composable
-fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = false) {
+fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = false, titleSize: androidx.compose.ui.unit.TextUnit = 28.sp) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            fontSize = 28.sp,
+            fontSize = titleSize,
             fontWeight = FontWeight.Bold,
             color = NeoColors.title,
             letterSpacing = (-0.4).sp,
@@ -285,7 +285,7 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
 @Composable
 fun NeoTopIcon(icon: ImageVector, desc: String, onClick: () -> Unit = {}) {
     IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
-        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -659,7 +659,7 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
             Icons.Filled.Folder,
             contentDescription = "Folder",
             tint = NeoColors.folder,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(56.dp)
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -816,7 +816,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                     Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("未添加网络连接", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text("未添加网络连接", fontSize = 19.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     L("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", "Add SMB, FTP or WebDAV to browse network files"),
@@ -1055,7 +1055,7 @@ fun LibraryTab() {
                     modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.logo),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(48.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(56.dp))
                 }
                 Spacer(Modifier.height(22.dp))
                 Text(L("连接你的服务器", "Connect your server"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
@@ -1382,7 +1382,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                             Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(32.dp))
                         }
                         Box(
-                            modifier = Modifier.size(22.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(24.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(14.dp))
@@ -1502,7 +1502,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                                     .padding(horizontal = 8.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(22.dp))
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(24.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Text(item.title, fontSize = 14.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             }
@@ -1542,7 +1542,7 @@ private fun ProfileShortcut(icon: ImageVector, label: String, onClick: () -> Uni
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(8.dp))
         Text(label, fontSize = 12.sp, color = NeoColors.textSecondary)
     }
