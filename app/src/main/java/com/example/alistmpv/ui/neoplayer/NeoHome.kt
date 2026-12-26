@@ -220,7 +220,7 @@ fun NeoHomeScreen() {
 @Composable
 fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxHeight().width(60.dp),
+        modifier = Modifier.fillMaxHeight().width(72.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(12.dp))
@@ -232,14 +232,19 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
                 .clickable { },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = NeoColors.logo, modifier = Modifier.size(24.dp))
+            Box(
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(NeoColors.logo),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = Color(0xFFEDE6FF), modifier = Modifier.size(18.dp))
+            }
         }
         Spacer(Modifier.weight(0.29f))
         NeoTab.entries.forEach { t ->
             Box(
                 modifier = Modifier
                     .padding(vertical = 8.dp)
-                    .size(48.dp)
+                    .size(56.dp)
                     .clip(CircleShape)
                     .background(if (t == selected) NeoColors.navSelected else Color.Transparent)
                     .clickable { onSelect(t) },
@@ -256,7 +261,7 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
                     t.icon,
                     contentDescription = tabLabel,
                     tint = if (t == selected) Color(0xFF1B2A5B) else NeoColors.iconTint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
@@ -502,8 +507,8 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 26.dp, bottom = 28.dp)
-                        .size(52.dp)
+                        .padding(end = 26.dp, bottom = 110.dp)
+                        .size(64.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(NeoColors.fab)
                         .clickable {
@@ -519,7 +524,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(30.dp))
                 }
             }
         }
@@ -638,7 +643,7 @@ private fun FolderGridCard(folder: NeoFolder, onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.Folder, contentDescription = "Folder", tint = NeoColors.folder, modifier = Modifier.size(52.dp))
         Spacer(Modifier.height(8.dp))
-        Text(folder.name, fontSize = 15.sp, color = Color(0xFF74508C), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(folder.name, fontSize = 15.sp, color = Color(0xFF68587D), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
         Text("${folder.countLabel()} · ${formatBytes(folder.totalSize)}", fontSize = 11.sp, color = NeoColors.textSecondary)
     }
@@ -659,11 +664,11 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
             Icons.Filled.Folder,
             contentDescription = "Folder",
             tint = NeoColors.folder,
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(76.dp)
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(folder.name, fontSize = 16.sp, color = Color(0xFF3F4661), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folder.name, fontSize = 16.sp, color = Color(0xFF68587D), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 folder.path,
                 fontSize = 12.sp,
@@ -816,7 +821,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                     Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("未添加网络连接", fontSize = 19.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text("未添加网络连接", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     L("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", "Add SMB, FTP or WebDAV to browse network files"),
@@ -1062,7 +1067,7 @@ fun LibraryTab() {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     L("设置 Jellyfin、Emby、Plex、飞牛影视或绿联影视服务器地址即可开始串流", "Enter your Jellyfin, Emby, Plex or NAS server address to start streaming"),
-                    fontSize = 13.sp,
+                    fontSize = 16.sp,
                     color = NeoColors.textSecondary,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -1098,7 +1103,7 @@ fun LibraryTab() {
                             value = server,
                             onValueChange = { server = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(L("服务器地址", "Server address"), fontSize = 14.sp, color = NeoColors.textSecondary) },
+                            placeholder = { Text(L("服务器地址", "Server address"), fontSize = 16.sp, color = NeoColors.textSecondary) },
                             label = { Text("服务器地址", fontSize = 12.sp) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp)
@@ -1108,7 +1113,7 @@ fun LibraryTab() {
                                 value = username,
                                 onValueChange = { username = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("用户名", fontSize = 14.sp, color = NeoColors.textSecondary) },
+                                placeholder = { Text("用户名", fontSize = 16.sp, color = NeoColors.textSecondary) },
                                 label = { Text("用户名", fontSize = 12.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp)
@@ -1117,7 +1122,7 @@ fun LibraryTab() {
                                 value = password,
                                 onValueChange = { password = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("密码", fontSize = 14.sp, color = NeoColors.textSecondary) },
+                                placeholder = { Text("密码", fontSize = 16.sp, color = NeoColors.textSecondary) },
                                 label = { Text("密码", fontSize = 12.sp) },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
@@ -1376,16 +1381,16 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(contentAlignment = Alignment.BottomEnd) {
                         Box(
-                            modifier = Modifier.size(72.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(64.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(32.dp))
+                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(28.dp))
                         }
                         Box(
-                            modifier = Modifier.size(24.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(20.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(12.dp))
                         }
                     }
                     Spacer(Modifier.width(20.dp))
