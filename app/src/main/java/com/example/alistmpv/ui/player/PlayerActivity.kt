@@ -742,8 +742,8 @@ class PlayerActivity : ComponentActivity() {
                                             .let { mgr -> if (mgr.initialize()) mgr.getShaderChain(mode, quality) else "" }
                                         if (chain.isNotBlank()) options["glsl-shaders"] = chain
                                     } else if (hdrNow) {
-                                        val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
-                                        val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.JEDYPOD)
+                                        val tone = com.example.alistmpv.domain.hdr.HdrToysManager.resolveTone(runBlocking { uiPreferences.hdrtTone.first() })
+                                        val gamut = com.example.alistmpv.domain.hdr.HdrToysManager.resolveGamut(runBlocking { uiPreferences.hdrtGamut.first() })
                                         val chain = com.example.alistmpv.domain.hdr.HdrToysManager(ctx)
                                             .shaderChain(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
                                         if (chain.isNotBlank()) options["glsl-shaders"] = chain
@@ -1038,8 +1038,8 @@ class PlayerActivity : ComponentActivity() {
                                 val next = !hdrOn
                                 scope.launch { advancedPreferences.setEnableHdrToys(next) }
                                 val mgr = com.example.alistmpv.domain.hdr.HdrToysManager(context)
-                                val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
-                                val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.JEDYPOD)
+                                val tone = com.example.alistmpv.domain.hdr.HdrToysManager.resolveTone(runBlocking { uiPreferences.hdrtTone.first() })
+                                val gamut = com.example.alistmpv.domain.hdr.HdrToysManager.resolveGamut(runBlocking { uiPreferences.hdrtGamut.first() })
                                 if (next) mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut)) else mgr.clear()
                                 toast = if (next) "HDR Toys 色调映射已开启" else "HDR Toys 色调映射已关闭"
                             },

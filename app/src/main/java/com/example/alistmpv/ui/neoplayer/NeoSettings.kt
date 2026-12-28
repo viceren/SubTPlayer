@@ -705,15 +705,16 @@ private fun SettingsSub(
                     val hdrtTone by uiPrefs.hdrtTone.collectAsState(initial = "BT2390")
                     val hdrtGamut by uiPrefs.hdrtGamut.collectAsState(initial = "JEDYPOD")
                     if (hdrOn) {
-                        ActionRow("HDR 色调映射", com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.entries
-                            .firstOrNull { it.name == hdrtTone }?.name ?: hdrtTone) {
-                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.entries
-                            val next = entries[(entries.indexOfFirst { it.name == hdrtTone } + 1) % entries.size]
+                        val toneNow = com.example.alistmpv.domain.hdr.HdrToysManager.resolveTone(hdrtTone)
+                        val gamutNow = com.example.alistmpv.domain.hdr.HdrToysManager.resolveGamut(hdrtGamut)
+                        ActionRow("HDR 色调映射", toneNow.name) {
+                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.supportedTones()
+                            val next = entries[(entries.indexOf(toneNow) + 1) % entries.size]
                             scope.launch { uiPrefs.setHdrtTone(next.name) }
                         }
-                        ActionRow("HDR 色域映射", hdrtGamut) {
-                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.entries
-                            val next = entries[(entries.indexOfFirst { it.name == hdrtGamut } + 1) % entries.size]
+                        ActionRow("HDR 色域映射", gamutNow.name) {
+                            val entries = com.example.alistmpv.domain.hdr.HdrToysManager.supportedGamuts()
+                            val next = entries[(entries.indexOf(gamutNow) + 1) % entries.size]
                             scope.launch { uiPrefs.setHdrtGamut(next.name) }
                         }
                     }

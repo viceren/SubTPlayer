@@ -180,8 +180,8 @@ float chroma_correction(float L, float Lref, float Lmax, float sigma) {
 vec4 hook() {
     vec4 color = HOOKED_tex(HOOKED_pos);
 
-    const float Lref = RGB_to_Lab(vec3(1.0)).x;
-    const float Lmax = RGB_to_Lab(vec3(1000.0 / reference_white)).x;
+    float Lref = RGB_to_Lab(vec3(1.0)).x;
+    float Lmax = RGB_to_Lab(vec3(1000.0 / reference_white)).x;
 
     color.rgb = RGB_to_Lab(color.rgb);
     color.rgb = Lab_to_LCh(color.rgb);

@@ -8,13 +8,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.alistmpv.MainActivity
 import com.example.alistmpv.R
 import com.example.alistmpv.database.DownloadTaskDao
 import com.example.alistmpv.database.DownloadTaskEntity
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -23,8 +23,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -68,11 +66,9 @@ class DirectDownloadService : Service() {
             }
             ACTION_RESUME, ACTION_START_TASK -> {
                 if (taskId > 0) {
-                    val paused = pauseFlags[taskId]
-                    if (paused != null && paused.get()) {
-                        paused.set(false)
-                    } else {
-                        serviceScope.launch { startTask(taskId) }
+                    pauseFlags[taskId]?.set(false)
+                    if (jobs[taskId]?.isActive != true) {
+                        startTask(taskId)
                     }
                 }
             }
@@ -102,32 +98,39 @@ class DirectDownloadService : Service() {
             .build()
     }
 
-    private suspend fun startTask(taskId: Long) {
-        if (jobs[taskId]?.isActive == true) return
-        val task = dao.byId(taskId) ?: return
-        val flag = AtomicBoolean(false)
-        pauseFlags[taskId] = flag
-        val job = serviceScope.launch {
-            update(task.copy(status = "RUNNING", message = "开始下载"), notifyProgress = true)
-            val ok = try {
-                if (task.mode == "hls") runHls(task, flag)
-                else runDirect(task, flag)
-            } catch (t: Throwable) {
-                update(dao.byId(taskId)?.copy(status = "ERROR", message = t.message ?: "异常") ?: return@launch)
-                false
+    private fun startTask(taskId: Long) {
+        synchronized(jobs) {
+            if (jobs[taskId]?.isActive == true) return
+            val flag = AtomicBoolean(false)
+            pauseFlags[taskId] = flag
+            // 先同步占位 jobs 再 start，避免并发 RESUME 重复启动或旧任务结束时误删新 job
+            val job = serviceScope.launch(start = CoroutineStart.LAZY) {
+                val self = coroutineContext[Job]
+                try {
+                    val task = dao.byId(taskId) ?: return@launch
+                    update(task.copy(status = "RUNNING", message = "开始下载"), notifyProgress = true)
+                    val ok = if (task.mode == "hls") runHls(task, flag) else runDirect(task, flag)
+                    if (!ok && !flag.get() && coroutineContext.isActive) {
+                        val cur = dao.byId(taskId)
+                        if (cur != null && cur.status != "ERROR" && cur.status != "PAUSED") {
+                            update(cur.copy(status = "ERROR", message = "下载未完成"))
+                        }
+                    }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    update(dao.byId(taskId)?.copy(status = "ERROR", message = t.message ?: "异常") ?: return@launch)
+                } finally {
+                    jobs.remove(taskId, self)
+                    if (jobs.none { it.value.isActive }) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
             }
-            jobs.remove(taskId)
-            if (!ok && !flag.get()) {
-                val cur = dao.byId(taskId)
-                if (cur != null && cur.status != "ERROR") update(cur.copy(status = "ERROR", message = "下载未完成"))
-            }
-            if (jobs.none { it.value.isActive }) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
+            jobs[taskId] = job
+            job.start()
         }
-        jobs[taskId] = job
-        job.join()
     }
 
     private suspend fun update(entity: DownloadTaskEntity, notifyProgress: Boolean = false) {
@@ -142,60 +145,40 @@ class DirectDownloadService : Service() {
 
     /** 直链下载：支持已有文件续传（HTTP Range）与暂停（写盘时检查暂停标志）。 */
     private suspend fun runDirect(task: DownloadTaskEntity, pause: AtomicBoolean): Boolean {
-        val target = File(task.filePath).apply { parentFile?.mkdirs() }
-        val existing = if (target.exists()) target.length() else 0L
-        val auth = resolveDownloadAuth(task.url)
-        val req = okhttp3.Request.Builder().url(auth.url).authHeader(auth.authorization).apply {
-            if (existing > 0) header("Range", "bytes=$existing-")
-        }.build()
-        client.newCall(req).execute().use { resp ->
-            if (resp.code == 416) {
-                update(dao.byId(task.id)!!.copy(status = "DONE", progressPercent = 100, message = "已完成"))
-                return true
-            }
-            if (resp.code !in 200..299) {
-                update(dao.byId(task.id)!!.copy(status = "ERROR", message = "HTTP ${resp.code}"))
-                return false
-            }
-            val partial = resp.code == 206
-            val append = partial && existing > 0
-            val body = resp.body ?: return false
-            val contentLength = body.contentLength()
-            val total = if (contentLength > 0) contentLength + (if (append) existing else 0) else task.totalBytes
-            val fos = FileOutputStream(target, append)
-            fos.use { out ->
-                val buf = ByteArray(64 * 1024)
-                var written = if (append) existing else 0L
-                if (!append) out.channel.truncate(0)
-                val input = body.byteStream()
-                while (coroutineContext.isActive) {
-                    if (pause.get()) {
-                        val cur = dao.byId(task.id) ?: return false
-                        update(cur.copy(status = "PAUSED", downloadedBytes = written, message = "已暂停（已下载 ${formatSize(written)}）"), notifyProgress = true)
-                        return false
-                    }
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    written += n
-                    if (total > 0) {
-                        val pct = ((written * 100) / total).toInt().coerceIn(0, 100)
-                        update(
-                            (dao.byId(task.id) ?: return false).copy(
-                                status = "RUNNING", downloadedBytes = written, totalBytes = total,
-                                progressPercent = pct, message = "${formatSize(written)} / ${formatSize(total)}"
-                            ), notifyProgress = pct % 5 == 0
-                        )
-                    }
+        val ctx = coroutineContext
+        val target = File(task.filePath)
+        val result = downloadDirectWithResume(
+            client = client,
+            url = task.url,
+            target = target,
+            shouldPause = { pause.get() },
+            isActive = { ctx.isActive },
+            onProgress = { done, total, pct ->
+                val cur = dao.byId(task.id)
+                if (cur != null) {
+                    val msg = if (pct >= 100) "完成: ${target.absolutePath}" else "${formatBytes(done)} / ${if (total > 0) formatBytes(total) else "未知"}"
+                    update(cur.copy(
+                        downloadedBytes = done,
+                        totalBytes = if (total > 0) total else cur.totalBytes,
+                        progressPercent = pct,
+                        message = msg
+                    ), notifyProgress = pct % 5 == 0)
                 }
-                fos.fd.sync()
-                if (!coroutineContext.isActive) {
-                    val cur = dao.byId(task.id)
-                    if (cur != null && cur.status == "RUNNING") update(cur.copy(status = "PAUSED", message = "已暂停"), notifyProgress = true)
-                    return false
-                }
-                update(dao.byId(task.id)!!.copy(status = "DONE", progressPercent = 100, downloadedBytes = target.length(), totalBytes = target.length(), message = "完成: ${target.absolutePath}"), notifyProgress = true)
-                return true
+            }
+        )
+        val cur = dao.byId(task.id) ?: return result.status == "DONE"
+        return when (result.status) {
+            "DONE" -> {
+                update(cur.copy(status = "DONE", progressPercent = 100, downloadedBytes = result.downloadedBytes, totalBytes = result.totalBytes, message = "完成: ${target.absolutePath}"), notifyProgress = true)
+                true
+            }
+            "PAUSED" -> {
+                update(cur.copy(status = "PAUSED", downloadedBytes = result.downloadedBytes, totalBytes = if (result.totalBytes > 0) result.totalBytes else cur.totalBytes, message = result.message), notifyProgress = true)
+                false
+            }
+            else -> {
+                update(cur.copy(status = "ERROR", message = result.message))
+                false
             }
         }
     }
@@ -255,11 +238,5 @@ class DirectDownloadService : Service() {
                 .setAction(ACTION_RESUME).putExtra(EXTRA_TASK_ID, taskId)
             context.startForegroundService(intent)
         }
-    }
-    private fun formatSize(bytes: Long): String = when {
-        bytes >= 1024L * 1024L * 1024L -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
-        bytes >= 1024L * 1024L -> "%.2f MB".format(bytes / (1024.0 * 1024.0))
-        bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
-        else -> "$bytes B"
     }
 }

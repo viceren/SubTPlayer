@@ -4,6 +4,7 @@ import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.FileOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.InetAddress
@@ -27,6 +28,121 @@ internal fun resolveDownloadAuth(rawUrl: String): DownloadAuth {
 
 internal fun Request.Builder.authHeader(authorization: String?): Request.Builder = apply {
     if (authorization != null) header("Authorization", authorization)
+}
+
+internal data class ResumeDownloadResult(
+    val status: String, // DONE / PAUSED / ERROR
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val message: String
+)
+
+private fun parseContentRangeTotal(header: String?): Long? {
+    // bytes 123-999/1024 或 bytes */1024
+    val slash = header?.lastIndexOf('/') ?: -1
+    if (header == null || slash < 0) return null
+    return header.substring(slash + 1).trim().toLongOrNull()
+}
+
+private fun parseContentRangeStart(header: String?): Long? {
+    // 形如 "bytes 123-999/1024"
+    if (header == null || !header.startsWith("bytes ")) return null
+    return header.removePrefix("bytes ").substringBefore("-").trim().toLongOrNull()
+}
+
+/**
+ * 直链下载与断点续传核心（纯 JVM 便于本地单测）：
+ * - 已有非空文件时带 `Range: bytes=existing-`；服务器回 206 且起点匹配则追加，回 200 则覆盖重写。
+ * - 416 时仅当服务器总大小等于本地大小才视为已完成，否则去掉 Range 重下一次。
+ * - 暂停/取消时保留已写盘的部分文件并返回 PAUSED，供下次继续续传。
+ */
+internal suspend fun downloadDirectWithResume(
+    client: OkHttpClient,
+    url: String,
+    target: File,
+    shouldPause: () -> Boolean = { false },
+    isActive: () -> Boolean = { true },
+    onProgress: suspend (downloaded: Long, total: Long, percent: Int) -> Unit = { _, _, _ -> }
+): ResumeDownloadResult {
+    target.parentFile?.mkdirs()
+    val auth = resolveDownloadAuth(url)
+    var resumeFromExisting = true
+    var attempt = 0
+    while (attempt < 2) {
+        attempt++
+        val existing = if (resumeFromExisting && target.exists()) target.length() else 0L
+        val req = Request.Builder().url(auth.url).authHeader(auth.authorization).apply {
+            if (existing > 0) header("Range", "bytes=$existing-")
+        }.build()
+        client.newCall(req).execute().use { resp ->
+            if (resp.code == 416) {
+                val remoteTotal = parseContentRangeTotal(resp.header("Content-Range"))
+                if (existing > 0 && remoteTotal != null && remoteTotal == existing) {
+                    onProgress(existing, remoteTotal, 100)
+                    return ResumeDownloadResult("DONE", existing, remoteTotal, "已完成")
+                }
+                if (existing > 0) {
+                    // 本地文件大于远端或大小不明，下一轮去掉 Range 全量覆盖
+                    resumeFromExisting = false
+                    return@use
+                }
+                return ResumeDownloadResult("ERROR", 0L, 0L, "HTTP 416")
+            }
+            if (resp.code !in 200..299) {
+                return ResumeDownloadResult("ERROR", existing, 0L, "HTTP ${resp.code}")
+            }
+            val partial = resp.code == 206
+            val rangeStart = parseContentRangeStart(resp.header("Content-Range"))
+            val rangeMatches = rangeStart == null || rangeStart == existing
+            val append = partial && existing > 0 && rangeMatches
+            if (existing > 0 && partial && !rangeMatches) {
+                // Content-Range 起点与本地长度不符，下一轮重下全量
+                resumeFromExisting = false
+                return@use
+            }
+            val body = resp.body ?: return ResumeDownloadResult("ERROR", existing, 0L, "响应体为空")
+            val contentLength = body.contentLength()
+            val base = if (append) existing else 0L
+            val total = if (contentLength > 0) contentLength + base else 0L
+            var written = base
+            FileOutputStream(target, append).use { fos ->
+                val out = fos.channel
+                if (!append) out.truncate(0)
+                val buf = ByteArray(32 * 1024)
+                val input = body.byteStream()
+                while (isActive()) {
+                    if (shouldPause()) {
+                        fos.fd.sync()
+                        val msg = "已暂停（已下载 ${formatBytes(written)}）"
+                        onProgress(written, total, if (total > 0) ((written * 100) / total).toInt().coerceIn(0, 100) else 0)
+                        return ResumeDownloadResult("PAUSED", written, total, msg)
+                    }
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(java.nio.ByteBuffer.wrap(buf, 0, n))
+                    written += n
+                    if (total > 0) {
+                        val pct = ((written * 100) / total).toInt().coerceIn(0, 100)
+                        onProgress(written, total, pct)
+                    }
+                }
+                fos.fd.sync()
+                if (!isActive()) {
+                    return ResumeDownloadResult("PAUSED", written, total, "已暂停")
+                }
+            }
+            onProgress(written, total.takeIf { it > 0 } ?: written, 100)
+            return ResumeDownloadResult("DONE", written, total.takeIf { it > 0 } ?: written, "完成")
+        }
+    }
+    return ResumeDownloadResult("ERROR", target.length(), 0L, "断点续传失败")
+}
+
+internal fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> "%.2f MB".format(bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 /**
