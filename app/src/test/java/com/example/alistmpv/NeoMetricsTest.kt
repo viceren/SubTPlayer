@@ -2,6 +2,7 @@ package com.example.alistmpv
 
 import androidx.compose.ui.unit.Density
 import com.example.alistmpv.ui.neoplayer.neoAdaptiveDensity
+import com.example.alistmpv.ui.neoplayer.neoEffectiveWidthDp
 import com.example.alistmpv.ui.neoplayer.neoScreenScale
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -34,6 +35,22 @@ class NeoMetricsTest {
         assertEquals(1f, d.fontScale, 0.001f)
         val half = neoAdaptiveDensity(base, uiScalePercent = 50, widthDp = 360)
         assertEquals(1.5f, half.density, 0.001f)
-        assertEquals(0.5f, half.fontScale, 0.001f)
+        assertEquals(1f, half.fontScale, 0.001f)
+    }
+
+    @Test
+    fun adaptiveDensityScalesTextOnceAndKeepsSystemFontScale() {
+        val base = Density(density = 3f, fontScale = 1.3f)
+        val scaled = neoAdaptiveDensity(base, uiScalePercent = 125, widthDp = 360)
+        assertEquals(3.75f, scaled.density, 0.001f)
+        assertEquals(1.3f, scaled.fontScale, 0.001f)
+    }
+
+    @Test
+    fun effectiveWidthReflectsScaledDensity() {
+        assertEquals(360, neoEffectiveWidthDp(360, uiScalePercent = 100))
+        assertEquals(288, neoEffectiveWidthDp(360, uiScalePercent = 125))
+        assertEquals(579, neoEffectiveWidthDp(724, uiScalePercent = 125))
+        assertEquals(364, neoEffectiveWidthDp(320, uiScalePercent = 100))
     }
 }

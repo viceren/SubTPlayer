@@ -110,21 +110,28 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        val token = SessionToken(context, ComponentName(context, MusicService::class.java))
-        val c = withContext(Dispatchers.IO) { runCatching { MediaController.Builder(context, token).buildAsync().get() }.getOrNull() }
+        val appContext = context.applicationContext
+        val token = SessionToken(appContext, ComponentName(appContext, MusicService::class.java))
+        val c = withContext(Dispatchers.IO) { runCatching { MediaController.Builder(appContext, token).buildAsync().get() }.getOrNull() }
             ?: return@LaunchedEffect
+        if (!isActive) { runCatching { c.release() }; return@LaunchedEffect }
         controller = c
-        while (isActive) {
-            val item = c.currentMediaItem
-            title = item?.mediaMetadata?.title?.toString() ?: "未播放"
-            artist = item?.mediaMetadata?.artist?.toString().orEmpty()
-            playing = c.isPlaying
-            posMs = c.currentPosition.coerceAtLeast(0L)
-            durMs = c.duration.takeIf { it > 0 } ?: 0L
-            repeatMode = c.repeatMode
-            shuffle = c.shuffleModeEnabled
-            queue = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it) }
-            delay(250)
+        try {
+            while (isActive) {
+                val item = c.currentMediaItem
+                title = item?.mediaMetadata?.title?.toString() ?: "未播放"
+                artist = item?.mediaMetadata?.artist?.toString().orEmpty()
+                playing = c.isPlaying
+                posMs = c.currentPosition.coerceAtLeast(0L)
+                durMs = c.duration.takeIf { it > 0 } ?: 0L
+                repeatMode = c.repeatMode
+                shuffle = c.shuffleModeEnabled
+                queue = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it) }
+                delay(250)
+            }
+        } finally {
+            runCatching { c.release() }
+            if (controller === c) controller = null
         }
     }
 

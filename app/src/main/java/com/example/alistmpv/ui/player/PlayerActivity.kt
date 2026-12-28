@@ -348,7 +348,8 @@ class PlayerActivity : ComponentActivity() {
         val danmakuOnly = intent.getBooleanExtra("danmaku_only", false)
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFBCCAFB))) {
+            com.example.alistmpv.ui.neoplayer.NeoAdaptiveDensityHost {
+                MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFBCCAFB))) {
                 val speed by playerPreferences.speed.collectAsState(initial = 1.0f)
                 val voPref by decoderPreferences.vo.collectAsState(initial = "gpu")
                 val profile by decoderPreferences.profile.collectAsState(initial = "fast")
@@ -1712,6 +1713,7 @@ class PlayerActivity : ComponentActivity() {
 
                 // 避免未使用告警
                 if (eof && duration < 0) Unit
+                }
             }
         }
     }

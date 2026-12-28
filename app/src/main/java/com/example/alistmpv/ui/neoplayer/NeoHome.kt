@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -107,6 +108,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.example.alistmpv.R
+import com.example.alistmpv.database.MusicPlaylistDao
 import com.example.alistmpv.database.NetworkConnectionDao
 import com.example.alistmpv.database.RecentPlayedDao
 import com.example.alistmpv.domain.library.LibraryClient
@@ -220,32 +222,33 @@ fun NeoHomeScreen() {
 
 @Composable
 fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     Column(
-        modifier = Modifier.fillMaxHeight().width(72.dp),
+        modifier = Modifier.fillMaxHeight().width(if (narrow) 54.dp else 72.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(if (narrow) 40.dp else 48.dp)
                 .clip(CircleShape)
                 .background(NeoColors.navSelected)
                 .clickable { },
             contentAlignment = Alignment.Center
         ) {
             Box(
-                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(NeoColors.logo),
+                modifier = Modifier.size(if (narrow) 25.dp else 30.dp).clip(RoundedCornerShape(8.dp)).background(NeoColors.logo),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = Color(0xFFEDE6FF), modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.nav_switch_style), tint = Color(0xFFEDE6FF), modifier = Modifier.size(if (narrow) 15.dp else 18.dp))
             }
         }
         Spacer(Modifier.weight(0.29f))
         NeoTab.entries.forEach { t ->
             Box(
                 modifier = Modifier
-                    .padding(vertical = 8.dp)
-                    .size(56.dp)
+                    .padding(vertical = if (narrow) 6.dp else 8.dp)
+                    .size(if (narrow) 44.dp else 56.dp)
                     .clip(CircleShape)
                     .background(if (t == selected) NeoColors.navSelected else Color.Transparent)
                     .clickable { onSelect(t) },
@@ -262,7 +265,7 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
                     t.icon,
                     contentDescription = tabLabel,
                     tint = if (t == selected) Color(0xFF1B2A5B) else NeoColors.iconTint,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(if (narrow) 22.dp else 26.dp)
                 )
             }
         }
@@ -273,8 +276,13 @@ fun NeoNavRail(selected: NeoTab, onSelect: (NeoTab) -> Unit) {
 @Composable
 fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = false, titleSize: androidx.compose.ui.unit.TextUnit = 28.sp) {
     // 窄屏（<400dp，如折叠外屏 360dp）标题上限 24sp，避免顶栏放不下；标题过长时省略而不是挤压图标
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
-    val effectiveSize = if (compact && titleSize.value > 22f) 22.sp else titleSize
+    val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val maxSize = when {
+        widthDp < 340 -> 18.sp
+        widthDp < 400 -> 22.sp
+        else -> titleSize
+    }
+    val effectiveSize = if (titleSize.value > maxSize.value) maxSize else titleSize
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
@@ -287,8 +295,8 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
             modifier = Modifier.weight(1f, fill = false)
         )
         if (dropdown) {
-            Spacer(Modifier.width(6.dp))
-            Text("▾", fontSize = 18.sp, color = NeoColors.title)
+            Spacer(Modifier.width(if (widthDp < 340) 2.dp else 6.dp))
+            Text("▾", fontSize = if (widthDp < 340) 13.sp else 18.sp, color = NeoColors.title, softWrap = false)
         }
     }
 }
@@ -296,9 +304,19 @@ fun NeoTitle(title: String, modifier: Modifier = Modifier, dropdown: Boolean = f
 @Composable
 fun NeoTopIcon(icon: ImageVector, desc: String, onClick: () -> Unit = {}) {
     // 窄屏（<400dp，如折叠外屏 360dp）收紧按钮尺寸，避免顶栏图标被挤出屏幕
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
-    IconButton(onClick = onClick, modifier = Modifier.size(if (compact) 34.dp else 40.dp)) {
-        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(if (compact) 21.dp else 24.dp))
+    val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val buttonSize = when {
+        widthDp < 340 -> 30.dp
+        widthDp < 400 -> 34.dp
+        else -> 40.dp
+    }
+    val iconSize = when {
+        widthDp < 340 -> 19.dp
+        widthDp < 400 -> 21.dp
+        else -> 24.dp
+    }
+    IconButton(onClick = onClick, modifier = Modifier.size(buttonSize)) {
+        Icon(icon, contentDescription = desc, tint = NeoColors.iconTint, modifier = Modifier.size(iconSize))
     }
 }
 
@@ -358,8 +376,9 @@ fun VideosTab(onOpenSettings: () -> Unit) {
     val openFolder = folders.firstOrNull { it.bucketId == openFolderId }
 
     Column(Modifier.fillMaxSize()) {
+        val narrowWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = if (narrowWidth) 12.dp else 32.dp, end = if (narrowWidth) 4.dp else 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NeoTitle("NeoPlayer", modifier = Modifier.weight(1f))
@@ -659,6 +678,7 @@ private fun FolderGridCard(folder: NeoFolder, onClick: () -> Unit) {
 
 @Composable
 private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -671,9 +691,9 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
             Icons.Filled.Folder,
             contentDescription = "Folder",
             tint = NeoColors.folder,
-            modifier = Modifier.size(76.dp)
+            modifier = Modifier.size(if (narrow) 56.dp else 76.dp)
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (narrow) 8.dp else 12.dp))
         Column(Modifier.weight(1f)) {
             Text(folder.name, fontSize = 16.sp, color = Color(0xFF68587D), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -684,9 +704,12 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NeoBadge(folder.countLabel())
-                NeoBadge(formatBytes(folder.totalSize))
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item { NeoBadge(folder.countLabel()) }
+                item { NeoBadge(formatBytes(folder.totalSize)) }
             }
         }
     }
@@ -694,6 +717,7 @@ private fun FolderCard(folder: NeoFolder, onClick: () -> Unit) {
 
 @Composable
 private fun NeoBadge(text: String) {
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     Text(
         text = text,
         fontSize = 11.sp,
@@ -701,13 +725,16 @@ private fun NeoBadge(text: String) {
         modifier = Modifier
             .clip(RoundedCornerShape(9.dp))
             .background(NeoColors.badge)
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+            .padding(horizontal = if (narrow) 6.dp else 10.dp, vertical = 3.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
     )
 }
 
 @Composable
 private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
     val context = LocalContext.current
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
@@ -716,13 +743,13 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.iconTint)
             }
-            Text(folder.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(10.dp))
-            Text(folder.countLabel(), fontSize = 12.sp, color = NeoColors.textSecondary)
+            Text(folder.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            Text(folder.countLabel(), fontSize = 12.sp, color = NeoColors.textSecondary, maxLines = 1, softWrap = false)
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 16.dp, top = 4.dp, bottom = 110.dp)
+            contentPadding = PaddingValues(start = if (narrow) 12.dp else 18.dp, end = if (narrow) 10.dp else 16.dp, top = 4.dp, bottom = 110.dp)
         ) {
             itemsIndexed(folder.videos, key = { _, v -> v.id }) { index, v ->
                 VideoRow(v) {
@@ -736,6 +763,7 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
 @Composable
 private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
     val context = LocalContext.current
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     val thumb by produceState<Bitmap?>(initialValue = null, video.id) {
         value = withContext(Dispatchers.IO) { loadVideoThumb(context, video.uri, 320) }
     }
@@ -744,7 +772,7 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(width = 108.dp, height = 60.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
+            modifier = Modifier.size(width = if (narrow) 84.dp else 108.dp, height = if (narrow) 48.dp else 60.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2B2B33)),
             contentAlignment = Alignment.Center
         ) {
             val bmp = thumb
@@ -769,7 +797,7 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
                 Text(formatDurationBadge(video.durationMs), fontSize = 11.sp, color = Color.White)
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(if (narrow) 8.dp else 14.dp))
         Column(Modifier.weight(1f)) {
             Text(video.name, fontSize = 15.sp, color = NeoColors.textDark, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
@@ -779,7 +807,14 @@ private fun VideoRow(video: NeoVideo, onClick: () -> Unit) {
                     NeoBadge(resBadge)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(formatBytes(video.size), fontSize = 12.sp, color = NeoColors.textSecondary)
+                Text(
+                    formatBytes(video.size),
+                    fontSize = 12.sp,
+                    color = NeoColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -1058,34 +1093,35 @@ fun LibraryTab() {
 
     Column(Modifier.fillMaxSize()) {
         if (token.isBlank()) {
+            val narrowWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
             Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (narrowWidth) 14.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(if (narrowWidth) 18.dp else 28.dp))
                 Box(
-                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.logo),
+                    modifier = Modifier.size(if (narrowWidth) 72.dp else 96.dp).clip(RoundedCornerShape(24.dp)).background(NeoColors.logo),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(56.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFFEDE6FF), modifier = Modifier.size(if (narrowWidth) 42.dp else 56.dp))
                 }
-                Spacer(Modifier.height(22.dp))
-                Text(L("连接你的服务器", "Connect your server"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark)
+                Spacer(Modifier.height(if (narrowWidth) 16.dp else 22.dp))
+                Text(L("连接你的服务器", "Connect your server"), fontSize = if (narrowWidth) 22.sp else 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     L("设置 Jellyfin、Emby、Plex、飞牛影视或绿联影视服务器地址即可开始串流", "Enter your Jellyfin, Emby, Plex or NAS server address to start streaming"),
-                    fontSize = 16.sp,
+                    fontSize = if (narrowWidth) 14.sp else 16.sp,
                     color = NeoColors.textSecondary,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(if (narrowWidth) 18.dp else 26.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = NeoColors.card),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.padding(if (narrowWidth) 14.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(L("连接设置", "Connection settings"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                         // 窄屏（如 360dp 外屏）下协议较多时横向滚动，避免标签被折行裁切
                         Row(
@@ -1099,7 +1135,7 @@ fun LibraryTab() {
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(if (selected) NeoColors.navSelected else Color.Transparent)
                                         .clickable { kind = k; status = "" }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .padding(horizontal = if (narrowWidth) 12.dp else 16.dp, vertical = 10.dp)
                                 ) {
                                     Text(
                                         k.label,
@@ -1157,7 +1193,7 @@ fun LibraryTab() {
                         Button(
                             onClick = { connect() },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NeoColors.tonal,
@@ -1184,7 +1220,7 @@ fun LibraryTab() {
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, NeoColors.plexGold),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoColors.textDark)
@@ -1198,8 +1234,9 @@ fun LibraryTab() {
                 Spacer(Modifier.height(30.dp))
             }
         } else {
+            val narrowHeader = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = if (narrowHeader) 12.dp else 24.dp, end = 8.dp, top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (currentView != null) {
@@ -1374,30 +1411,53 @@ fun LibraryTab() {
 fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val recentDao: RecentPlayedDao = GlobalContext.get().get()
+    val playlistDao: MusicPlaylistDao = GlobalContext.get().get()
     val recent by recentDao.recent(20).collectAsState(initial = emptyList())
+    val playlists by playlistDao.playlistSummaries().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val recentRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     var showAllRecent by remember { mutableStateOf(false) }
     var showAllPlaylists by remember { mutableStateOf(false) }
+    var playlistDialogInitialId by remember { mutableStateOf<Long?>(null) }
+    var playlistLibrarySongs by remember { mutableStateOf<List<NeoSong>>(emptyList()) }
+
+    fun openPlaylistPanel(initialPlaylistId: Long? = null) {
+        playlistDialogInitialId = initialPlaylistId
+        showAllPlaylists = true
+        val permission = if (Build.VERSION.SDK_INT >= 33) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+            scope.launch {
+                playlistLibrarySongs = withContext(Dispatchers.IO) { queryNeoSongs(context) }
+            }
+        } else {
+            playlistLibrarySongs = emptyList()
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
+        val narrowProfile = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = if (narrowProfile) 12.dp else 32.dp, end = 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NeoTitle(L("我的", "Profile"))
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 110.dp)
+            contentPadding = PaddingValues(start = if (narrowProfile) 14.dp else 24.dp, end = if (narrowProfile) 12.dp else 16.dp, top = 8.dp, bottom = 110.dp)
         ) {
             item {
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(contentAlignment = Alignment.BottomEnd) {
                         Box(
-                            modifier = Modifier.size(64.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
+                            modifier = Modifier.size(if (narrowProfile) 52.dp else 64.dp).clip(CircleShape).border(1.dp, Color(0xFFC9CCD6), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(28.dp))
+                            Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(if (narrowProfile) 24.dp else 28.dp))
                         }
                         Box(
                             modifier = Modifier.size(20.dp).clip(CircleShape).background(NeoColors.bg).border(1.dp, Color(0xFFC9CCD6), CircleShape),
@@ -1406,24 +1466,24 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                             Icon(Icons.Filled.Edit, contentDescription = null, tint = Color(0xFF44464E), modifier = Modifier.size(12.dp))
                         }
                     }
-                    Spacer(Modifier.width(20.dp))
-                    Column {
+                    Spacer(Modifier.width(if (narrowProfile) 12.dp else 20.dp))
+                    Column(Modifier.weight(1f)) {
                         Text("用户", fontSize = 15.sp, color = NeoColors.textDark)
                         Spacer(Modifier.height(4.dp))
-                        Text(L("${recent.size} 最近播放 · 0 播放列表", "${recent.size} recently played · 0 playlists"), fontSize = 12.sp, color = NeoColors.textSecondary)
+                        Text(L("${recent.size} 最近播放 · ${playlists.size} 播放列表", "${recent.size} recently played · ${playlists.size} playlists"), fontSize = 12.sp, color = NeoColors.textSecondary, maxLines = 2)
                     }
                 }
                 Spacer(Modifier.height(18.dp))
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ProfileShortcut(Icons.Filled.Download, "下载") {
+                    ProfileShortcut(Icons.Filled.Download, "下载", Modifier.weight(1f)) {
                         com.example.alistmpv.ui.download.DownloadActivity.start(context)
                     }
-                    ProfileShortcut(Icons.Filled.Public, "网络串流") {
+                    ProfileShortcut(Icons.Filled.Public, "网络串流", Modifier.weight(1f)) {
                         com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context)
                     }
-                    ProfileShortcut(Icons.Filled.Lock, "隐私文件夹") {
+                    ProfileShortcut(Icons.Filled.Lock, "隐私文件夹", Modifier.weight(1f)) {
                         com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
                     }
                 }
@@ -1431,9 +1491,10 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${L("最近播放", "Recently played")} ${recent.size}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Text("${L("最近播放", "Recently played")} ${recent.size}", fontSize = if (narrowProfile) 14.sp else 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
                     IconButton(
+                        modifier = Modifier.size(if (narrowProfile) 32.dp else 40.dp),
                         onClick = {
                             scope.launch {
                                 val target = (recentRowState.firstVisibleItemIndex - 1).coerceAtLeast(0)
@@ -1442,9 +1503,10 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                         },
                         enabled = recent.isNotEmpty()
                     ) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = L("向左滚动", "Scroll left"), tint = NeoColors.textMuted)
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = L("向左滚动", "Scroll left"), tint = NeoColors.textMuted, modifier = Modifier.size(if (narrowProfile) 20.dp else 24.dp))
                     }
                     IconButton(
+                        modifier = Modifier.size(if (narrowProfile) 32.dp else 40.dp),
                         onClick = {
                             scope.launch {
                                 val target = (recentRowState.firstVisibleItemIndex + 1).coerceAtMost((recent.size - 1).coerceAtLeast(0))
@@ -1453,10 +1515,10 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                         },
                         enabled = recent.isNotEmpty()
                     ) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = L("向右滚动", "Scroll right"), tint = NeoColors.textMuted)
+                        Icon(Icons.Filled.ChevronRight, contentDescription = L("向右滚动", "Scroll right"), tint = NeoColors.textMuted, modifier = Modifier.size(if (narrowProfile) 20.dp else 24.dp))
                     }
-                    IconButton(onClick = { showAllRecent = true }, enabled = recent.isNotEmpty()) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
+                    IconButton(onClick = { showAllRecent = true }, enabled = recent.isNotEmpty(), modifier = Modifier.size(if (narrowProfile) 32.dp else 40.dp)) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted, modifier = Modifier.size(if (narrowProfile) 20.dp else 24.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -1479,15 +1541,56 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("播放列表", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { showAllPlaylists = true }) {
+                    IconButton(onClick = { openPlaylistPanel() }) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("还没有播放列表", fontSize = 14.sp, color = NeoColors.textDark)
-                        Text("创建的播放列表会显示在这里", fontSize = 12.sp, color = NeoColors.textSecondary)
+                if (playlists.isEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("还没有播放列表", fontSize = 14.sp, color = NeoColors.textDark)
+                            Text("创建的播放列表会显示在这里", fontSize = 12.sp, color = NeoColors.textSecondary)
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        playlists.take(3).forEach { playlist ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .clickable { openPlaylistPanel(playlist.id) }
+                                    .padding(vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(NeoColors.tile),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = NeoColors.title, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        playlist.name,
+                                        fontSize = 14.sp,
+                                        color = NeoColors.textDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        if (playlist.songCount == 1) L("1 首歌曲", "1 song") else L("${playlist.songCount} 首歌曲", "${playlist.songCount} songs"),
+                                        fontSize = 12.sp,
+                                        color = NeoColors.textSecondary
+                                    )
+                                }
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        if (playlists.size > 3) {
+                            TextButton(onClick = { openPlaylistPanel() }, modifier = Modifier.padding(start = 0.dp)) {
+                                Text(L("还有 ${playlists.size - 3} 个播放列表", "${playlists.size - 3} more playlists"), fontSize = 12.sp, color = NeoColors.title)
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -1537,8 +1640,14 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
 
     if (showAllPlaylists) {
         Dialog(onDismissRequest = { showAllPlaylists = false }) {
-            Card(modifier = Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = NeoColors.bg)) {
-                PlaylistPanel(emptyList()) { list, idx ->
+            Card(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(8.dp),
+                colors = CardDefaults.cardColors(containerColor = NeoColors.bg)
+            ) {
+                PlaylistPanel(
+                    allSongs = playlistLibrarySongs,
+                    initialPlaylistId = playlistDialogInitialId
+                ) { list, idx ->
                     showAllPlaylists = false
                     if (list.isNotEmpty()) {
                         com.example.alistmpv.music.MusicService.playUris(
@@ -1555,14 +1664,15 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
 }
 
 @Composable
-private fun ProfileShortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ProfileShortcut(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
     Column(
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = if (narrow) 2.dp else 18.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = label, tint = NeoColors.textDark, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(8.dp))
-        Text(label, fontSize = 12.sp, color = NeoColors.textSecondary)
+        Text(label, fontSize = if (narrow) 11.sp else 12.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

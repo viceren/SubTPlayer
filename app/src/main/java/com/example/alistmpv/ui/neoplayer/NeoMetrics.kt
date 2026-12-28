@@ -18,11 +18,22 @@ fun neoScreenScale(widthDp: Int): Float = when {
     else -> 1.0f + (widthDp - 840).coerceAtMost(440) * (0.15f / 440f)
 }
 
-/** 结合系统字体缩放、用户偏好与屏幕宽度，生成最终 Compose Density。 */
+fun neoScaleFactor(uiScalePercent: Int, widthDp: Int): Float =
+    (uiScalePercent.coerceIn(50, 200) / 100f) * neoScreenScale(widthDp)
+
+/**
+ * 结合用户界面缩放偏好与屏幕宽度，生成最终 Compose Density。
+ * 注意：Compose 的 sp 换算像素时会计算 density * fontScale，因此这里只缩放 density，
+ * 保留 base.fontScale（系统字体缩放）；若 fontScale 也乘 factor，文字会按 factor² 放大并挤压布局。
+ */
 fun neoAdaptiveDensity(base: Density, uiScalePercent: Int, widthDp: Int): Density {
-    val factor = (uiScalePercent / 100f) * neoScreenScale(widthDp)
+    val factor = neoScaleFactor(uiScalePercent, widthDp)
     return Density(
         density = base.density * factor,
-        fontScale = base.fontScale * factor
+        fontScale = base.fontScale
     )
 }
+
+/** 密度缩放后的有效逻辑宽度（dp），用于判断紧凑布局阈值。 */
+fun neoEffectiveWidthDp(widthDp: Int, uiScalePercent: Int): Int =
+    (widthDp / neoScaleFactor(uiScalePercent, widthDp)).roundToInt()

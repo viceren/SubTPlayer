@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -109,24 +112,31 @@ fun MusicTab(onOpenSettings: () -> Unit) {
     var posMs by remember { mutableLongStateOf(0L) }
     var durMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
-        val token = SessionToken(context, ComponentName(context, MusicService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val appContext = context.applicationContext
+        val token = SessionToken(appContext, ComponentName(appContext, MusicService::class.java))
+        val future = MediaController.Builder(appContext, token).buildAsync()
         val c = withContext(Dispatchers.IO) { runCatching { future.get() }.getOrNull() } ?: return@LaunchedEffect
+        if (!isActive) { runCatching { c.release() }; return@LaunchedEffect }
         controller = c
-        c.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying
+        try {
+            c.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playing = isPlaying
+                }
+            })
+            while (isActive) {
+                val item = c.currentMediaItem
+                nowTitle = item?.mediaMetadata?.title?.toString()
+                    ?: item?.localConfiguration?.uri?.lastPathSegment
+                    ?: ""
+                playing = c.isPlaying
+                posMs = c.currentPosition.coerceAtLeast(0L)
+                durMs = c.duration.takeIf { it > 0 } ?: 0L
+                delay(500)
             }
-        })
-        while (isActive) {
-            val item = c.currentMediaItem
-            nowTitle = item?.mediaMetadata?.title?.toString()
-                ?: item?.localConfiguration?.uri?.lastPathSegment
-                ?: ""
-            playing = c.isPlaying
-            posMs = c.currentPosition.coerceAtLeast(0L)
-            durMs = c.duration.takeIf { it > 0 } ?: 0L
-            delay(500)
+        } finally {
+            runCatching { c.release() }
+            if (controller === c) controller = null
         }
     }
 
@@ -161,8 +171,9 @@ fun MusicTab(onOpenSettings: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
+        val narrowMusic = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = if (narrowMusic) 12.dp else 32.dp, end = if (narrowMusic) 4.dp else 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NeoTitle(L("本地音乐", "Local Music"), dropdown = true, titleSize = 24.sp)
@@ -175,30 +186,12 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             NeoTopIcon(Icons.Filled.Search, "搜索")
             NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-            tabs.forEachIndexed { i, t ->
-                val selected = i == tabIndex
-                Column(
-                    modifier = Modifier.weight(1f).clickable { tabIndex = i }.padding(vertical = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        t,
-                        fontSize = 14.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) NeoColors.title else NeoColors.textSecondary
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        Modifier
-                            .width(28.dp)
-                            .height(2.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selected) NeoColors.title else androidx.compose.ui.graphics.Color.Transparent)
-                    )
-                }
-            }
-        }
+        MusicCategoryTabBar(
+            tabs = tabs,
+            selectedIndex = tabIndex,
+            narrow = narrowMusic,
+            onSelect = { tabIndex = it }
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 tabIndex == 4 -> PlaylistPanel(songs) { list, idx -> playSongs(list, idx) }
@@ -319,6 +312,52 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             },
             containerColor = NeoColors.bg
         )
+    }
+}
+
+@Composable
+private fun MusicCategoryTabBar(
+    tabs: List<String>,
+    selectedIndex: Int,
+    narrow: Boolean,
+    onSelect: (Int) -> Unit
+) {
+    val itemContent: @Composable (Int, Modifier) -> Unit = { i, itemModifier ->
+        val selected = i == selectedIndex
+        Column(
+            modifier = itemModifier.clickable { onSelect(i) }.padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                tabs[i],
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) NeoColors.title else NeoColors.textSecondary,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier
+                    .width(if (narrow) 24.dp else 28.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (selected) NeoColors.title else Color.Transparent)
+            )
+        }
+    }
+    if (narrow) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 10.dp)) {
+            tabs.forEachIndexed { i, _ ->
+                itemContent(i, Modifier.widthIn(min = 54.dp))
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            tabs.forEachIndexed { i, _ ->
+                itemContent(i, Modifier.weight(1f))
+            }
+        }
     }
 }
 

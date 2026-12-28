@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,7 +39,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -72,7 +70,6 @@ import com.example.alistmpv.prefs.AppLocale
 import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.ui.neoplayer.NeoColors
 import com.example.alistmpv.ui.neoplayer.NeoFolder
-import com.example.alistmpv.ui.neoplayer.NeoLightColorScheme
 import com.example.alistmpv.ui.neoplayer.NeoVideo
 import com.example.alistmpv.ui.neoplayer.formatDurationShort
 import com.example.alistmpv.ui.neoplayer.groupNeoVideos
@@ -99,7 +96,7 @@ class PrivacyActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         val prefs: UiPreferences = GlobalContext.get().get()
         setContent {
-            MaterialTheme(colorScheme = NeoLightColorScheme) {
+            NeoContent {
                 PrivacyScreen(prefs = prefs, onExit = { finish() })
             }
         }
@@ -126,7 +123,7 @@ private fun PrivacyScreen(prefs: UiPreferences, onExit: () -> Unit) {
         pinHash = prefs.privacyPinHash.first()
     }
 
-    Column(Modifier.fillMaxSize().background(NeoColors.bg).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(NeoColors.bg)) {
         if (!unlocked) {
             val hash = pinHash
             if (hash == null) {

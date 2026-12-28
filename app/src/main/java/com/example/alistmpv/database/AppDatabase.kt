@@ -193,10 +193,27 @@ data class MusicPlaylistSongEntity(
     val addedAt: Long = System.currentTimeMillis()
 )
 
+data class MusicPlaylistSummary(
+    val id: Long,
+    val name: String,
+    val createdAt: Long,
+    val songCount: Int
+)
+
 @Dao
 interface MusicPlaylistDao {
     @Query("SELECT * FROM music_playlists ORDER BY createdAt DESC")
     fun playlists(): Flow<List<MusicPlaylistEntity>>
+
+    @Query(
+        """
+        SELECT p.id AS id, p.name AS name, p.createdAt AS createdAt,
+               (SELECT COUNT(*) FROM music_playlist_songs s WHERE s.playlistId = p.id) AS songCount
+        FROM music_playlists p
+        ORDER BY p.createdAt DESC
+        """
+    )
+    fun playlistSummaries(): Flow<List<MusicPlaylistSummary>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylist(entity: MusicPlaylistEntity): Long

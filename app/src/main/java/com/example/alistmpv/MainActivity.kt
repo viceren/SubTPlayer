@@ -41,7 +41,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
             val amoled by uiPrefs.amoledBlack.collectAsState(initial = false)
-            val uiScale by uiPrefs.uiScalePercent.collectAsState(initial = 100)
             val themeSeed by uiPrefs.themeSeed.collectAsState(initial = "lavender")
             val dark = when (themeMode) {
                 ThemeMode.DARK -> true
@@ -49,15 +48,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             val scheme = com.example.alistmpv.ui.neoplayer.neoColorScheme(this, themeSeed, dark, amoled)
-            // CompositionLocalProvider 调整 density 实现应用界面缩放（80%–125%）
-            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val scaled = com.example.alistmpv.ui.neoplayer.neoAdaptiveDensity(
-                density, uiScale, configuration.screenWidthDp
-            )
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalDensity provides scaled
-            ) {
+            com.example.alistmpv.ui.neoplayer.NeoAdaptiveDensityHost {
                 MaterialTheme(colorScheme = scheme) {
                     NeoHomeScreen()
                 }

@@ -157,29 +157,36 @@ private fun MusicScreen() {
     var serviceStatus by remember { mutableStateOf("连接音乐服务…") }
 
     LaunchedEffect(Unit) {
-        val token = SessionToken(context, ComponentName(context, MusicService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val appContext = context.applicationContext
+        val token = SessionToken(appContext, ComponentName(appContext, MusicService::class.java))
+        val future = MediaController.Builder(appContext, token).buildAsync()
         val c = withContext(Dispatchers.IO) { runCatching { future.get() }.getOrNull() }
-        controller = c
         if (c == null) {
             serviceStatus = "无法连接 MusicService"
             return@LaunchedEffect
         }
-        serviceStatus = "MusicService 已连接"
-        c.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying
+        if (!isActive) { runCatching { c.release() }; return@LaunchedEffect }
+        controller = c
+        try {
+            serviceStatus = "MusicService 已连接"
+            c.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playing = isPlaying
+                }
+            })
+            while (isActive) {
+                val item = c.currentMediaItem
+                nowTitle = item?.mediaMetadata?.title?.toString()
+                    ?: item?.localConfiguration?.uri?.lastPathSegment
+                    ?: "未播放"
+                playing = c.isPlaying
+                posMs = c.currentPosition.coerceAtLeast(0L)
+                durMs = c.duration.takeIf { it > 0 } ?: 0L
+                delay(500)
             }
-        })
-        while (isActive) {
-            val item = c.currentMediaItem
-            nowTitle = item?.mediaMetadata?.title?.toString()
-                ?: item?.localConfiguration?.uri?.lastPathSegment
-                ?: "未播放"
-            playing = c.isPlaying
-            posMs = c.currentPosition.coerceAtLeast(0L)
-            durMs = c.duration.takeIf { it > 0 } ?: 0L
-            delay(500)
+        } finally {
+            runCatching { c.release() }
+            if (controller === c) controller = null
         }
     }
 
