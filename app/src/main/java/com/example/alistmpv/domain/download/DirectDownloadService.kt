@@ -144,7 +144,8 @@ class DirectDownloadService : Service() {
     private suspend fun runDirect(task: DownloadTaskEntity, pause: AtomicBoolean): Boolean {
         val target = File(task.filePath).apply { parentFile?.mkdirs() }
         val existing = if (target.exists()) target.length() else 0L
-        val req = okhttp3.Request.Builder().url(task.url).apply {
+        val auth = resolveDownloadAuth(task.url)
+        val req = okhttp3.Request.Builder().url(auth.url).authHeader(auth.authorization).apply {
             if (existing > 0) header("Range", "bytes=$existing-")
         }.build()
         client.newCall(req).execute().use { resp ->

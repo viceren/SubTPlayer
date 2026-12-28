@@ -16,6 +16,7 @@ import com.example.alistmpv.domain.library.plexPinLink
 import com.example.alistmpv.domain.network.NetworkConnection
 import com.example.alistmpv.domain.network.NetworkProtocol
 import com.example.alistmpv.domain.network.WebDavClient
+import com.example.alistmpv.domain.network.ftpRemoteChildPath
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -55,6 +56,14 @@ class ReplicaCoreTest {
         assertEquals(1, list.size)
         assertEquals("a <b>", list[0].text)
         assertEquals(1500L, list[0].timeMs)
+    }
+
+    @Test
+    fun ftpChildPathNormalizesRootAndRelative() {
+        assertEquals("name.mp4", ftpRemoteChildPath(".", "name.mp4"))
+        assertEquals("/name.mp4", ftpRemoteChildPath("/", "name.mp4"))
+        assertEquals("/name.mp4", ftpRemoteChildPath("", "name.mp4"))
+        assertEquals("/videos/name.mp4", ftpRemoteChildPath("/videos/", "name.mp4"))
     }
 
     @Test

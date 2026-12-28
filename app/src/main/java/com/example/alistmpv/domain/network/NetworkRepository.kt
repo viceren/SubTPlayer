@@ -60,7 +60,14 @@ class NetworkRepository(
         val conn = toConnection(entity)
         return when (conn.protocol) {
             NetworkProtocol.SMB -> file.uri
-            NetworkProtocol.FTP -> "ftp://${conn.username}:${conn.password}@${conn.host}:${conn.effectivePort()}${file.path}"
+            NetworkProtocol.FTP -> {
+                val userInfo = if (!conn.isAnonymous && conn.username.isNotBlank()) {
+                    val u = java.net.URLEncoder.encode(conn.username, "UTF-8")
+                    val p = java.net.URLEncoder.encode(conn.password, "UTF-8")
+                    "$u:$p@"
+                } else ""
+                "ftp://$userInfo${conn.host}:${conn.effectivePort()}/${file.path.trimStart('/')}"
+            }
             NetworkProtocol.WEBDAV -> {
                 val scheme = if (conn.useHttps) "https" else "http"
                 val userInfo = if (!conn.isAnonymous && conn.username.isNotBlank()) {

@@ -351,11 +351,7 @@ class PlayerActivity : ComponentActivity() {
             com.example.alistmpv.ui.neoplayer.NeoAdaptiveDensityHost {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFBCCAFB))) {
                 val speed by playerPreferences.speed.collectAsState(initial = 1.0f)
-                val voPref by decoderPreferences.vo.collectAsState(initial = "gpu")
-                val profile by decoderPreferences.profile.collectAsState(initial = "fast")
                 val hwdec by decoderPreferences.hwdec.collectAsState(initial = "mediacodec")
-                val gpuApiPref by decoderPreferences.gpuApi.collectAsState(initial = "")
-                val gpuContextPref by decoderPreferences.gpuContext.collectAsState(initial = "")
                 val cacheEnabled by playerPreferences.cacheEnabled.collectAsState(initial = false)
                 val cacheSizeKb by playerPreferences.cacheSizeKb.collectAsState(initial = 300)
                 val hrSeek by playerPreferences.hrSeek.collectAsState(initial = true)
@@ -367,9 +363,6 @@ class PlayerActivity : ComponentActivity() {
                 val volumeMax by audioPreferences.volumeMax.collectAsState(initial = 100)
                 val audioPitch by audioPreferences.pitchCorrection.collectAsState(initial = true)
                 val dynaudnorm by audioPreferences.dynaudnorm.collectAsState(initial = false)
-                val tlsVerify by advancedPreferences.tlsVerify.collectAsState(initial = true)
-                val verbose by advancedPreferences.verboseLogging.collectAsState(initial = false)
-                val userAgent by advancedPreferences.customUserAgent.collectAsState(initial = MpvOptions.DEFAULT_USER_AGENT)
                 val hdrOn by advancedPreferences.enableHdrToys.collectAsState(initial = false)
                 val dmTextSize by danmakuPreferences.textSizeSp.collectAsState(initial = 18f)
                 val dmOpacity by danmakuPreferences.opacity.collectAsState(initial = 1f)
@@ -681,7 +674,7 @@ class PlayerActivity : ComponentActivity() {
                                     }
 
                                     override fun onLog(text: String) {
-                                        if (verbose) mainHandler.post { toast = text.take(120) }
+                                        android.util.Log.d("MpvPlayer", text)
                                     }
                                 }
                                 if (!MPVLib.isAvailable) {
@@ -701,19 +694,19 @@ class PlayerActivity : ComponentActivity() {
                                     val subFontNow = runBlocking { subtitlePreferences.font.first() }
                                     val subFontsDirPref = runBlocking { subtitlePreferences.fontsDir.first() }
                                     val config = MpvConfig(
-                                        vo = voPref,
-                                        gpuApi = gpuApiPref.ifBlank { "opengl" },
-                                        gpuContext = gpuContextPref.ifBlank { "android" },
-                                        profile = profile,
-                                        hwdec = hwdec,
+                                        vo = runBlocking { decoderPreferences.vo.first() },
+                                        gpuApi = runBlocking { decoderPreferences.gpuApi.first() }.ifBlank { "opengl" },
+                                        gpuContext = runBlocking { decoderPreferences.gpuContext.first() }.ifBlank { "android" },
+                                        profile = runBlocking { decoderPreferences.profile.first() },
+                                        hwdec = runBlocking { decoderPreferences.hwdec.first() },
                                         forceYuv420p = false,
-                                        tlsVerify = tlsVerify,
-                                        userAgent = userAgent,
+                                        tlsVerify = runBlocking { advancedPreferences.tlsVerify.first() },
+                                        userAgent = runBlocking { advancedPreferences.customUserAgent.first() },
                                         cacheEnabled = cacheEnabled,
                                         cacheSizeKb = cacheSizeKb,
                                         hrSeek = hrSeek,
                                         speed = speed,
-                                        verboseLogging = verbose,
+                                        verboseLogging = runBlocking { advancedPreferences.verboseLogging.first() },
                                         subtitleFontSize = subtitleFontSize,
                                         subtitleDelayMs = subtitleDelayMs,
                                         subtitleSpeed = subtitleSpeed,
@@ -750,10 +743,11 @@ class PlayerActivity : ComponentActivity() {
                                         if (chain.isNotBlank()) options["glsl-shaders"] = chain
                                     } else if (hdrNow) {
                                         val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
-                                        val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.BOTTOSSON)
-                                        val applied = com.example.alistmpv.domain.hdr.HdrToysManager(ctx)
-                                            .apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
-                                        if (!applied) toast = "HDR Toys shader 不可用"
+                                        val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.JEDYPOD)
+                                        val chain = com.example.alistmpv.domain.hdr.HdrToysManager(ctx)
+                                            .shaderChain(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
+                                        if (chain.isNotBlank()) options["glsl-shaders"] = chain
+                                        else toast = "HDR Toys shader 不可用"
                                     }
                                     val ok = mpvView.initialize(
                                         path = curPath.ifBlank { null },
@@ -769,6 +763,11 @@ class PlayerActivity : ComponentActivity() {
                                     )
                                     if (!ok) toast = mpvView.lastError ?: "mpv 初始化失败"
                                     else {
+                                        if (options.containsKey("glsl-shaders")) {
+                                            mainHandler.postDelayed({
+                                                android.util.Log.i("MpvPlayer", "glsl-shaders opt=${options["glsl-shaders"]} prop=${MPVLib.getPropertyString("glsl-shaders")}")
+                                            }, 2000)
+                                        }
                                         volumeNow = mpvView.getVolume()
                                         if (frcNow) {
                                             val r = startFrc()
@@ -1040,9 +1039,9 @@ class PlayerActivity : ComponentActivity() {
                                 scope.launch { advancedPreferences.setEnableHdrToys(next) }
                                 val mgr = com.example.alistmpv.domain.hdr.HdrToysManager(context)
                                 val tone = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.valueOf(runBlocking { uiPreferences.hdrtTone.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.BT2390)
-                                val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.BOTTOSSON)
+                                val gamut = runCatching { com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.valueOf(runBlocking { uiPreferences.hdrtGamut.first() }) }.getOrDefault(com.example.alistmpv.domain.hdr.HdrToysManager.GamutMapping.JEDYPOD)
                                 if (next) mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut)) else mgr.clear()
-                                toast = if (next) "HDR 屏幕输出已开启" else "HDR 屏幕输出已关闭"
+                                toast = if (next) "HDR Toys 色调映射已开启" else "HDR Toys 色调映射已关闭"
                             },
                             PlayerToolId.AUDIO.id to PlayerTool(
                                 id = PlayerToolId.AUDIO.id,

@@ -60,10 +60,20 @@ class FtpClient(private val connection: NetworkConnection) {
 
     private fun FTPFile.toNetworkFile(parent: String): NetworkFile = NetworkFile(
         name = name,
-        path = if (parent == ".") name else "$parent/$name",
+        path = ftpRemoteChildPath(parent, name),
         isDirectory = isDirectory,
         size = size,
         modifiedAt = timestamp?.time?.time ?: 0L,
-        uri = if (parent == ".") name else "$parent/$name"
+        uri = ftpRemoteChildPath(parent, name)
     )
+}
+
+/** 拼接 FTP 子项路径：根目录 "/" 不产生 "//name"，"." 保持相对文件名。 */
+internal fun ftpRemoteChildPath(parent: String, name: String): String {
+    val trimmed = parent.trimEnd('/')
+    return when {
+        trimmed == "." -> name
+        trimmed.isEmpty() -> "/$name"
+        else -> "$trimmed/$name"
+    }
 }

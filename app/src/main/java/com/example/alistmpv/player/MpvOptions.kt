@@ -56,9 +56,7 @@ object MpvOptions {
         "input-default-bindings" to "yes",
         "hwdec-codecs" to "all",
         "vd-lavc-dr" to "auto",
-        "vd-lavc-queue" to "no",
         "vd-lavc-film-grain" to "auto",
-        "http-allow-redirect" to "yes",
         "hls-bitrate" to "no",
         "video-sync" to "audio",
         "interpolation" to "no",
@@ -102,7 +100,6 @@ object MpvOptions {
         }
         o["hwdec-codecs"] = "all"
         o["vd-lavc-dr"] = "auto"
-        o["vd-lavc-queue"] = "no"
         if (config.forceYuv420p) o["vf"] = "format=yuv420p"
         o["msg-level"] = if (config.verboseLogging) "all=v" else "all=warn"
         o["keep-open"] = "yes"
@@ -113,7 +110,6 @@ object MpvOptions {
         o["tls-verify"] = if (config.tlsVerify) "yes" else "no"
         o["user-agent"] = config.userAgent
         o["http-header-fields"] = "Accept: */*"
-        o["http-allow-redirect"] = "yes"
         o["hls-bitrate"] = "no"
 
         // ---- 缓存 / demuxer ----
@@ -162,7 +158,6 @@ object MpvOptions {
         o["sub-delay"] = subDelaySec.toString()
         o["sub-speed"] = config.subtitleSpeed.toString()
         o["secondary-sub-delay"] = subDelaySec.toString()
-        o["secondary-sub-speed"] = config.subtitleSpeed.toString()
         if (config.subtitleFont.isNotBlank()) o["sub-font"] = config.subtitleFont
         if (config.subtitleForceStyle) {
             o["sub-ass-override"] = "force"
@@ -174,30 +169,31 @@ object MpvOptions {
         }
         val fontSize = config.subtitleFontSize
         fun argb(v: Long): String = "#%08X".format(v)
-        for (prefix in listOf("sub-", "secondary-sub-")) {
-            o["${prefix}font-size"] = fontSize.toString()
-            o["${prefix}bold"] = "no"
-            o["${prefix}italic"] = "no"
-            o["${prefix}justify"] = "center"
-            o["${prefix}color"] = argb(config.subtitleColor)
-            o["${prefix}back-color"] = argb(config.subtitleBackColor)
-            o["${prefix}border-color"] = argb(config.subtitleBorderColor)
-            o["${prefix}shadow-color"] = "#80000000"
-            o["${prefix}border-size"] = config.subtitleBorderSize.toString()
-            o["${prefix}border-style"] = if (config.subtitleBackColor ushr 24 > 0x7F) "box" else "outline"
-            o["${prefix}shadow-offset"] = config.subtitleShadowOffset.toString()
-            o["${prefix}scale"] = config.subtitleScale.toString()
-            o["${prefix}pos"] = config.subtitlePos.toString()
-            o["${prefix}scale-by-window"] = if (config.subtitleScaleByWindow) "yes" else "no"
-            o["${prefix}use-margins"] = if (config.subtitleFusion) "no" else "yes"
-        }
+        // 当前 libmpv 的 secondary-sub-* 只保留 delay/ass-override/pos/scale 等少数字段
+        o["secondary-sub-scale"] = config.subtitleScale.toString()
+        o["secondary-sub-pos"] = config.subtitlePos.toString()
+        o["sub-font-size"] = fontSize.toString()
+        o["sub-bold"] = "no"
+        o["sub-italic"] = "no"
+        o["sub-justify"] = "center"
+        o["sub-color"] = argb(config.subtitleColor)
+        o["sub-back-color"] = argb(config.subtitleBackColor)
+        o["sub-border-color"] = argb(config.subtitleBorderColor)
+        o["sub-shadow-color"] = "#80000000"
+        o["sub-border-size"] = config.subtitleBorderSize.toString()
+        o["sub-border-style"] = if (config.subtitleBackColor ushr 24 > 0x7F) "background-box" else "outline-and-shadow"
+        o["sub-shadow-offset"] = config.subtitleShadowOffset.toString()
+        o["sub-scale"] = config.subtitleScale.toString()
+        o["sub-pos"] = config.subtitlePos.toString()
+        o["sub-scale-by-window"] = if (config.subtitleScaleByWindow) "yes" else "no"
+        o["sub-use-margins"] = if (config.subtitleFusion) "no" else "yes"
 
         // ---- 音频 ----
         o["alang"] = ""
         o["audio-display"] = "embedded-first"
         o["audio-delay"] = (config.audioDelayMs / 1000.0).toString()
         o["autosync"] = if (config.autosync) "30" else "0"
-        o["audio-pitch-correction"] = config.audioPitchCorrection.toString()
+        o["audio-pitch-correction"] = if (config.audioPitchCorrection) "yes" else "no"
         o["volume-max"] = (config.volumeMax + 100).toString()
         o["audio-normalize-downmix"] = if (config.audioNormalizeDownmix) "yes" else "no"
         o["audio-set-media-role"] = "yes"

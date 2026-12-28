@@ -682,7 +682,12 @@ private fun SettingsSub(
                     }
                     SectionLabel("解码与画质（复刻版）")
                     ActionRow("视频输出 vo", vo) {
-                        scope.launch { decoderPrefs.setVo(if (vo == "gpu") "mediacodec_embed" else "gpu") }
+                        val next = when (vo) {
+                            "gpu" -> "gpu-next"
+                            "gpu-next" -> "mediacodec_embed"
+                            else -> "gpu"
+                        }
+                        scope.launch { decoderPrefs.setVo(next) }
                     }
                     ActionRow("硬解 hwdec", hwdec) {
                         scope.launch {
@@ -698,7 +703,7 @@ private fun SettingsSub(
                     val a4kMode by uiPrefs.anime4kMode.collectAsState(initial = "B_PLUS")
                     val a4kQuality by uiPrefs.anime4kQuality.collectAsState(initial = "BALANCED")
                     val hdrtTone by uiPrefs.hdrtTone.collectAsState(initial = "BT2390")
-                    val hdrtGamut by uiPrefs.hdrtGamut.collectAsState(initial = "BOTTOSSON")
+                    val hdrtGamut by uiPrefs.hdrtGamut.collectAsState(initial = "JEDYPOD")
                     if (hdrOn) {
                         ActionRow("HDR 色调映射", com.example.alistmpv.domain.hdr.HdrToysManager.ToneMapping.entries
                             .firstOrNull { it.name == hdrtTone }?.name ?: hdrtTone) {

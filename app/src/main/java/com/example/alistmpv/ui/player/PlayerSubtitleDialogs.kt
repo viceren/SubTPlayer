@@ -398,20 +398,20 @@ private fun applySubtitleProps(
 ) {
     fun argb(v: Long): String = "#%08X".format(v)
     for (prefix in listOf("sub-", "secondary-sub-")) {
-        runCatching { MPVLib.setPropertyDouble("${prefix}font-size", fontSize.toDouble()) }
-        runCatching { MPVLib.setPropertyDouble("${prefix}border-size", borderSize.toDouble()) }
-        runCatching { MPVLib.setPropertyDouble("${prefix}shadow-offset", shadowOffset.toDouble()) }
-        runCatching { MPVLib.setPropertyString("${prefix}color", argb(color)) }
-        runCatching { MPVLib.setPropertyString("${prefix}border-color", argb(borderColor)) }
-        runCatching { MPVLib.setPropertyString("${prefix}back-color", argb(backColor)) }
-        runCatching { MPVLib.setPropertyString("${prefix}border-style", if (backColor ushr 24 > 0x7FL) "box" else "outline") }
         runCatching { MPVLib.setPropertyString("${prefix}ass-override", if (forceStyle) "force" else "no") }
-        runCatching { MPVLib.setPropertyBoolean("${prefix}scale-by-window", scaleByWindow) }
-        runCatching { MPVLib.setPropertyBoolean("${prefix}use-margins", !fusion) }
         runCatching { MPVLib.setPropertyDouble("${prefix}scale", scale.toDouble()) }
         runCatching { MPVLib.setPropertyDouble("${prefix}pos", pos.toDouble()) }
-        if (font.isNotBlank()) runCatching { MPVLib.setPropertyString("${prefix}font", font) }
     }
+    runCatching { MPVLib.setPropertyDouble("sub-font-size", fontSize.toDouble()) }
+    runCatching { MPVLib.setPropertyDouble("sub-border-size", borderSize.toDouble()) }
+    runCatching { MPVLib.setPropertyDouble("sub-shadow-offset", shadowOffset.toDouble()) }
+    runCatching { MPVLib.setPropertyString("sub-color", argb(color)) }
+    runCatching { MPVLib.setPropertyString("sub-border-color", argb(borderColor)) }
+    runCatching { MPVLib.setPropertyString("sub-back-color", argb(backColor)) }
+    runCatching { MPVLib.setPropertyString("sub-border-style", if (backColor ushr 24 > 0x7FL) "background-box" else "outline-and-shadow") }
+    runCatching { MPVLib.setPropertyBoolean("sub-scale-by-window", scaleByWindow) }
+    runCatching { MPVLib.setPropertyBoolean("sub-use-margins", !fusion) }
+    if (font.isNotBlank()) runCatching { MPVLib.setPropertyString("sub-font", font) }
 }
 
 /** 字幕设置（对齐原版：排版/颜色/其他三页签）。 */

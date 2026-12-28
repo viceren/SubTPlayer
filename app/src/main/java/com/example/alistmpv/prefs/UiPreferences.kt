@@ -112,7 +112,7 @@ class UiPreferences(context: Context) {
     val anime4kMode: Flow<String> = ds.data.map { it[ANIME4K_MODE] ?: "B_PLUS" }
     val anime4kQuality: Flow<String> = ds.data.map { it[ANIME4K_QUALITY] ?: "BALANCED" }
     val hdrtTone: Flow<String> = ds.data.map { it[HDR_TONE] ?: "BT2390" }
-    val hdrtGamut: Flow<String> = ds.data.map { it[HDR_GAMUT] ?: "BOTTOSSON" }
+    val hdrtGamut: Flow<String> = ds.data.map { it[HDR_GAMUT] ?: "JEDYPOD" }
     suspend fun setAnime4kMode(v: String) = ds.edit { it[ANIME4K_MODE] = v }
     suspend fun setAnime4kQuality(v: String) = ds.edit { it[ANIME4K_QUALITY] = v }
     suspend fun setHdrtTone(v: String) = ds.edit { it[HDR_TONE] = v }

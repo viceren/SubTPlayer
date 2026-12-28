@@ -101,7 +101,10 @@ class MPVView @JvmOverloads constructor(
                 }
                 MPVLib.setOptionString("flatten-editions", "yes")
                 // initOptions()：调用方提供的选项表
-                options?.forEach { (n, v) -> MPVLib.setOptionString(n, v) }
+                options?.forEach { (n, v) ->
+                    val rc = MPVLib.setOptionString(n, v)
+                    if (rc != 0) Log.w("mpv", "setOptionString($n) failed: rc=$rc")
+                }
                 MPVLib.init()
                 // postInitOptions()
                 postOptions?.forEach { (n, v) -> MPVLib.setOptionString(n, v) }

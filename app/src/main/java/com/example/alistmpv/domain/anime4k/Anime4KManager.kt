@@ -44,7 +44,7 @@ class Anime4KManager(private val context: Context) {
 
     fun getShaderFile(name: String): File = File(installDir, name)
 
-    /** 返回 mpv `glsl-shaders` 需要的路径列表（用 ";" 连接）。 */
+    /** 返回 mpv `glsl-shaders` 需要的路径列表（path-list 在 Android/Linux 下用 ":" 分隔）。 */
     fun getShaderChain(mode: Mode, quality: Quality, darken: Boolean = false, thin: Boolean = false, deblur: Boolean = false): String {
         if (mode == Mode.OFF) return ""
         val q = when (quality) {
@@ -79,6 +79,6 @@ class Anime4KManager(private val context: Context) {
             Mode.ARTCNN -> chain.add(File(installDir, "Ani4Kv2_ArtCNN_C4F32_i2_CMP.glsl").path)
             Mode.OFF -> {}
         }
-        return chain.filter { File(it).exists() }.joinToString(";")
+        return chain.filter { File(it).exists() }.joinToString(":")
     }
 }
