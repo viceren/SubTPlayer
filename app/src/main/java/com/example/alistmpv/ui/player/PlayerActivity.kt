@@ -1257,52 +1257,28 @@ class PlayerActivity : ComponentActivity() {
                         // 从 mpv 读取媒体信息，生成原版标题下方的画质标签行
                         val codecBadges = listOf(
                             runCatching {
-                                val w = MPVLib.getPropertyInt("video-params/w")
-                                val h = MPVLib.getPropertyInt("video-params/h")
-                                if (w != null && h != null && w > 0 && h > 0)
-                                    if (h >= 2160) "4K" else if (h >= 1440) "1440p" else if (h >= 1080) "1080p" else if (h >= 720) "720p" else "${h}p"
-                                else null
+                                PlayerQualityTags.resolution(
+                                    MPVLib.getPropertyInt("video-params/w"),
+                                    MPVLib.getPropertyInt("video-params/h")
+                                )
                             }.getOrNull(),
-                            // 原版 HDR 标签：从 mpv 的 video-params/primaries、transfer、trc 判断 HDR10 / Dolby Vision
+                            // 原版 HDR 标签：兼容 mpv 新旧字段名（transfer / gamma）判断 HDR10 / HDR
                             runCatching {
-                                val transfer = MPVLib.getPropertyString("video-params/transfer").orEmpty()
-                                val trc = MPVLib.getPropertyString("video-params/trc").orEmpty()
-                                val primaries = MPVLib.getPropertyString("video-params/primaries").orEmpty()
-                                val hdr = "$transfer $trc $primaries"
-                                when {
-                                    hdr.contains("smpte2084", true) || hdr.contains("pq", true) -> "HDR10"
-                                    hdr.contains("dolby", true) || hdr.contains("hlg", true) -> "HDR"
-                                    transfer.isNotBlank() || primaries.isNotBlank() || trc.isNotBlank() -> "SDR"
-                                    else -> null
-                                }
+                                PlayerQualityTags.hdr(
+                                    transfer = MPVLib.getPropertyString("video-params/transfer"),
+                                    gamma = MPVLib.getPropertyString("video-params/gamma"),
+                                    primaries = MPVLib.getPropertyString("video-params/primaries"),
+                                    trc = MPVLib.getPropertyString("video-params/trc")
+                                )
                             }.getOrNull(),
                             runCatching {
-                                val c = MPVLib.getPropertyString("video-codec").orEmpty()
-                                when {
-                                    c.contains("hevc", true) || c.contains("h265", true) -> "H.265"
-                                    c.contains("av1", true) -> "AV1"
-                                    c.contains("h264", true) -> "H.264"
-                                    else -> null
-                                }
+                                PlayerQualityTags.videoCodec(MPVLib.getPropertyString("video-codec"))
                             }.getOrNull(),
                             runCatching {
-                                val c = MPVLib.getPropertyString("audio-codec-name").orEmpty()
-                                when {
-                                    c.contains("aac", true) -> "AAC"
-                                    c.contains("ac3", true) || c.contains("eac3", true) -> "Dolby"
-                                    c.contains("flac", true) -> "FLAC"
-                                    else -> null
-                                }
+                                PlayerQualityTags.audioCodec(MPVLib.getPropertyString("audio-codec-name"))
                             }.getOrNull(),
                             runCatching {
-                                val fmt = MPVLib.getPropertyString("video-params/pixelformat").orEmpty()
-                                when {
-                                    fmt.contains("p010", true) || fmt.contains("yuv420p10", true) ||
-                                        fmt.contains("yuv422p10", true) || fmt.contains("yuv444p10", true) ||
-                                        fmt.contains("p016", true) || fmt.contains("yuv420p12", true) -> "10-bit"
-                                    fmt.isNotBlank() -> "8-bit"
-                                    else -> null
-                                }
+                                PlayerQualityTags.bitDepth(MPVLib.getPropertyString("video-params/pixelformat"))
                             }.getOrNull(),
                             runCatching { MPVLib.getPropertyInt("audio-params/channel-count") }.getOrNull()?.let { "$it.0" }
                         ).filterNotNull()
