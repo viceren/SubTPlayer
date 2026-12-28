@@ -733,7 +733,10 @@ class PlayerActivity : ComponentActivity() {
                                     val anime4kNow = runBlocking { advancedPreferences.enableAnime4k.first() }
                                     val hdrNow = !anime4kNow && runBlocking { advancedPreferences.enableHdrToys.first() }
                                     val frcNow = runBlocking { advancedPreferences.enableFrc.first() }
-                                    if (anime4kNow) {
+                                    val shadersAllowed = com.example.alistmpv.domain.hdr.HdrToysManager.supportsShaders(config.vo)
+                                    if ((anime4kNow || hdrNow) && !shadersAllowed) {
+                                        toast = "着色器需要 vo=gpu（当前 ${config.vo}），已跳过"
+                                    } else if (anime4kNow) {
                                         val a4kMode = runBlocking { uiPreferences.anime4kMode.first() }
                                         val a4kQuality = runBlocking { uiPreferences.anime4kQuality.first() }
                                         val mode = runCatching { com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.valueOf(a4kMode) }.getOrDefault(com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.B_PLUS)
@@ -1040,8 +1043,16 @@ class PlayerActivity : ComponentActivity() {
                                 val mgr = com.example.alistmpv.domain.hdr.HdrToysManager(context)
                                 val tone = com.example.alistmpv.domain.hdr.HdrToysManager.resolveTone(runBlocking { uiPreferences.hdrtTone.first() })
                                 val gamut = com.example.alistmpv.domain.hdr.HdrToysManager.resolveGamut(runBlocking { uiPreferences.hdrtGamut.first() })
-                                if (next) mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut)) else mgr.clear()
-                                toast = if (next) "HDR Toys 色调映射已开启" else "HDR Toys 色调映射已关闭"
+                                val voNow = runBlocking { decoderPreferences.vo.first() }
+                                if (!next) {
+                                    mgr.clear()
+                                    toast = "HDR Toys 色调映射已关闭"
+                                } else if (!com.example.alistmpv.domain.hdr.HdrToysManager.supportsShaders(voNow)) {
+                                    toast = "HDR Toys 着色器需要 vo=gpu（当前 $voNow）"
+                                } else {
+                                    mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
+                                    toast = "HDR Toys 色调映射已开启"
+                                }
                             },
                             PlayerToolId.AUDIO.id to PlayerTool(
                                 id = PlayerToolId.AUDIO.id,

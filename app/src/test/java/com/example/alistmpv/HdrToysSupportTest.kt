@@ -51,4 +51,12 @@ class HdrToysSupportTest {
             assertTrue(gamut.name, gamut.file.isNotBlank())
         }
     }
+
+    @Test
+    fun onlyGpuVoSupportsGlslShaders() {
+        assertTrue(HdrToysManager.supportsShaders("gpu"))
+        assertFalse(HdrToysManager.supportsShaders("gpu-next"))
+        assertFalse(HdrToysManager.supportsShaders("mediacodec_embed"))
+        assertFalse(HdrToysManager.supportsShaders(""))
+    }
 }

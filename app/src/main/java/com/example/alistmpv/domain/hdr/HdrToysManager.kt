@@ -101,5 +101,8 @@ class HdrToysManager(private val context: Context) {
 
         fun resolveGamut(name: String): GamutMapping =
             runCatching { GamutMapping.valueOf(name) }.getOrNull()?.takeIf { it.supported } ?: GamutMapping.JEDYPOD
+
+        /** HDR Toys / Anime4K 着色器在真机仅验证于 vo=gpu；gpu-next（libplacebo）与 mediacodec_embed 不支持。 */
+        fun supportsShaders(vo: String): Boolean = vo == "gpu"
     }
 }
