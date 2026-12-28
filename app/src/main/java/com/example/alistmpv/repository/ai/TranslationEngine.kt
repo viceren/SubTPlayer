@@ -1,6 +1,8 @@
 package com.example.alistmpv.repository.ai
 
 import android.content.Context
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.languageid.LanguageIdentifier
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
@@ -125,36 +127,92 @@ object TranslationEngine {
         target: String,
         source: String = "auto"
     ): TranslationOutcome {
+        return try {
+            val (translator, err) = openOfflineTranslator(text, target, source)
+            if (translator == null) return TranslationOutcome.Err(err ?: "离线语言包下载失败，请检查网络后重试")
+            try {
+                val translated = translateWith(translator, text)
+                if (translated.isNullOrBlank()) TranslationOutcome.Err("离线翻译失败")
+                else TranslationOutcome.Ok(translated)
+            } finally {
+                closeQuietly(translator)
+            }
+        } catch (t: Throwable) {
+            TranslationOutcome.Err(t.message ?: "离线翻译失败")
+        }
+    }
+
+    /**
+     * 离线翻译源语言选择（纯函数便于单测）：
+     * 显式指定优先；auto 时采用 ML Kit 语言识别结果（需为已支持语言且不同于目标语言）；
+     * 无法判定或不支持时回退中英互译（ML Kit translate 17.x 没有 AUTO 常量，Builder 要求源语言非空）。
+     */
+    internal fun resolveOfflineSource(requested: String, targetCode: String, detectedCode: String?): String {
+        val requestedCode = offlineLanguages[requested]?.takeIf { it != targetCode }
+        if (requestedCode != null) return requestedCode
+        if (!detectedCode.isNullOrBlank() && detectedCode != targetCode && detectedCode in offlineLanguages.values) {
+            return detectedCode
+        }
+        return if (targetCode == TranslateLanguage.ENGLISH) TranslateLanguage.CHINESE else TranslateLanguage.ENGLISH
+    }
+
+    private val languageIdentifier: LanguageIdentifier by lazy { LanguageIdentification.getClient() }
+
+    /** ML Kit 语言识别（本地模型，返回 TranslateLanguage 语言码；无法判定返回 null）。 */
+    suspend fun identifyLanguage(text: String): String? = suspendCancellableCoroutine { cont ->
+        runCatching {
+            languageIdentifier.identifyLanguage(text.take(200))
+                .addOnSuccessListener { tag ->
+                    val code = if (tag == "und") null else (TranslateLanguage.fromLanguageTag(tag) ?: tag)
+                    cont.resume(code)
+                }
+                .addOnFailureListener { cont.resume(null) }
+        }.onFailure { cont.resume(null) }
+    }
+
+    private suspend fun openOfflineTranslator(
+        text: String,
+        target: String,
+        source: String
+    ): Pair<Translator?, String?> {
         val targetCode = offlineLanguages[target] ?: TranslateLanguage.CHINESE
-        // ML Kit translate 17.x 没有 AUTO 常量，Builder 要求源语言非空；
-        // 未指定时默认：目标为英语则源选中文，否则源选英语。
-        val sourceCode = offlineLanguages[source]?.takeIf { it != targetCode }
-            ?: if (targetCode == TranslateLanguage.ENGLISH) TranslateLanguage.CHINESE else TranslateLanguage.ENGLISH
+        val detected = if (source.isBlank() || source == "auto") identifyLanguage(text) else null
+        val sourceCode = resolveOfflineSource(source, targetCode, detected)
+        return createTranslator(sourceCode, targetCode)
+    }
+
+    private suspend fun createTranslator(sourceCode: String, targetCode: String): Pair<Translator?, String?> {
         val options = TranslatorOptions.Builder()
             .setSourceLanguage(sourceCode)
             .setTargetLanguage(targetCode)
             .build()
         val translator: Translator = Translation.getClient(options)
-        return try {
-            val downloadOk = suspendCancellableCoroutine<Boolean> { cont ->
-                translator.downloadModelIfNeeded().addOnSuccessListener { cont.resume(true) }
-                    .addOnFailureListener { cont.resume(false) }
-            }
-            if (!downloadOk) return TranslationOutcome.Err("离线语言包下载失败，请检查网络后重试")
-            val translated = suspendCancellableCoroutine<String> { cont ->
-                translator.translate(text).addOnSuccessListener { cont.resume(it) }
-                    .addOnFailureListener { cont.resume("") }
-            }
-            if (translated.isBlank()) TranslationOutcome.Err("离线翻译失败")
-            else TranslationOutcome.Ok(translated)
-        } catch (t: Throwable) {
-            TranslationOutcome.Err(t.message ?: "离线翻译失败")
-        } finally {
-            try {
-                translator.close()
-            } catch (_: Throwable) {
-                // ML Kit 在某些设备上重复 close 会抛 RuntimeException，忽略
-            }
+        val failure = suspendCancellableCoroutine<String?> { cont ->
+            translator.downloadModelIfNeeded()
+                .addOnSuccessListener { cont.resume(null) }
+                .addOnFailureListener { e ->
+                    cont.resume("离线语言包下载失败：${e.message ?: "请检查网络后重试"}")
+                }
+        }
+        if (failure != null) {
+            closeQuietly(translator)
+            return null to failure
+        }
+        return translator to null
+    }
+
+    private suspend fun translateWith(translator: Translator, text: String): String? =
+        suspendCancellableCoroutine { cont ->
+            translator.translate(text)
+                .addOnSuccessListener { cont.resume(it) }
+                .addOnFailureListener { cont.resume(null) }
+        }
+
+    private fun closeQuietly(translator: Translator) {
+        try {
+            translator.close()
+        } catch (_: Throwable) {
+            // ML Kit 在某些设备上重复 close 会抛 RuntimeException，忽略
         }
     }
 
@@ -261,13 +319,33 @@ object TranslationEngine {
     ): TranslationOutcome {
         val cues = SubtitleText.parseSrt(input)
         if (cues.isEmpty()) return TranslationOutcome.Err("未解析到有效字幕条目（支持 .srt / .vtt）")
+        if (provider == TranslateProvider.ML_KIT) {
+            // 逐条识别源语言，并按源语言缓存翻译器，避免每条字幕重复加载模型且支持混合语言字幕
+            val targetCode = offlineLanguages[target] ?: TranslateLanguage.CHINESE
+            val translators = HashMap<String, Translator>()
+            try {
+                val out = ArrayList<SubtitleCue>(cues.size)
+                for ((i, cue) in cues.withIndex()) {
+                    val sourceCode = resolveOfflineSource("auto", targetCode, identifyLanguage(cue.text))
+                    val translator = translators[sourceCode] ?: run {
+                        val (t, err) = createTranslator(sourceCode, targetCode)
+                        if (t == null) return TranslationOutcome.Err(err ?: "离线语言包下载失败，请检查网络后重试")
+                        translators[sourceCode] = t
+                        t
+                    }
+                    val translated = translateWith(translator, cue.text)
+                    if (translated.isNullOrBlank()) return TranslationOutcome.Err("离线翻译失败")
+                    out.add(cue.copy(text = translated))
+                    onProgress(i + 1, cues.size)
+                }
+                return TranslationOutcome.Ok(SubtitleText.toSrt(out))
+            } finally {
+                translators.values.forEach { closeQuietly(it) }
+            }
+        }
         val out = ArrayList<SubtitleCue>(cues.size)
         for ((i, cue) in cues.withIndex()) {
-            val r = if (provider == TranslateProvider.ML_KIT) {
-                translateOffline(context, cue.text, target)
-            } else {
-                translateCloud(provider, cue.text, target, apiKey, endpointOverride, modelOverride)
-            }
+            val r = translateCloud(provider, cue.text, target, apiKey, endpointOverride, modelOverride)
             if (r is TranslationOutcome.Err) return r
             out.add(cue.copy(text = (r as TranslationOutcome.Ok).text))
             onProgress(i + 1, cues.size)

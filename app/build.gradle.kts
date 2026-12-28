@@ -98,6 +98,7 @@ dependencies {
 
     // 在线翻译：ML Kit 离线翻译（官方 Maven 依赖，无需原版 libtranslate_jni.so）
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 
     testImplementation("junit:junit:4.13.2")
 }
