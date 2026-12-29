@@ -70,6 +70,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alistmpv.R
@@ -428,6 +430,55 @@ private fun SettingsSub(
                     SectionLabel("缩放与其他手势")
                     val pinchOn by uiPrefs.pinchZoomEnabled.collectAsState(initial = true)
                     SwitchRow("双指缩放", "面板内允许手势，双指捏合缩放画面", pinchOn) { scope.launch { uiPrefs.setPinchZoomEnabled(it) } }
+                    SectionLabel("自定义按键绑定")
+                    val mpvConfigDir = java.io.File(context.filesDir, "mpv")
+                    var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
+                    var showInputConfEditor by remember { mutableStateOf(false) }
+                    Text(
+                        "可在 input.conf 中为双击手势绑定自定义动作：左 MBTN_LEFT_DBL / 中 MBTN_MID_DBL / 右 MBTN_RIGHT_DBL；媒体控制：PREV / PLAYPAUSE / NEXT。",
+                        fontSize = 12.sp,
+                        color = NeoColors.textSecondary
+                    )
+                    ActionRow("编辑 input.conf", inputConfSummary) { showInputConfEditor = true }
+                    if (showInputConfEditor) {
+                        var draft by remember {
+                            mutableStateOf(
+                                com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
+                                    .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE }
+                            )
+                        }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showInputConfEditor = false },
+                            title = { Text("编辑 input.conf", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+                            text = {
+                                Column {
+                                    Text(
+                                        "保存到 ${com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath}，下次打开播放器生效；清空后保存可恢复默认绑定。",
+                                        fontSize = 11.sp,
+                                        color = NeoColors.textSecondary
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        draft,
+                                        { draft = it },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+                                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, draft)
+                                    inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                                    showInputConfEditor = false
+                                    onMessage(if (ok) "input.conf 已保存，下次打开播放器生效" else "input.conf 保存失败")
+                                }) { Text("保存") }
+                            },
+                            dismissButton = {
+                                OutlinedButton(onClick = { showInputConfEditor = false }) { Text("取消") }
+                            }
+                        )
+                    }
                 }
                 "外观" -> {
                     val theme by advanced.theme.collectAsState(initial = ThemeMode.SYSTEM)
