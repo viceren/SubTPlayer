@@ -129,6 +129,9 @@ interface PlaybackStateDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: PlaybackStateEntity)
+
+    @Query("DELETE FROM playback_state")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -138,6 +141,9 @@ interface RecentPlayedDao {
 
     @Insert
     suspend fun insert(entity: RecentPlayedEntity): Long
+
+    @Query("DELETE FROM recent_played")
+    suspend fun clearAll()
 }
 
 /** 下载任务持久化（对应原版 AppDownload / AppDownloadStatus）。 */

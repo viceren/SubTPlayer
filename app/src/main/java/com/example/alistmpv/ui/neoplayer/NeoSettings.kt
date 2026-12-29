@@ -78,6 +78,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alistmpv.R
+import com.example.alistmpv.database.PlaybackStateDao
+import com.example.alistmpv.database.RecentPlayedDao
 import com.example.alistmpv.dlna.DlnaCastActivity
 import com.example.alistmpv.dlna.DlnaReceiverService
 import com.example.alistmpv.openlist.AlistService
@@ -85,8 +87,11 @@ import com.example.alistmpv.openlist.Openlistlib
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.prefs.DecoderPreferences
 import com.example.alistmpv.prefs.PlayerPreferences
+import com.example.alistmpv.prefs.SettingsBackup
 import com.example.alistmpv.prefs.ThemeMode
 import com.example.alistmpv.prefs.UiPreferences
+import com.example.alistmpv.prefs.settingsDataStore
+import com.example.alistmpv.ui.player.MpvCacheCleaner
 import com.example.alistmpv.ui.player.PlayerToolId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,6 +145,7 @@ private data class SettingsEntry(
 @Composable
 private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val uiPrefs: UiPreferences = GlobalContext.get().get()
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
@@ -153,6 +159,32 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
     var mpvConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)) }
     var luaSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)) }
+    var cacheSummary by remember { mutableStateOf(MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val json = SettingsBackup.encode(SettingsBackup.readFrom(context.settingsDataStore))
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                        ?: error("无法写入")
+                }.isSuccess
+                onMessage(if (ok) "设置已导出" else "设置导出失败")
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("无法读取")
+                    val entries = SettingsBackup.decode(text)
+                    SettingsBackup.applyTo(context.settingsDataStore, entries)
+                }
+                onMessage(result.fold({ "已导入 $it 项设置" }, { "导入失败：${it.message ?: "文件无效"}" }))
+            }
+        }
+    }
     val luaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val name = runCatching {
@@ -216,7 +248,27 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(groupAdvanced, Icons.Filled.Language, stringResource(R.string.settings_dandanplay_title), stringResource(R.string.settings_dandanplay_subtitle)) { onOpen("dandanplay 凭据") },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true }
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "清除缓存", "mpv / 字体 / 导入字幕缓存（$cacheSummary）") {
+            val freed = MpvCacheCleaner.clearAll(context)
+            cacheSummary = MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))
+            onMessage("已清除缓存 ${MpvCacheCleaner.formatSize(freed)}")
+        },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "清除播放历史", "清空播放进度与最近播放记录") {
+            scope.launch {
+                runCatching {
+                    GlobalContext.get().get<PlaybackStateDao>().clearAll()
+                    GlobalContext.get().get<RecentPlayedDao>().clearAll()
+                }.onSuccess { onMessage("播放历史已清除") }
+                    .onFailure { onMessage("清除播放历史失败：${it.message ?: "未知错误"}") }
+            }
+        },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "导出设置", "导出全部偏好到 JSON 文件") {
+            exportLauncher.launch("subplayer-settings.json")
+        },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "导入设置", "从 JSON 文件导入偏好") {
+            importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+        }
     )
 
     val q = query.trim()
