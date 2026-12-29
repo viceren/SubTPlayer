@@ -963,6 +963,7 @@ fun LibraryTab() {
     var currentView by remember { mutableStateOf<LibraryInfo?>(null) }
     var items by remember { mutableStateOf<List<LibraryMediaItem>>(emptyList()) }
     var restored by remember { mutableStateOf(false) }
+    var loginVisible by remember { mutableStateOf(false) }
     var showPlexPin by remember { mutableStateOf(false) }
     var plexPinId by remember { mutableStateOf<Long?>(null) }
     var plexPinCode by remember { mutableStateOf("") }
@@ -1027,6 +1028,34 @@ fun LibraryTab() {
                 status = "已连接，共 ${views.size} 个媒体库"
             } catch (e: Exception) {
                 status = "连接失败：${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun probeServer() {
+        val base = normalizeLibraryBaseUrl(server)
+        if (base == null) {
+            status = "请输入有效的服务器地址（如 http://192.168.1.10:8096）"
+            return
+        }
+        if (busy) return
+        scope.launch {
+            busy = true
+            status = "正在识别服务器类型…"
+            try {
+                val detected = client.probeLibraryKind(base)
+                if (detected != null) kind = detected
+                loginVisible = true
+                status = when (detected) {
+                    LibraryKind.PLEX -> "已识别 Plex 服务器，请输入 X-Plex-Token 或使用 Plex 账号一键登录"
+                    LibraryKind.JELLYFIN -> "已识别 Emby 兼容服务器，请输入用户名和密码登录"
+                    null -> "未能自动识别服务器类型，请选择类型并填写登录信息"
+                }
+            } catch (e: Exception) {
+                loginVisible = true
+                status = "探测失败，请手动选择服务器类型后登录"
             } finally {
                 busy = false
             }
@@ -1123,31 +1152,6 @@ fun LibraryTab() {
                 ) {
                     Column(Modifier.padding(if (narrowWidth) 14.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(L("连接设置", "Connection settings"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
-                        // 窄屏（如 360dp 外屏）下协议较多时横向滚动，避免标签被折行裁切
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LibraryKind.entries.forEach { k ->
-                                val selected = kind == k
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) NeoColors.navSelected else Color.Transparent)
-                                        .clickable { kind = k; status = "" }
-                                        .padding(horizontal = if (narrowWidth) 12.dp else 16.dp, vertical = 10.dp)
-                                ) {
-                                    Text(
-                                        k.label,
-                                        fontSize = 13.sp,
-                                        color = if (selected) NeoColors.title else NeoColors.textSecondary,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
                         OutlinedTextField(
                             value = server,
                             onValueChange = { server = it },
@@ -1157,49 +1161,92 @@ fun LibraryTab() {
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp)
                         )
-                        if (kind == LibraryKind.JELLYFIN) {
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
+                        if (loginVisible) {
+                            // 窄屏（如 360dp 外屏）下协议较多时横向滚动，避免标签被折行裁切
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                LibraryKind.entries.forEach { k ->
+                                    val selected = kind == k
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                            .clickable { kind = k; status = "" }
+                                            .padding(horizontal = if (narrowWidth) 12.dp else 16.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            k.label,
+                                            fontSize = 13.sp,
+                                            color = if (selected) NeoColors.title else NeoColors.textSecondary,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                            if (kind == LibraryKind.JELLYFIN) {
+                                OutlinedTextField(
+                                    value = username,
+                                    onValueChange = { username = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("用户名", fontSize = 16.sp, color = NeoColors.textSecondary) },
+                                    label = { Text("用户名", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                OutlinedTextField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("密码", fontSize = 16.sp, color = NeoColors.textSecondary) },
+                                    label = { Text("密码", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 13.sp, color = NeoColors.textSecondary) },
+                                    label = { Text("X-Plex-Token", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                            }
+                            Button(
+                                onClick = { connect() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NeoColors.tonal,
+                                    contentColor = NeoColors.textSecondary
+                                )
+                            ) { Text(if (busy) L("连接中…", "Connecting...") else L("登录并连接", "Sign in"), fontSize = 14.sp) }
+                            OutlinedButton(
+                                onClick = { loginVisible = false; status = "" },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("用户名", fontSize = 16.sp, color = NeoColors.textSecondary) },
-                                label = { Text("用户名", fontSize = 12.sp) },
-                                singleLine = true,
                                 shape = RoundedCornerShape(16.dp)
-                            )
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("密码", fontSize = 16.sp, color = NeoColors.textSecondary) },
-                                label = { Text("密码", fontSize = 12.sp) },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
-                                shape = RoundedCornerShape(16.dp)
-                            )
+                            ) { Text(L("返回修改服务器地址", "Back to server address"), fontSize = 13.sp) }
                         } else {
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 13.sp, color = NeoColors.textSecondary) },
-                                label = { Text("X-Plex-Token", fontSize = 12.sp) },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                shape = RoundedCornerShape(16.dp)
-                            )
+                            Button(
+                                onClick = { probeServer() },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NeoColors.tonal,
+                                    contentColor = NeoColors.textSecondary
+                                )
+                            ) { Text(if (busy) L("探测中…", "Probing...") else L("连接服务器", "Connect"), fontSize = 14.sp) }
                         }
-                        Button(
-                            onClick = { connect() },
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NeoColors.tonal,
-                                contentColor = NeoColors.textSecondary
-                            )
-                        ) { Text(if (busy) L("连接中…", "Connecting...") else L("连接服务器", "Connect"), fontSize = 14.sp) }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(NeoColors.divider))
                         OutlinedButton(
                             onClick = {
@@ -1250,7 +1297,7 @@ fun LibraryTab() {
                     scope.launch {
                         libPrefs.clearSession()
                         token = ""; userId = ""; connectedName = ""
-                        views = emptyList(); currentView = null; items = emptyList(); password = ""
+                        views = emptyList(); currentView = null; items = emptyList(); password = ""; loginVisible = false
                         status = "已断开连接"
                     }
                 }) { Text("断开连接", color = NeoColors.title, fontSize = 13.sp) }

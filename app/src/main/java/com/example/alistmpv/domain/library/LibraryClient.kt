@@ -141,6 +141,22 @@ fun parseJellyfinItems(body: String, base: String, token: String): List<LibraryM
         )
     }
 
+/** 识别 Plex `/identity` 响应（XML/JSON 均包含 MediaContainer 或 machineIdentifier）。 */
+fun looksLikePlexIdentity(body: String): Boolean =
+    body.contains("MediaContainer", ignoreCase = true) || body.contains("machineIdentifier", ignoreCase = true)
+
+/** 根据 Emby 兼容 `/System/Info/Public` 响应判断服务器类型。 */
+fun parsePublicServerKind(body: String): LibraryKind? {
+    if (body.isBlank()) return null
+    val lower = body.lowercase()
+    return when {
+        lower.contains("plex") -> LibraryKind.PLEX
+        lower.contains("jellyfin") || lower.contains("emby") || lower.contains("fnos") ||
+            lower.contains("ugreen") || lower.contains("trim") || lower.contains("productname") -> LibraryKind.JELLYFIN
+        else -> null
+    }
+}
+
 private fun xmlAttr(tag: String, name: String): String? =
     Regex("""\b$name="([^"]*)"""").find(tag)?.groupValues?.get(1)
 
@@ -183,6 +199,40 @@ class LibraryClient(private val http: OkHttpClient) {
 
     private fun authHeaderValue(): String =
         "MediaBrowser Client=\"NeoReplica\", Device=\"Android\", DeviceId=\"neo-replica-001\", Version=\"0.1.0\""
+
+    /** 自动探测服务器类型：先试 Plex /identity，再试 Emby 兼容 /System/Info/Public；无法判定返回 null。 */
+    suspend fun probeLibraryKind(base: String): LibraryKind? = withContext(Dispatchers.IO) {
+        val normalized = normalizeLibraryBaseUrl(base) ?: return@withContext null
+        var detected: LibraryKind? = null
+        runCatching {
+            val req = Request.Builder()
+                .url("$normalized/identity")
+                .header("Accept", "application/xml, application/json")
+                .header("X-Plex-Product", "NeoReplica")
+                .header("X-Plex-Platform", "Android")
+                .get()
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful && looksLikePlexIdentity(resp.body?.string().orEmpty())) {
+                    detected = LibraryKind.PLEX
+                }
+            }
+        }
+        if (detected != null) return@withContext detected
+        runCatching {
+            val req = Request.Builder()
+                .url("$normalized/System/Info/Public")
+                .header("Accept", "application/json")
+                .get()
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    parsePublicServerKind(resp.body?.string().orEmpty())?.let { detected = it }
+                }
+            }
+        }
+        detected
+    }
 
     suspend fun authenticateJellyfin(base: String, username: String, password: String): JellyfinAuthResponse =
         withContext(Dispatchers.IO) {
