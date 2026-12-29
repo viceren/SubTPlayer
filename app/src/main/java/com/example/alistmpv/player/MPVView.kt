@@ -96,6 +96,7 @@ class MPVView @JvmOverloads constructor(
                 MPVLib.create(context.applicationContext)
                 MPVLib.setOptionString("config", "yes")
                 MPVLib.setOptionString("config-dir", configDir)
+                MPVLib.setOptionString("load-scripts", "yes")
                 for (name in arrayOf("gpu-shader-cache-dir", "icc-cache-dir")) {
                     MPVLib.setOptionString(name, cacheDir)
                 }

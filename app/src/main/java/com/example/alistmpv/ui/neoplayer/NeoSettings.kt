@@ -2,6 +2,9 @@ package com.example.alistmpv.ui.neoplayer
 
 import android.app.Activity
 import android.content.Intent
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,8 +148,35 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val mpvConfigDir = java.io.File(context.filesDir, "mpv")
     var showInputConfRoot by remember { mutableStateOf(false) }
     var showMpvConfRoot by remember { mutableStateOf(false) }
+    var showLuaManager by remember { mutableStateOf(false) }
+    var luaVersion by remember { mutableStateOf(0) }
     var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
     var mpvConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)) }
+    var luaSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)) }
+    val luaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val name = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment ?: "script.lua"
+            val content = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (content == null) {
+                onMessage("读取 Lua 脚本失败")
+            } else {
+                val file = com.example.alistmpv.ui.player.LuaScriptStore.import(mpvConfigDir, name, content)
+                if (file != null) {
+                    luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
+                    luaVersion++
+                    onMessage("已导入 Lua 脚本：${file.name}")
+                } else {
+                    onMessage("导入 Lua 脚本失败")
+                }
+            }
+        }
+    }
 
     val groupPro = stringResource(R.string.settings_group_pro)
     val groupInterface = stringResource(R.string.settings_group_interface)
@@ -185,7 +215,8 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, stringResource(R.string.settings_dlna_title), stringResource(R.string.settings_dlna_subtitle)) { onOpen("DLNA") },
         SettingsEntry(groupAdvanced, Icons.Filled.Language, stringResource(R.string.settings_dandanplay_title), stringResource(R.string.settings_dandanplay_subtitle)) { onOpen("dandanplay 凭据") },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true }
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true }
     )
 
     val q = query.trim()
@@ -277,6 +308,58 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 ok
             },
             onMessage = onMessage
+        )
+    }
+    if (showLuaManager) {
+        val scripts = remember(luaVersion, showLuaManager) {
+            com.example.alistmpv.ui.player.LuaScriptStore.list(mpvConfigDir)
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showLuaManager = false },
+            title = { Text("Lua 脚本", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        "脚本目录：${com.example.alistmpv.ui.player.LuaScriptStore.dirFor(mpvConfigDir).absolutePath}，下次打开播放器生效。",
+                        fontSize = 11.sp,
+                        color = NeoColors.textSecondary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (scripts.isEmpty()) {
+                        Text("尚未添加 Lua 脚本", fontSize = 13.sp, color = NeoColors.textSecondary)
+                    } else {
+                        scripts.forEach { script ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    script.name,
+                                    fontSize = 13.sp,
+                                    color = NeoColors.textDark,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
+                                )
+                                OutlinedButton(onClick = {
+                                    if (com.example.alistmpv.ui.player.LuaScriptStore.delete(mpvConfigDir, script)) {
+                                        luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
+                                        luaVersion++
+                                        onMessage("已删除 ${script.name}")
+                                    } else {
+                                        onMessage("删除 Lua 脚本失败")
+                                    }
+                                }) { Text("删除", fontSize = 12.sp) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { luaLauncher.launch(arrayOf("*/*")) }) { Text("导入 Lua 脚本") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showLuaManager = false }) { Text("关闭") }
+            }
         )
     }
 }
