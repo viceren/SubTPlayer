@@ -91,10 +91,14 @@ import com.example.alistmpv.prefs.SettingsBackup
 import com.example.alistmpv.prefs.ThemeMode
 import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.prefs.settingsDataStore
+import com.example.alistmpv.prefs.WebDavSettingsBackup
 import com.example.alistmpv.ui.player.MpvCacheCleaner
 import com.example.alistmpv.ui.player.PlayerToolId
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -147,6 +151,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uiPrefs: UiPreferences = GlobalContext.get().get()
+    val advanced: AdvancedPreferences = GlobalContext.get().get()
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
@@ -160,6 +165,17 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     var mpvConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)) }
     var luaSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)) }
     var cacheSummary by remember { mutableStateOf(MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))) }
+    var showWebDavBackup by remember { mutableStateOf(false) }
+    var webDavUrl by remember { mutableStateOf("") }
+    var webDavUser by remember { mutableStateOf("") }
+    var webDavPass by remember { mutableStateOf("") }
+    LaunchedEffect(showWebDavBackup) {
+        if (showWebDavBackup) {
+            webDavUrl = advanced.webDavBackupUrl.first()
+            webDavUser = advanced.webDavBackupUser.first()
+            webDavPass = advanced.webDavBackupPass.first()
+        }
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
@@ -268,6 +284,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "导入设置", "从 JSON 文件导入偏好") {
             importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+        },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "WebDAV 备份与恢复", "上传或恢复设置 JSON 备份") {
+            showWebDavBackup = true
         }
     )
 
@@ -411,6 +430,88 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             },
             dismissButton = {
                 OutlinedButton(onClick = { showLuaManager = false }) { Text("关闭") }
+            }
+        )
+    }
+    if (showWebDavBackup) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showWebDavBackup = false },
+            title = { Text("WebDAV 备份与恢复", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        "填写指向备份 JSON 文件的 WebDAV URL（支持 Basic Auth）。上传会覆盖该文件；下载后会立即恢复全部 DataStore 偏好。",
+                        fontSize = 11.sp,
+                        color = NeoColors.textSecondary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        webDavUrl,
+                        { webDavUrl = it },
+                        label = { Text("WebDAV URL") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        webDavUser,
+                        { webDavUser = it },
+                        label = { Text("用户名（可选）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        webDavPass,
+                        { webDavPass = it },
+                        label = { Text("密码（可选）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            scope.launch {
+                                val url = webDavUrl.trim()
+                                val user = webDavUser.trim()
+                                val pass = webDavPass
+                                advanced.setWebDavBackupConfig(url, user, pass)
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val json = SettingsBackup.encode(SettingsBackup.readFrom(context.settingsDataStore))
+                                        WebDavSettingsBackup.upload(url, user, pass, json).getOrThrow()
+                                    }
+                                }
+                                onMessage(res.fold({ "设置备份已上传到 WebDAV" }, { "WebDAV 上传失败：${it.message ?: "未知错误"}" }))
+                            }
+                        }) { Text("上传备份") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                val url = webDavUrl.trim()
+                                val user = webDavUser.trim()
+                                val pass = webDavPass
+                                advanced.setWebDavBackupConfig(url, user, pass)
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val json = WebDavSettingsBackup.download(url, user, pass).getOrThrow()
+                                        val entries = SettingsBackup.decode(json)
+                                        SettingsBackup.applyTo(context.settingsDataStore, entries)
+                                    }
+                                }
+                                onMessage(res.fold({ "已从 WebDAV 恢复 $it 项设置" }, { "WebDAV 恢复失败：${it.message ?: "未知错误"}" }))
+                            }
+                        }) { Text("下载并恢复") }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        advanced.setWebDavBackupConfig(webDavUrl.trim(), webDavUser.trim(), webDavPass)
+                        onMessage("WebDAV 备份配置已保存")
+                    }
+                }) { Text("保存配置") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showWebDavBackup = false }) { Text("关闭") }
             }
         )
     }

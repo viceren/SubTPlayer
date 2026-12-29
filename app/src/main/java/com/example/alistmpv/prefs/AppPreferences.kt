@@ -227,6 +227,10 @@ class AdvancedPreferences(context: Context) {
     val aiApiKey: Flow<String> = ds.data.map { it[AI_KEY] ?: "" }
     val aiModel: Flow<String> = ds.data.map { it[AI_MODEL] ?: "whisper-1" }
     val aiSttLanguage: Flow<String> = ds.data.map { it[AI_STT_LANGUAGE] ?: "auto" }
+    /** WebDAV 设置备份（单个 JSON 文件 URL + 可选 Basic Auth） */
+    val webDavBackupUrl: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_URL] ?: "" }
+    val webDavBackupUser: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_USER] ?: "" }
+    val webDavBackupPass: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_PASS] ?: "" }
     val theme: Flow<ThemeMode> = ds.data.map {
         runCatching { ThemeMode.valueOf(it[THEME] ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM)
     }
@@ -254,6 +258,11 @@ class AdvancedPreferences(context: Context) {
         it[AI_MODEL] = model
     }
     suspend fun setAiSttLanguage(v: String) = ds.edit { it[AI_STT_LANGUAGE] = v }
+    suspend fun setWebDavBackupConfig(url: String, user: String, pass: String) = ds.edit {
+        it[WEBDAV_BACKUP_URL] = url
+        it[WEBDAV_BACKUP_USER] = user
+        it[WEBDAV_BACKUP_PASS] = pass
+    }
     suspend fun setTheme(v: ThemeMode) = ds.edit { it[THEME] = v.name }
 
     companion object {
@@ -276,6 +285,9 @@ class AdvancedPreferences(context: Context) {
         private val AI_KEY = stringPreferencesKey("adv_ai_api_key")
         private val AI_MODEL = stringPreferencesKey("adv_ai_model")
         private val AI_STT_LANGUAGE = stringPreferencesKey("adv_ai_stt_language")
+        private val WEBDAV_BACKUP_URL = stringPreferencesKey("adv_webdav_backup_url")
+        private val WEBDAV_BACKUP_USER = stringPreferencesKey("adv_webdav_backup_user")
+        private val WEBDAV_BACKUP_PASS = stringPreferencesKey("adv_webdav_backup_pass")
         private val THEME = stringPreferencesKey("adv_theme")
     }
 }
