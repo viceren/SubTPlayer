@@ -142,6 +142,11 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    val mpvConfigDir = java.io.File(context.filesDir, "mpv")
+    var showInputConfRoot by remember { mutableStateOf(false) }
+    var showMpvConfRoot by remember { mutableStateOf(false) }
+    var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
+    var mpvConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)) }
 
     val groupPro = stringResource(R.string.settings_group_pro)
     val groupInterface = stringResource(R.string.settings_group_interface)
@@ -178,7 +183,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, stringResource(R.string.settings_openlist_title), stringResource(R.string.settings_openlist_subtitle)) { onOpen("OpenList") },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, stringResource(R.string.settings_dlna_title), stringResource(R.string.settings_dlna_subtitle)) { onOpen("DLNA") },
-        SettingsEntry(groupAdvanced, Icons.Filled.Language, stringResource(R.string.settings_dandanplay_title), stringResource(R.string.settings_dandanplay_subtitle)) { onOpen("dandanplay 凭据") }
+        SettingsEntry(groupAdvanced, Icons.Filled.Language, stringResource(R.string.settings_dandanplay_title), stringResource(R.string.settings_dandanplay_subtitle)) { onOpen("dandanplay 凭据") },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true }
     )
 
     val q = query.trim()
@@ -241,6 +248,36 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 }
             }
         }
+    }
+    if (showMpvConfRoot) {
+        MpvConfigEditorDialog(
+            title = "编辑 mpv.conf",
+            filePath = com.example.alistmpv.ui.player.MpvConfStore.fileFor(mpvConfigDir).absolutePath,
+            initialContent = com.example.alistmpv.ui.player.MpvConfStore.read(mpvConfigDir)
+                .ifBlank { com.example.alistmpv.ui.player.MpvConfStore.TEMPLATE },
+            onDismiss = { showMpvConfRoot = false },
+            onSave = { content ->
+                val ok = com.example.alistmpv.ui.player.MpvConfStore.save(mpvConfigDir, content)
+                if (ok) mpvConfSummary = com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)
+                ok
+            },
+            onMessage = onMessage
+        )
+    }
+    if (showInputConfRoot) {
+        MpvConfigEditorDialog(
+            title = "编辑 input.conf",
+            filePath = com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath,
+            initialContent = com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
+                .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE },
+            onDismiss = { showInputConfRoot = false },
+            onSave = { content ->
+                val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, content)
+                if (ok) inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                ok
+            },
+            onMessage = onMessage
+        )
     }
 }
 
@@ -441,42 +478,18 @@ private fun SettingsSub(
                     )
                     ActionRow("编辑 input.conf", inputConfSummary) { showInputConfEditor = true }
                     if (showInputConfEditor) {
-                        var draft by remember {
-                            mutableStateOf(
-                                com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
-                                    .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE }
-                            )
-                        }
-                        androidx.compose.material3.AlertDialog(
-                            onDismissRequest = { showInputConfEditor = false },
-                            title = { Text("编辑 input.conf", color = NeoColors.title, fontWeight = FontWeight.Bold) },
-                            text = {
-                                Column {
-                                    Text(
-                                        "保存到 ${com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath}，下次打开播放器生效；清空后保存可恢复默认绑定。",
-                                        fontSize = 11.sp,
-                                        color = NeoColors.textSecondary
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        draft,
-                                        { draft = it },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
-                                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                    )
-                                }
+                        MpvConfigEditorDialog(
+                            title = "编辑 input.conf",
+                            filePath = com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath,
+                            initialContent = com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
+                                .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE },
+                            onDismiss = { showInputConfEditor = false },
+                            onSave = { content ->
+                                val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, content)
+                                if (ok) inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                                ok
                             },
-                            confirmButton = {
-                                Button(onClick = {
-                                    val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, draft)
-                                    inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
-                                    showInputConfEditor = false
-                                    onMessage(if (ok) "input.conf 已保存，下次打开播放器生效" else "input.conf 保存失败")
-                                }) { Text("保存") }
-                            },
-                            dismissButton = {
-                                OutlinedButton(onClick = { showInputConfEditor = false }) { Text("取消") }
-                            }
+                            onMessage = onMessage
                         )
                     }
                 }
@@ -897,6 +910,48 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold,
         color = NeoColors.title,
         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
+    )
+}
+
+@Composable
+private fun MpvConfigEditorDialog(
+    title: String,
+    filePath: String,
+    initialContent: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Boolean,
+    onMessage: (String) -> Unit
+) {
+    var draft by remember { mutableStateOf(initialContent) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, color = NeoColors.title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(
+                    "保存到 $filePath，下次打开播放器生效；清空后保存可恢复默认。",
+                    fontSize = 11.sp,
+                    color = NeoColors.textSecondary
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    draft,
+                    { draft = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val ok = onSave(draft)
+                onMessage(if (ok) "$title 已保存，下次打开播放器生效" else "$title 保存失败")
+                if (ok) onDismiss()
+            }) { Text("保存") }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text("取消") }
+        }
     )
 }
 
