@@ -2,13 +2,14 @@ package com.example.alistmpv.repository.ai
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * AI 字幕生成（M6）：抽音轨 → 转写 → 生成 .srt。
@@ -24,84 +25,144 @@ object AiSubtitleGenerator {
         val endpoint: String = "https://api.openai.com/v1/audio/transcriptions",
         val apiKey: String = "",
         val model: String = "whisper-1",
-        val language: String = "zh"
+        /** 空字符串或 auto 表示自动识别，不向接口传 language。 */
+        val language: String = ""
     )
+
+    data class Segment(val startMs: Long, val endMs: Long, val text: String)
 
     sealed interface Result {
         data class Success(val file: File, val text: String) : Result
         data class Error(val message: String) : Result
     }
 
-    private fun formatTimestamp(ms: Long): String {
-        val h = ms / 3_600_000
-        val m = (ms % 3_600_000) / 60_000
-        val s = (ms % 60_000) / 1000
-        val milli = ms % 1000
-        return "%02d:%02d:%02d,%03d".format(h, m, s, milli)
+    internal fun endpointFor(base: String, suffix: String): String {
+        val b = base.trim().trimEnd('/')
+        return if (b.endsWith(suffix)) b else "$b$suffix"
     }
 
-    /** 把 URI 指向的音频以 multipart/form-data 提交到 OpenAI 兼容转写接口。 */
+    /** 纯函数：把转写分段组装为 SRT；无分段时用全文生成单条字幕。 */
+    internal fun buildSrt(segments: List<Segment>, fallbackText: String): String {
+        val cues = segments.mapIndexedNotNull { i, seg ->
+            val text = seg.text.trim()
+            if (text.isBlank()) return@mapIndexedNotNull null
+            val start = seg.startMs.coerceAtLeast(0)
+            val end = seg.endMs.coerceAtLeast(start).let { if (it <= start) start + 1000 else it }
+            SubtitleCue(i + 1, start, end, text)
+        }
+        if (cues.isNotEmpty()) return SubtitleText.toSrt(cues)
+        val text = fallbackText.trim()
+        if (text.isBlank()) return ""
+        return SubtitleText.toSrt(listOf(SubtitleCue(1, 0, 10_000, text)))
+    }
+
+    /** 解析 verbose_json 响应，返回 (SRT, 全文)。 */
+    internal fun parseVerboseJson(resp: String): Pair<String, String> {
+        val json = JSONObject(resp)
+        val text = json.optString("text", "").trim()
+        val segments = ArrayList<Segment>()
+        json.optJSONArray("segments")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                segments.add(
+                    Segment(
+                        startMs = (o.optDouble("start", 0.0) * 1000).toLong(),
+                        endMs = (o.optDouble("end", 0.0) * 1000).toLong(),
+                        text = o.optString("text", "").trim()
+                    )
+                )
+            }
+        }
+        return buildSrt(segments, text) to text
+    }
+
+    private data class UploadFile(val name: String, val mime: String, val size: Long?)
+
+    private fun queryUploadFile(context: Context, uri: Uri): UploadFile {
+        var name = "audio.mp4"
+        var size: Long? = null
+        runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (ni >= 0) c.getString(ni)?.takeIf { it.isNotBlank() }?.let { name = it }
+                    val si = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
+                }
+            }
+        }
+        val mime = context.contentResolver.getType(uri)?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+        return UploadFile(name, mime, size)
+    }
+
+    private fun escapeQuoted(value: String): String =
+        value.replace("\"", "_").replace("\r", "").replace("\n", " ")
+
+    /** 流式 multipart/form-data 提交音视频到 OpenAI 兼容转写接口，避免整文件读入内存。 */
     suspend fun transcribe(
         context: Context,
         audioUri: Uri,
         outputDir: File,
         baseName: String,
-        config: Config
-    ): Result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        config: Config,
+        onProgress: suspend (uploaded: Long, total: Long) -> Unit = { _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
         if (config.apiKey.isBlank()) {
             return@withContext Result.Error("未配置 AI 转写 API Key")
         }
         runCatching {
-            val bytes = context.contentResolver.openInputStream(audioUri)?.use { it.readBytes() }
-                ?: error("无法读取音频")
+            val upload = queryUploadFile(context, audioUri)
             val boundary = "----AlistMpvBoundary${System.currentTimeMillis()}"
-            val body = ByteArrayOutputStream().apply {
-                fun part(name: String, value: String) {
-                    write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
-                }
-                part("model", config.model)
-                part("language", config.language)
-                part("response_format", "verbose_json")
-                write(("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.mp4\"\r\n" +
-                    "Content-Type: application/octet-stream\r\n\r\n").toByteArray())
-                write(bytes)
-                write("\r\n--$boundary--\r\n".toByteArray())
-            }.toByteArray()
-
             val conn = URL(config.endpoint).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = 20_000
-            conn.readTimeout = 120_000
+            conn.readTimeout = 180_000
+            val prefix = buildString {
+                fun part(name: String, value: String) {
+                    append("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n")
+                }
+                part("model", config.model)
+                val language = config.language.trim()
+                if (language.isNotBlank() && !language.equals("auto", true)) part("language", language)
+                part("response_format", "verbose_json")
+                append("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"${escapeQuoted(upload.name)}\"\r\n")
+                append("Content-Type: ${upload.mime}\r\n\r\n")
+            }.toByteArray()
+            val suffix = "\r\n--$boundary--\r\n".toByteArray()
+            val totalLength = upload.size?.let { prefix.size.toLong() + it + suffix.size }
+            if (totalLength != null) conn.setFixedLengthStreamingMode(totalLength)
+            else conn.setChunkedStreamingMode(64 * 1024)
             conn.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            conn.outputStream.use { it.write(body) }
+            conn.outputStream.use { out ->
+                out.write(prefix)
+                val input = context.contentResolver.openInputStream(audioUri) ?: error("无法读取音视频文件")
+                var uploaded = 0L
+                input.use { stream ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        val n = stream.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        uploaded += n
+                        onProgress(uploaded, upload.size ?: uploaded)
+                    }
+                }
+                out.write(suffix)
+                out.flush()
+            }
             val code = conn.responseCode
             val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) error("HTTP $code: ${resp.take(200)}")
-
-            val json = JSONObject(resp)
-            val text = json.optString("text", "")
-            // verbose_json 带 segments 时生成带时间轴的 SRT
-            val srt = StringBuilder()
-            val segments = json.optJSONArray("segments")
-            if (segments != null && segments.length() > 0) {
-                for (i in 0 until segments.length()) {
-                    val seg = segments.getJSONObject(i)
-                    val start = (seg.optDouble("start", 0.0) * 1000).toLong()
-                    val end = (seg.optDouble("end", 0.0) * 1000).toLong()
-                    srt.append(i + 1).append('\n')
-                        .append(formatTimestamp(start)).append(" --> ").append(formatTimestamp(end)).append('\n')
-                        .append(seg.optString("text", "").trim()).append("\n\n")
-                }
-            } else {
-                srt.append(1).append('\n')
-                    .append("00:00:00,000 --> 00:00:10,000\n")
-                    .append(text.trim()).append('\n')
-            }
+            val (srt, text) = parseVerboseJson(resp)
+            if (srt.isBlank()) error("转写结果为空")
             outputDir.mkdirs()
-            val file = File(outputDir, "$baseName.ai.srt").apply { writeText(srt.toString()) }
+            val file = File(outputDir, "$baseName.ai.srt").apply { writeText(srt) }
             Result.Success(file, text)
         }.getOrElse { t ->
             Log.e("AiSubtitle", "转写失败", t)

@@ -226,6 +226,7 @@ class AdvancedPreferences(context: Context) {
     val aiEndpoint: Flow<String> = ds.data.map { it[AI_ENDPOINT] ?: "https://api.openai.com/v1" }
     val aiApiKey: Flow<String> = ds.data.map { it[AI_KEY] ?: "" }
     val aiModel: Flow<String> = ds.data.map { it[AI_MODEL] ?: "whisper-1" }
+    val aiSttLanguage: Flow<String> = ds.data.map { it[AI_STT_LANGUAGE] ?: "auto" }
     val theme: Flow<ThemeMode> = ds.data.map {
         runCatching { ThemeMode.valueOf(it[THEME] ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM)
     }
@@ -252,6 +253,7 @@ class AdvancedPreferences(context: Context) {
         it[AI_KEY] = apiKey
         it[AI_MODEL] = model
     }
+    suspend fun setAiSttLanguage(v: String) = ds.edit { it[AI_STT_LANGUAGE] = v }
     suspend fun setTheme(v: ThemeMode) = ds.edit { it[THEME] = v.name }
 
     companion object {
@@ -273,6 +275,7 @@ class AdvancedPreferences(context: Context) {
         private val AI_ENDPOINT = stringPreferencesKey("adv_ai_endpoint")
         private val AI_KEY = stringPreferencesKey("adv_ai_api_key")
         private val AI_MODEL = stringPreferencesKey("adv_ai_model")
+        private val AI_STT_LANGUAGE = stringPreferencesKey("adv_ai_stt_language")
         private val THEME = stringPreferencesKey("adv_theme")
     }
 }

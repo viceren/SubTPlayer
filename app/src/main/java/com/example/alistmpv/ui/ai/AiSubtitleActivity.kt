@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
@@ -38,7 +39,9 @@ import com.example.alistmpv.repository.ai.TranslateProvider
 import com.example.alistmpv.repository.ai.TranslationEngine
 import com.example.alistmpv.repository.ai.TranslationOutcome
 import com.example.alistmpv.ui.neoplayer.NeoSubActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 /** AI 字幕生成与在线翻译（M6）：ML Kit 离线 + 多服务商云端 + 字幕文件翻译。 */
@@ -58,6 +61,7 @@ class AiSubtitleActivity : NeoSubActivity() {
                 val ep by prefs.aiEndpoint.collectAsState(initial = "https://api.openai.com/v1")
                 val key by prefs.aiApiKey.collectAsState(initial = "")
                 val md by prefs.aiModel.collectAsState(initial = "whisper-1")
+                val sttLang by prefs.aiSttLanguage.collectAsState(initial = "auto")
                 androidx.compose.runtime.LaunchedEffect(ep, key, md) {
                     endpoint = ep; apiKey = key; model = md
                 }
@@ -66,9 +70,10 @@ class AiSubtitleActivity : NeoSubActivity() {
                 var targetLang by remember { mutableStateOf("中文") }
                 var translateText by remember { mutableStateOf("") }
                 var status by remember { mutableStateOf("") }
+                var generatedFile by remember { mutableStateOf<java.io.File?>(null) }
 
                 val pickAudio = remember { mutableStateOf<Uri?>(null) }
-                val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+                val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     pickAudio.value = uri
                 }
                 var audioUri by pickAudio
@@ -82,6 +87,39 @@ class AiSubtitleActivity : NeoSubActivity() {
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     intent.getStringExtra(EXTRA_SUBTITLE_URI)?.let { subtitleUri = Uri.parse(it) }
                     intent.getStringExtra(EXTRA_TARGET_LANG)?.let { targetLang = it }
+                    intent.getStringExtra(EXTRA_AUDIO_URI)?.let { audioUri = Uri.parse(it) }
+                }
+
+                val outRoot = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "subtitles")
+                val sttOptions = listOf(
+                    "auto" to "自动识别", "zh" to "中文", "en" to "英语", "ja" to "日语",
+                    "ko" to "韩语", "fr" to "法语", "de" to "德语", "es" to "西班牙语", "ru" to "俄语"
+                )
+                val translateSubtitleFile: (java.io.File, String) -> Unit = { sourceFile, input ->
+                    scope.launch {
+                        status = "翻译中…"
+                        val ep = if (provider == TranslateProvider.OPENAI_COMPAT) {
+                            AiSubtitleGenerator.endpointFor(endpoint, "/chat/completions")
+                        } else ""
+                        val r = TranslationEngine.translateSubtitle(
+                            context = context,
+                            input = input,
+                            target = targetLang,
+                            provider = provider,
+                            apiKey = apiKey.trim(),
+                            endpointOverride = ep,
+                            onProgress = { done, total -> status = "翻译中 $done/$total" }
+                        )
+                        status = when (r) {
+                            is TranslationOutcome.Ok -> {
+                                val out = TranslationEngine.writeTranslatedSubtitle(
+                                    sourceFile, TranslationEngine.languageCode(targetLang), r.text
+                                )
+                                "已生成: ${out.absolutePath}"
+                            }
+                            is TranslationOutcome.Err -> "失败: ${r.message}"
+                        }
+                    }
                 }
 
                 Column(
@@ -113,6 +151,13 @@ class AiSubtitleActivity : NeoSubActivity() {
                             if (provider == TranslateProvider.OPENAI_COMPAT) {
                                 OutlinedTextField(endpoint, { endpoint = it }, label = { Text("API Base（如 https://api.openai.com/v1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             }
+                            OutlinedTextField(model, { model = it }, label = { Text("转写模型（如 whisper-1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    prefs.setAiConfig(endpoint.trim(), apiKey.trim(), model.trim())
+                                    status = "AI 配置已保存"
+                                }
+                            }) { Text("保存 AI 配置") }
                         }
                     }
 
@@ -131,28 +176,10 @@ class AiSubtitleActivity : NeoSubActivity() {
                                             status = "无法读取字幕文件"
                                             return@launch
                                         }
-                                        val ep = if (provider == TranslateProvider.OPENAI_COMPAT) endpoint.trimEnd('/') + "/chat/completions" else ""
-                                        val r = TranslationEngine.translateSubtitle(
-                                            context = context,
-                                            input = input,
-                                            target = targetLang,
-                                            provider = provider,
-                                            apiKey = apiKey.trim(),
-                                            endpointOverride = ep,
-                                            onProgress = { done, total -> status = "翻译中 $done/$total" }
-                                        )
-                                        status = when (r) {
-                                            is TranslationOutcome.Ok -> {
-                                                val name = uri.lastPathSegment ?: "subtitle.srt"
-                                                val out = TranslationEngine.writeTranslatedSubtitle(
-                                                    java.io.File(context.filesDir, name),
-                                                    TranslationEngine.languageCode(targetLang),
-                                                    r.text
-                                                )
-                                                "已生成: ${out.absolutePath}"
-                                            }
-                                            is TranslationOutcome.Err -> "失败: ${r.message}"
-                                        }
+                                        outRoot.mkdirs()
+                                        val sourceFile = java.io.File(outRoot, uri.lastPathSegment ?: "subtitle.srt")
+                                        runCatching { sourceFile.writeText(input) }
+                                        translateSubtitleFile(sourceFile, input)
                                     }
                                 }) { Text("翻译字幕文件") }
                             }
@@ -166,7 +193,9 @@ class AiSubtitleActivity : NeoSubActivity() {
                             Button(onClick = {
                                 scope.launch {
                                     status = "翻译中…"
-                                    val ep = if (provider == TranslateProvider.OPENAI_COMPAT) endpoint.trimEnd('/') + "/chat/completions" else ""
+                                    val ep = if (provider == TranslateProvider.OPENAI_COMPAT) {
+                                        AiSubtitleGenerator.endpointFor(endpoint, "/chat/completions")
+                                    } else ""
                                     val r = if (provider == TranslateProvider.ML_KIT)
                                         TranslationEngine.translateOffline(context, translateText, targetLang)
                                     else
@@ -184,25 +213,52 @@ class AiSubtitleActivity : NeoSubActivity() {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("语音转字幕", style = MaterialTheme.typography.titleMedium)
                             Text("选择本地音视频，上传音频至转写端点生成 .srt")
-                            Button(onClick = { audioLauncher.launch("audio/*") }) { Text("选择音频文件") }
+                            Button(onClick = { audioLauncher.launch(arrayOf("audio/*", "video/*")) }) { Text("选择音视频文件") }
+                            val sttLabel = sttOptions.firstOrNull { it.first == sttLang }?.second ?: "自动识别"
+                            OutlinedButton(onClick = {
+                                val idx = sttOptions.indexOfFirst { it.first == sttLang }.coerceAtLeast(0)
+                                val next = sttOptions[(idx + 1) % sttOptions.size]
+                                scope.launch { prefs.setAiSttLanguage(next.first) }
+                            }) { Text("识别语言：$sttLabel") }
                             audioUri?.let { uri ->
                                 Text("已选: $uri", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
                                         status = "转写中…"
                                         val cfg = AiSubtitleGenerator.Config(
-                                            endpoint = endpoint.trimEnd('/') + "/audio/transcriptions",
+                                            endpoint = AiSubtitleGenerator.endpointFor(endpoint, "/audio/transcriptions"),
                                             apiKey = apiKey.trim(),
-                                            model = model.trim().ifBlank { "whisper-1" }
+                                            model = model.trim().ifBlank { "whisper-1" },
+                                            language = if (sttLang == "auto") "" else sttLang
                                         )
-                                        val out = java.io.File(context.filesDir, "subtitles")
-                                        val r = AiSubtitleGenerator.transcribe(context, uri, out, "ai_" + System.currentTimeMillis(), cfg)
+                                        val r = AiSubtitleGenerator.transcribe(
+                                            context, uri, outRoot, "ai_" + System.currentTimeMillis(), cfg,
+                                            onProgress = { uploaded, total ->
+                                                withContext(Dispatchers.Main) {
+                                                    status = if (total > 0) {
+                                                        "上传转写中 ${(uploaded * 100 / total).coerceIn(0, 100)}%"
+                                                    } else "上传转写中…"
+                                                }
+                                            }
+                                        )
                                         status = when (r) {
-                                            is AiSubtitleGenerator.Result.Success -> "已生成: ${r.file.absolutePath}\n${r.text.take(120)}"
+                                            is AiSubtitleGenerator.Result.Success -> {
+                                                generatedFile = r.file
+                                                "已生成: ${r.file.absolutePath}\n${r.text.take(120)}"
+                                            }
                                             is AiSubtitleGenerator.Result.Error -> "失败: ${r.message}"
                                         }
                                     }
                                 }) { Text("开始转写") }
+                                generatedFile?.let { file ->
+                                    Button(onClick = {
+                                        scope.launch {
+                                            val input = runCatching { file.readText() }.getOrNull()
+                                            if (input.isNullOrBlank()) status = "无法读取生成的字幕"
+                                            else translateSubtitleFile(file, input)
+                                        }
+                                    }) { Text("翻译该字幕") }
+                                }
                             }
                         }
                     }
@@ -216,6 +272,7 @@ class AiSubtitleActivity : NeoSubActivity() {
     companion object {
         const val EXTRA_SUBTITLE_URI = "subtitle_uri"
         const val EXTRA_TARGET_LANG = "target_lang"
+        const val EXTRA_AUDIO_URI = "audio_uri"
 
         fun start(context: Context) {
             context.startActivity(Intent(context, AiSubtitleActivity::class.java))
