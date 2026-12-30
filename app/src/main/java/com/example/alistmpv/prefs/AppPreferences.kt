@@ -231,6 +231,8 @@ class AdvancedPreferences(context: Context) {
     val webDavBackupUrl: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_URL] ?: "" }
     val webDavBackupUser: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_USER] ?: "" }
     val webDavBackupPass: Flow<String> = ds.data.map { it[WEBDAV_BACKUP_PASS] ?: "" }
+    /** 自定义 mpv 配置存储位置（SAF 目录树 URI） */
+    val mpvConfigStorageUri: Flow<String> = ds.data.map { it[MPV_CONFIG_STORAGE_URI] ?: "" }
     val theme: Flow<ThemeMode> = ds.data.map {
         runCatching { ThemeMode.valueOf(it[THEME] ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM)
     }
@@ -263,6 +265,7 @@ class AdvancedPreferences(context: Context) {
         it[WEBDAV_BACKUP_USER] = user
         it[WEBDAV_BACKUP_PASS] = pass
     }
+    suspend fun setMpvConfigStorageUri(uri: String) = ds.edit { it[MPV_CONFIG_STORAGE_URI] = uri }
     suspend fun setTheme(v: ThemeMode) = ds.edit { it[THEME] = v.name }
 
     companion object {
@@ -288,6 +291,7 @@ class AdvancedPreferences(context: Context) {
         private val WEBDAV_BACKUP_URL = stringPreferencesKey("adv_webdav_backup_url")
         private val WEBDAV_BACKUP_USER = stringPreferencesKey("adv_webdav_backup_user")
         private val WEBDAV_BACKUP_PASS = stringPreferencesKey("adv_webdav_backup_pass")
+        private val MPV_CONFIG_STORAGE_URI = stringPreferencesKey("adv_mpv_config_storage_uri")
         private val THEME = stringPreferencesKey("adv_theme")
     }
 }

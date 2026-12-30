@@ -728,6 +728,19 @@ class PlayerActivity : ComponentActivity() {
                                         subtitleFontsDir = subFontsDirPref.ifBlank { ctx.filesDir.absolutePath + "/fonts/" },
                                         screenshotDirectory = ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)?.absolutePath.orEmpty()
                                     )
+                                    // 若配置了自定义配置存储位置，先用所选 SAF 文件夹内容刷新私有 mpv 配置目录
+                                    val configStorageUriNow = runBlocking { advancedPreferences.mpvConfigStorageUri.first() }
+                                    if (configStorageUriNow.isNotBlank()) {
+                                        runCatching {
+                                            runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                                                com.example.alistmpv.ui.player.MpvConfigStorage.importFromTree(
+                                                    ctx,
+                                                    android.net.Uri.parse(configStorageUriNow),
+                                                    java.io.File(ctx.filesDir, "mpv")
+                                                )
+                                            }
+                                        }
+                                    }
                                     val options = MpvOptions.build(config)
                                     // factory 只执行一次，collectAsState 首帧还是 initial 值，这里同步读取持久化偏好
                                     val anime4kNow = runBlocking { advancedPreferences.enableAnime4k.first() }

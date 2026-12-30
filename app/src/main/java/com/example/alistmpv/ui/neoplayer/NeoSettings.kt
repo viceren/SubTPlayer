@@ -93,6 +93,7 @@ import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.prefs.settingsDataStore
 import com.example.alistmpv.prefs.WebDavSettingsBackup
 import com.example.alistmpv.ui.player.MpvCacheCleaner
+import com.example.alistmpv.ui.player.MpvConfigStorage
 import com.example.alistmpv.ui.player.PlayerToolId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -160,11 +161,49 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     var showInputConfRoot by remember { mutableStateOf(false) }
     var showMpvConfRoot by remember { mutableStateOf(false) }
     var showLuaManager by remember { mutableStateOf(false) }
+    var showConfigStorage by remember { mutableStateOf(false) }
     var luaVersion by remember { mutableStateOf(0) }
     var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
     var mpvConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)) }
     var luaSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)) }
     var cacheSummary by remember { mutableStateOf(MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))) }
+    val mpvStorageUri by advanced.mpvConfigStorageUri.collectAsState(initial = "")
+    val pickConfigTree = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            scope.launch {
+                advanced.setMpvConfigStorageUri(uri.toString())
+                val count = withContext(Dispatchers.IO) { MpvConfigStorage.exportToTree(context, uri, mpvConfigDir) }
+                onMessage("已选择配置文件夹并导出 $count 个文件")
+            }
+        }
+    }
+    fun launchConfigTreePicker() {
+        val initial = runCatching {
+            if (mpvStorageUri.isBlank()) error("no saved uri")
+            val current = android.net.Uri.parse(mpvStorageUri)
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                current, android.provider.DocumentsContract.getTreeDocumentId(current)
+            )
+        }.getOrNull() ?: android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/document/primary%3ADownload%2FSubTPlayerConfig"
+        )
+        pickConfigTree.launch(
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
+                putExtra("android.provider.extra.INITIAL_URI", initial)
+            }
+        )
+    }
     var showWebDavBackup by remember { mutableStateOf(false) }
     var webDavUrl by remember { mutableStateOf("") }
     var webDavUser by remember { mutableStateOf("") }
@@ -218,6 +257,11 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 if (file != null) {
                     luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
                     luaVersion++
+                    if (mpvStorageUri.isNotBlank()) scope.launch {
+                        withContext(Dispatchers.IO) {
+                            MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                        }
+                    }
                     onMessage("已导入 Lua 脚本：${file.name}")
                 } else {
                     onMessage("导入 Lua 脚本失败")
@@ -265,6 +309,13 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },
+        SettingsEntry(
+            groupAdvanced,
+            Icons.Filled.Settings,
+            "配置存储位置",
+            if (mpvStorageUri.isBlank()) "默认：应用私有 mpv 目录"
+            else "自定义文件夹：${MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))}"
+        ) { showConfigStorage = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "清除缓存", "mpv / 字体 / 导入字幕缓存（$cacheSummary）") {
             val freed = MpvCacheCleaner.clearAll(context)
             cacheSummary = MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))
@@ -361,6 +412,11 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             onSave = { content ->
                 val ok = com.example.alistmpv.ui.player.MpvConfStore.save(mpvConfigDir, content)
                 if (ok) mpvConfSummary = com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)
+                if (ok && mpvStorageUri.isNotBlank()) scope.launch {
+                    withContext(Dispatchers.IO) {
+                        MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                    }
+                }
                 ok
             },
             onMessage = onMessage
@@ -376,6 +432,11 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             onSave = { content ->
                 val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, content)
                 if (ok) inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                if (ok && mpvStorageUri.isNotBlank()) scope.launch {
+                    withContext(Dispatchers.IO) {
+                        MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                    }
+                }
                 ok
             },
             onMessage = onMessage
@@ -415,6 +476,11 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                     if (com.example.alistmpv.ui.player.LuaScriptStore.delete(mpvConfigDir, script)) {
                                         luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
                                         luaVersion++
+                                        if (mpvStorageUri.isNotBlank()) scope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                                            }
+                                        }
                                         onMessage("已删除 ${script.name}")
                                     } else {
                                         onMessage("删除 Lua 脚本失败")
@@ -515,6 +581,62 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             }
         )
     }
+    if (showConfigStorage) {
+        val label = if (mpvStorageUri.isBlank()) "应用私有目录（默认）" else MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showConfigStorage = false },
+            title = { Text("配置存储位置", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("当前：$label", fontSize = 13.sp, color = NeoColors.textDark)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "mpv 运行时使用应用私有 configDir；每次打开播放器前会从所选文件夹导入 mpv.conf / input.conf / scripts，保存配置或手动导出时写回该文件夹。",
+                        fontSize = 11.sp,
+                        color = NeoColors.textSecondary
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = { launchConfigTreePicker() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("选择配置文件夹")
+                    }
+                    if (mpvStorageUri.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                scope.launch {
+                                    val n = withContext(Dispatchers.IO) {
+                                        MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                                    }
+                                    onMessage("已导出 $n 个文件")
+                                }
+                            }) { Text("导出当前配置") }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    val n = withContext(Dispatchers.IO) {
+                                        MpvConfigStorage.importFromTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                                    }
+                                    inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                                    mpvConfSummary = com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)
+                                    luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
+                                    onMessage("已从文件夹恢复 $n 个文件")
+                                }
+                            }) { Text("从文件夹恢复") }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                advanced.setMpvConfigStorageUri("")
+                                onMessage("已恢复默认配置位置")
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("使用默认位置") }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showConfigStorage = false }) { Text("关闭") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -570,6 +692,7 @@ private fun SettingsSub(
     val playerPrefs: PlayerPreferences = koin.get()
     val uiPrefs: UiPreferences = koin.get()
     val scope = rememberCoroutineScope()
+    val mpvStorageUri by advanced.mpvConfigStorageUri.collectAsState(initial = "")
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -723,6 +846,11 @@ private fun SettingsSub(
                             onSave = { content ->
                                 val ok = com.example.alistmpv.ui.player.InputConfStore.save(mpvConfigDir, content)
                                 if (ok) inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
+                                if (ok && mpvStorageUri.isNotBlank()) scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
+                                    }
+                                }
                                 ok
                             },
                             onMessage = onMessage
