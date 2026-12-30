@@ -153,6 +153,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val scope = rememberCoroutineScope()
     val uiPrefs: UiPreferences = GlobalContext.get().get()
     val advanced: AdvancedPreferences = GlobalContext.get().get()
+    val autoStartLast by advanced.autoStartLastPlayed.collectAsState(initial = false)
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
@@ -306,6 +307,15 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, stringResource(R.string.settings_openlist_title), stringResource(R.string.settings_openlist_subtitle)) { onOpen("OpenList") },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, stringResource(R.string.settings_dlna_title), stringResource(R.string.settings_dlna_subtitle)) { onOpen("DLNA") },
         SettingsEntry(groupAdvanced, Icons.Filled.Language, stringResource(R.string.settings_dandanplay_title), stringResource(R.string.settings_dandanplay_subtitle)) { onOpen("dandanplay 凭据") },
+        SettingsEntry(
+            groupAdvanced,
+            Icons.Filled.PlayCircle,
+            "自动播放上次视频",
+            if (autoStartLast) "已开启：打开应用自动播放最近一次视频"
+            else "已关闭：点击开启"
+        ) {
+            scope.launch { advanced.setAutoStartLastPlayed(!autoStartLast) }
+        },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },

@@ -9,12 +9,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
+import com.example.alistmpv.database.RecentPlayedDao
 import com.example.alistmpv.dlna.DlnaReceiverService
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.prefs.ThemeMode
 import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.ui.neoplayer.NeoHomeScreen
 import com.example.alistmpv.ui.neoplayer.NeoLightColorScheme
+import com.example.alistmpv.ui.player.AutoStartLastPlayed
+import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -35,6 +38,18 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 if (advanced.enableDlnaReceiver.first()) {
                     DlnaReceiverService.start(this@MainActivity)
+                }
+            }
+        }
+        // 原版「自动播放上次视频」：仅首次启动（非重建）且开关开启时拉起播放器
+        if (savedInstanceState == null) {
+            lifecycleScope.launch {
+                runCatching {
+                    if (!advanced.autoStartLastPlayed.first()) return@runCatching
+                    val recent = koin.get<RecentPlayedDao>().recent(1).first().firstOrNull() ?: return@runCatching
+                    if (AutoStartLastPlayed.shouldPlay(recent.uri) { java.io.File(it).exists() }) {
+                        PlayerActivity.start(this@MainActivity, recent.uri)
+                    }
                 }
             }
         }
