@@ -28,6 +28,7 @@ class AppLocaleOptionsTest {
         assertTrue(AppLocaleOptions.isTranslated("en-US"))
         assertTrue(AppLocaleOptions.isTranslated("zh-TW"))
         assertTrue(AppLocaleOptions.isTranslated("zh-HK"))
+        assertTrue(AppLocaleOptions.isTranslated("de"))
         assertFalse(AppLocaleOptions.isTranslated("ar"))
         assertFalse(AppLocaleOptions.isTranslated("xx-XX"))
     }

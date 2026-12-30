@@ -14,7 +14,7 @@ object AppLocaleOptions {
         AppLocaleOption("ar", "العربية"),
         AppLocaleOption("bn", "বাংলা"),
         AppLocaleOption("da", "Dansk"),
-        AppLocaleOption("de", "Deutsch"),
+        AppLocaleOption("de", "Deutsch", translated = true),
         AppLocaleOption("es", "Español"),
         AppLocaleOption("fr", "Français"),
         AppLocaleOption("hi", "हिन्दी"),

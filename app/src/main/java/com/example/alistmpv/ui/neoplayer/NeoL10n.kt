@@ -13,7 +13,7 @@ object NeoL10n {
     @Volatile
     private var cachedTag: String = ""
 
-    enum class Script { SIMPLIFIED, TRADITIONAL, ENGLISH }
+    enum class Script { SIMPLIFIED, TRADITIONAL, ENGLISH, GERMAN }
 
     fun tag(context: android.content.Context): String {
         val tag = AppLocale.savedTag(context)
@@ -35,6 +35,7 @@ object NeoL10n {
             lower.startsWith("zh-tw") || lower.startsWith("zh-hk") || lower.startsWith("zh-hant") ||
                 lower.contains("-tw") || lower.contains("-hk") || lower.contains("-hant") -> Script.TRADITIONAL
             lower.startsWith("zh") -> Script.SIMPLIFIED
+            lower.startsWith("de") -> Script.GERMAN
             lower.startsWith("en") -> Script.ENGLISH
             else -> Script.ENGLISH // 其它语言资源未完整翻译，暂以英文兜底
         }
@@ -47,6 +48,15 @@ object NeoL10n {
         when (script(context)) {
             Script.TRADITIONAL -> tw
             Script.ENGLISH -> en
+            Script.GERMAN -> en
+            Script.SIMPLIFIED -> zh
+        }
+
+    fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String): String =
+        when (script(context)) {
+            Script.TRADITIONAL -> tw
+            Script.GERMAN -> de
+            Script.ENGLISH -> en
             Script.SIMPLIFIED -> zh
         }
 }
@@ -58,3 +68,7 @@ fun L(zh: String, en: String): String =
 @Composable
 fun L(zh: String, tw: String, en: String): String =
     NeoL10n.t(LocalContext.current, zh, tw, en)
+
+@Composable
+fun L(zh: String, tw: String, en: String, de: String): String =
+    NeoL10n.t(LocalContext.current, zh, tw, en, de)
