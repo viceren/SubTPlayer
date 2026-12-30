@@ -81,6 +81,7 @@ class MPVView @JvmOverloads constructor(
         voArg: String = "gpu",
         configDir: String = context.filesDir.absolutePath + "/mpv",
         cacheDir: String = context.cacheDir.absolutePath + "/mpv",
+        loadScripts: Boolean = true,
         options: Map<String, String>? = null,
         postOptions: Map<String, String>? = null
     ): Boolean {
@@ -96,7 +97,7 @@ class MPVView @JvmOverloads constructor(
                 MPVLib.create(context.applicationContext)
                 MPVLib.setOptionString("config", "yes")
                 MPVLib.setOptionString("config-dir", configDir)
-                MPVLib.setOptionString("load-scripts", "yes")
+                MPVLib.setOptionString("load-scripts", if (loadScripts) "yes" else "no")
                 for (name in arrayOf("gpu-shader-cache-dir", "icc-cache-dir")) {
                     MPVLib.setOptionString(name, cacheDir)
                 }

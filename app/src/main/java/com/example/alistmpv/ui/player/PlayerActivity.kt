@@ -770,6 +770,7 @@ class PlayerActivity : ComponentActivity() {
                                         voArg = config.vo,
                                         configDir = ctx.filesDir.absolutePath + "/mpv",
                                         cacheDir = ctx.cacheDir.absolutePath + "/mpv",
+                                        loadScripts = runBlocking { advancedPreferences.enableLuaScripts.first() },
                                         options = options,
                                         postOptions = mapOf(
                                             "vo" to config.vo,

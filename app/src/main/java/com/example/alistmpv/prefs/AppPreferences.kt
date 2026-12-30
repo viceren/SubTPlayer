@@ -215,6 +215,8 @@ class AdvancedPreferences(context: Context) {
     val enableFrc: Flow<Boolean> = ds.data.map { it[FRC] ?: false }
     /** 打开应用时自动播放最近一次视频 */
     val autoStartLastPlayed: Flow<Boolean> = ds.data.map { it[AUTO_START_LAST_PLAYED] ?: false }
+    /** 是否加载 config-dir/scripts 下的 Lua/JS 脚本 */
+    val enableLuaScripts: Flow<Boolean> = ds.data.map { it[ENABLE_LUA_SCRIPTS] ?: true }
     val danmakuSync: Flow<Boolean> = ds.data.map { it[DANMAKU_SYNC] ?: true }
     val customUserAgent: Flow<String> = ds.data.map { it[USER_AGENT] ?: DEFAULT_USER_AGENT }
     /** dandanplay 开发者凭据（原版内置；复刻由用户自申请后填入）。 */
@@ -246,6 +248,7 @@ class AdvancedPreferences(context: Context) {
     suspend fun setEnableHdrToys(v: Boolean) = ds.edit { it[HDR_TOYS] = v }
     suspend fun setEnableFrc(v: Boolean) = ds.edit { it[FRC] = v }
     suspend fun setAutoStartLastPlayed(v: Boolean) = ds.edit { it[AUTO_START_LAST_PLAYED] = v }
+    suspend fun setEnableLuaScripts(v: Boolean) = ds.edit { it[ENABLE_LUA_SCRIPTS] = v }
     suspend fun setDanmakuSync(v: Boolean) = ds.edit { it[DANMAKU_SYNC] = v }
     suspend fun setCustomUserAgent(v: String) = ds.edit { it[USER_AGENT] = v }
     suspend fun setDandanplayCredentials(appId: String, appSecret: String) = ds.edit {
@@ -281,6 +284,7 @@ class AdvancedPreferences(context: Context) {
         private val HDR_TOYS = booleanPreferencesKey("adv_hdr_toys")
         private val FRC = booleanPreferencesKey("adv_frc")
         private val AUTO_START_LAST_PLAYED = booleanPreferencesKey("adv_auto_start_last_played")
+        private val ENABLE_LUA_SCRIPTS = booleanPreferencesKey("adv_enable_lua_scripts")
         private val DANMAKU_SYNC = booleanPreferencesKey("adv_danmaku_sync")
         private val USER_AGENT = stringPreferencesKey("adv_user_agent")
         private val DANDANPLAY_APP_ID = stringPreferencesKey("adv_dandanplay_app_id")

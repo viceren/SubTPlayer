@@ -154,6 +154,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val uiPrefs: UiPreferences = GlobalContext.get().get()
     val advanced: AdvancedPreferences = GlobalContext.get().get()
     val autoStartLast by advanced.autoStartLastPlayed.collectAsState(initial = false)
+    val luaScriptsEnabled by advanced.enableLuaScripts.collectAsState(initial = true)
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
@@ -319,6 +320,15 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },
+        SettingsEntry(
+            groupAdvanced,
+            Icons.Filled.Settings,
+            "启用 Lua/JS 脚本",
+            if (luaScriptsEnabled) "已开启：加载 config-dir/scripts 下的脚本"
+            else "已关闭：点击开启"
+        ) {
+            scope.launch { advanced.setEnableLuaScripts(!luaScriptsEnabled) }
+        },
         SettingsEntry(
             groupAdvanced,
             Icons.Filled.Settings,
