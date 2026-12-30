@@ -393,15 +393,15 @@ fun VideosTab(onOpenSettings: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             NeoTitle("NeoPlayer", modifier = Modifier.weight(1f))
-            NeoTopIcon(Icons.Filled.Shield, L("隐私文件夹", "Private folder")) {
+            NeoTopIcon(Icons.Filled.Shield, L("隐私文件夹", "隱私資料夾", "Private folder")) {
                 com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
             }
             NeoTopIcon(Icons.Filled.Search, if (searchOpen) L("关闭搜索", "Close search") else "Search") {
                 searchOpen = !searchOpen
                 if (!searchOpen) query = ""
             }
-            NeoTopIcon(Icons.Filled.ViewAgenda, "${L("排序", "Sort")}：${sortMode.label}") { showSort = true }
-            NeoTopIcon(Icons.Filled.Settings, L("设置", "Settings"), onClick = onOpenSettings)
+            NeoTopIcon(Icons.Filled.ViewAgenda, "${L("排序", "排序", "Sort")}：${sortMode.label}") { showSort = true }
+            NeoTopIcon(Icons.Filled.Settings, L("设置", "設定", "Settings"), onClick = onOpenSettings)
         }
         if (searchOpen && openFolder == null) {
             // 对齐原版 NeoPlayer：搜索模式用整行圆角胶囊搜索栏替换标题栏

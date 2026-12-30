@@ -8,8 +8,8 @@ object AppLocaleOptions {
     val ALL: List<AppLocaleOption> = listOf(
         AppLocaleOption("", "跟随系统", translated = true),
         AppLocaleOption("zh-CN", "中文 (中国)", translated = true),
-        AppLocaleOption("zh-TW", "中文 (台灣)"),
-        AppLocaleOption("zh-HK", "中文 (中國香港特別行政區)"),
+        AppLocaleOption("zh-TW", "中文 (台灣)", translated = true),
+        AppLocaleOption("zh-HK", "中文 (中國香港特別行政區)", translated = true),
         AppLocaleOption("en-US", "English", translated = true),
         AppLocaleOption("ar", "العربية"),
         AppLocaleOption("bn", "বাংলা"),

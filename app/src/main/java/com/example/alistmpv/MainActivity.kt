@@ -1,6 +1,7 @@
 package com.example.alistmpv
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.alistmpv.database.RecentPlayedDao
 import com.example.alistmpv.dlna.DlnaReceiverService
 import com.example.alistmpv.prefs.AdvancedPreferences
+import com.example.alistmpv.prefs.AppLocale
 import com.example.alistmpv.prefs.ThemeMode
 import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.ui.neoplayer.NeoHomeScreen
@@ -27,6 +29,10 @@ import org.koin.core.context.GlobalContext
  * 旧版调试控制台入口已迁移到「设置 → 高级（复刻版）」。
  */
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase, AppLocale.savedTag(newBase)))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
