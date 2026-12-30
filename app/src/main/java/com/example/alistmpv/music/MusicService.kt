@@ -6,6 +6,12 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.example.alistmpv.prefs.AdvancedPreferences
+import com.example.alistmpv.ui.player.NotificationStyle
+import com.example.alistmpv.ui.player.StyledMediaNotificationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.koin.core.context.GlobalContext
 
 /**
  * 本地音乐播放服务（对应原版 musiclc.service.MusicService / ExampleLibraryPlaybackService）。
@@ -17,6 +23,10 @@ class MusicService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        val style = runCatching {
+            runBlocking { GlobalContext.get().get<AdvancedPreferences>().notificationStyle.first() }
+        }.getOrDefault("media_controls")
+        setMediaNotificationProvider(StyledMediaNotificationProvider(this, NotificationStyle.fromPref(style)))
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder()

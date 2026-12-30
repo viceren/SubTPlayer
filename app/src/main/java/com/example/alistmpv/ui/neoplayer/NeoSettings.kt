@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.HelpOutline
@@ -157,6 +158,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val advanced: AdvancedPreferences = GlobalContext.get().get()
     val autoStartLast by advanced.autoStartLastPlayed.collectAsState(initial = false)
     val luaScriptsEnabled by advanced.enableLuaScripts.collectAsState(initial = true)
+    val notificationStyle by advanced.notificationStyle.collectAsState(initial = "media_controls")
     val localeTag by uiPrefs.appLocale.collectAsState(initial = "")
     val expressiveLayout by uiPrefs.expressiveLayout.collectAsState(initial = "default")
     var searchOpen by remember { mutableStateOf(false) }
@@ -165,6 +167,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     var showInputConfRoot by remember { mutableStateOf(false) }
     var showMpvConfRoot by remember { mutableStateOf(false) }
     var showLuaManager by remember { mutableStateOf(false) }
+    var showNotificationStyle by remember { mutableStateOf(false) }
     var showConfigStorage by remember { mutableStateOf(false) }
     var luaVersion by remember { mutableStateOf(0) }
     var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
@@ -338,6 +341,12 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         ) {
             scope.launch { advanced.setAutoStartLastPlayed(!autoStartLast) }
         },
+        SettingsEntry(
+            groupAdvanced,
+            Icons.Filled.Settings,
+            "通知样式",
+            com.example.alistmpv.ui.player.NotificationStyle.fromPref(notificationStyle).label
+        ) { showNotificationStyle = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },
@@ -678,6 +687,36 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             },
             confirmButton = {
                 Button(onClick = { showConfigStorage = false }) { Text("关闭") }
+            }
+        )
+    }
+    if (showNotificationStyle) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showNotificationStyle = false },
+            title = { Text("通知样式", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    com.example.alistmpv.ui.player.NotificationStyle.entries.forEach { opt ->
+                        val selected = com.example.alistmpv.ui.player.NotificationStyle.fromPref(notificationStyle) == opt
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) NeoColors.navSelected else Color.Transparent)
+                                .clickable {
+                                    scope.launch { advanced.setNotificationStyle(opt.pref) }
+                                    showNotificationStyle = false
+                                    onMessage("通知样式已设为 ${opt.label}（下次播放生效）")
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(opt.label, fontSize = 14.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
+                            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = NeoColors.title)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showNotificationStyle = false }) { Text("取消") }
             }
         )
     }
