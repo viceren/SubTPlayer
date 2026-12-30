@@ -30,6 +30,9 @@
    4. 等 `native-mpv` / `native-openlist`（有缓存时秒过）与 `build-apk` 全绿（CI 只编译打包，测试已在本地完成）
    5. 下载 `alistmpv-debug-apk` artifact（大 zip 用 `curl -C -` 断点续传直到 `unzip -t` 通过）
    6. 真机测试：`adb -s AG9L026311005450`；注意 CI debug 签名与本机不同，签名冲突时需先 `adb uninstall com.example.alistmpv` 再 `adb install`（卸载会清应用数据）
+4. **自主推进原则**
+   - 除非确实需要用户确认（例如：出包 `workflow_dispatch`、不可逆/破坏性操作、需要外部账号/凭据/付费/人工桌面操作等），默认自主完成代码实现、本地编译与单测、真机验证、文档更新、commit 与 push，不要中途停下来等待确认。
+   - 每轮结束统一汇报已完成项、验证结果与剩余待办/外部依赖。
 
 ## 原生库来源（纯源码编译）
 
