@@ -86,6 +86,7 @@ import com.example.alistmpv.dlna.DlnaReceiverService
 import com.example.alistmpv.openlist.AlistService
 import com.example.alistmpv.openlist.Openlistlib
 import com.example.alistmpv.prefs.AdvancedPreferences
+import com.example.alistmpv.prefs.AppLocaleOptions
 import com.example.alistmpv.prefs.DecoderPreferences
 import com.example.alistmpv.prefs.PlayerPreferences
 import com.example.alistmpv.prefs.SettingsBackup
@@ -301,9 +302,8 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     val groupPlayback = stringResource(R.string.settings_group_playback)
     val groupAdvanced = stringResource(R.string.settings_group_advanced)
     val languageSubtitle = when (localeTag) {
-        "zh-CN" -> stringResource(R.string.language_chinese)
-        "en-US" -> "English (US)"
-        else -> stringResource(R.string.language_follow_system)
+        "" -> stringResource(R.string.language_follow_system)
+        else -> com.example.alistmpv.prefs.AppLocaleOptions.labelFor(localeTag)
     }
 
     val entries = listOf(
@@ -838,17 +838,16 @@ private fun SettingsSub(
                 "切换语言" -> {
                     val tag by uiPrefs.appLocale.collectAsState(initial = "")
                     InfoText(stringResource(R.string.language_note))
-                    val opts = listOf(
-                        "" to stringResource(R.string.language_follow_system),
-                        "zh-CN" to stringResource(R.string.language_chinese),
-                        "en-US" to "English (US)"
-                    )
-                    opts.forEach { (value, label) ->
+                    com.example.alistmpv.prefs.AppLocaleOptions.ALL.forEach { option ->
+                        val (value, label) = option.tag to option.label
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 scope.launch {
                                     uiPrefs.setAppLocale(value)
-                                    onMessage(context.getString(R.string.language_applied))
+                                    onMessage(
+                                        if (option.translated) context.getString(R.string.language_applied)
+                                        else "$label：界面语言已切换，完整译文待补充"
+                                    )
                                     (context as? Activity)?.window?.decorView?.post {
                                         (context as? Activity)?.recreate()
                                     }
@@ -864,6 +863,10 @@ private fun SettingsSub(
                                 modifier = Modifier.weight(1f)
                             )
                             if (tag == value) Text("✓", fontSize = 15.sp, color = NeoColors.title)
+                            if (!option.translated) {
+                                Spacer(Modifier.width(8.dp))
+                                Text("部分", fontSize = 10.sp, color = NeoColors.textSecondary)
+                            }
                         }
                     }
                 }
