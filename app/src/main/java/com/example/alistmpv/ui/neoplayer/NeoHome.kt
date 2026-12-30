@@ -345,21 +345,32 @@ fun VideosTab(onOpenSettings: () -> Unit) {
     val hiddenBuckets by uiPrefs.privacyHiddenBuckets.collectAsState(initial = emptySet())
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var searchField by remember { mutableStateOf(com.example.alistmpv.ui.player.VideoSearchFilter.Field.ALL) }
+    var searchHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(query.trim()) {
+        val q = query.trim()
+        if (q.length >= 2) {
+            kotlinx.coroutines.delay(700)
+            if (q == query.trim()) {
+                searchHistory = com.example.alistmpv.ui.player.VideoSearchFilter.recordHistory(searchHistory, q)
+            }
+        }
+    }
     var sortMode by remember { mutableStateOf(NeoVideoSort.NAME_ASC) }
     var showSort by remember { mutableStateOf(false) }
     var viewMode by remember { mutableStateOf("文件夹") }
     var layoutMode by remember { mutableStateOf("列表") }
-    // 隐私文件夹内的视频从首页过滤掉；搜索按文件名/文件夹名/路径过滤；按所选方式排序文件夹
-    val folders = remember(videos, hiddenBuckets, query, sortMode) {
+    // 隐私文件夹内的视频从首页过滤掉；搜索按所选筛选字段过滤；按所选方式排序文件夹
+    val folders = remember(videos, hiddenBuckets, query, searchField, sortMode) {
         val base = videos.filter { it.bucketId !in hiddenBuckets }
         val q = query.trim()
         val filtered = if (q.isEmpty()) base else {
-            val bucketMatch = base.filter { it.bucketName.contains(q, ignoreCase = true) }
-                .map { it.bucketId }.toSet()
             base.filter {
-                it.bucketId in bucketMatch ||
-                    it.name.contains(q, ignoreCase = true) ||
-                    it.path.contains(q, ignoreCase = true)
+                com.example.alistmpv.ui.player.VideoSearchFilter.matches(
+                    com.example.alistmpv.ui.player.VideoSearchFilter.VideoFields(
+                        it.name, it.bucketName, it.path
+                    ), q, searchField
+                )
             }
         }
         groupNeoVideos(filtered, sortMode)
@@ -414,7 +425,9 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         Spacer(Modifier.width(4.dp))
                         androidx.compose.foundation.text.BasicTextField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = { v ->
+                                query = v
+                            },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, color = NeoColors.textDark),
@@ -431,6 +444,42 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                 NeoTopIcon(Icons.Filled.Close, L("清空搜索", "Clear search")) {
                     query = ""
                     searchOpen = false
+                }
+            }
+            if (searchHistory.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 4.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(L("历史", "History"), fontSize = 11.sp, color = NeoColors.textSecondary)
+                    searchHistory.take(6).forEach { h ->
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(NeoColors.badge)
+                                .clickable { query = h }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(h, fontSize = 11.sp, color = NeoColors.textDark, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 2.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(L("筛选", "Filter"), fontSize = 11.sp, color = NeoColors.textSecondary)
+                com.example.alistmpv.ui.player.VideoSearchFilter.Field.entries.forEach { f ->
+                    val selected = searchField == f
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) NeoColors.navSelected else NeoColors.badge)
+                            .clickable { searchField = f }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(f.label, fontSize = 11.sp, color = if (selected) NeoColors.title else NeoColors.textSecondary, maxLines = 1)
+                    }
                 }
             }
         }
@@ -472,7 +521,11 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         val base = folders.flatMap { it.videos }
                         val q = query.trim()
                         val filtered = if (q.isEmpty()) base else base.filter {
-                            it.name.contains(q, ignoreCase = true) || it.path.contains(q, ignoreCase = true)
+                            com.example.alistmpv.ui.player.VideoSearchFilter.matches(
+                                com.example.alistmpv.ui.player.VideoSearchFilter.VideoFields(
+                                    it.name, it.bucketName, it.path
+                                ), q, searchField
+                            )
                         }
                         when (viewMode) {
                             "文件" -> filtered
