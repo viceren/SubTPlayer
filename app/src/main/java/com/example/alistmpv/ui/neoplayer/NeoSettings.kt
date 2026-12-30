@@ -95,6 +95,8 @@ import com.example.alistmpv.prefs.WebDavSettingsBackup
 import com.example.alistmpv.ui.player.MpvCacheCleaner
 import com.example.alistmpv.ui.player.MpvConfigStorage
 import com.example.alistmpv.ui.player.PlayerToolId
+import com.example.alistmpv.util.AppLog
+import com.example.alistmpv.util.LogDumper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -182,6 +184,25 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 advanced.setMpvConfigStorageUri(uri.toString())
                 val count = withContext(Dispatchers.IO) { MpvConfigStorage.exportToTree(context, uri, mpvConfigDir) }
                 onMessage("已选择配置文件夹并导出 $count 个文件")
+            }
+        }
+    }
+    val exportLogsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    val logcat = withContext(Dispatchers.IO) {
+                        runCatching {
+                            Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "2000")).inputStream
+                                .bufferedReader().use { it.readText() }
+                        }.getOrDefault("")
+                    }
+                    val text = LogDumper.collect(AppLog.snapshot(), logcat)
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(text) }
+                        ?: error("无法写入")
+                    text.lineSequence().count()
+                }
+                onMessage(result.fold({ "已导出 $it 行诊断日志" }, { "日志导出失败：${it.message ?: "未知错误"}" }))
             }
         }
     }
@@ -358,6 +379,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         },
         SettingsEntry(groupAdvanced, Icons.Filled.Settings, "WebDAV 备份与恢复", "上传或恢复设置 JSON 备份") {
             showWebDavBackup = true
+        },
+        SettingsEntry(groupAdvanced, Icons.Filled.Info, "导出日志", "导出应用日志与最近 logcat 供排查") {
+            exportLogsLauncher.launch("subplayer-logs.txt")
         }
     )
 

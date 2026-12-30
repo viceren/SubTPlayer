@@ -675,6 +675,7 @@ class PlayerActivity : ComponentActivity() {
 
                                     override fun onLog(text: String) {
                                         android.util.Log.d("MpvPlayer", text)
+                                        com.example.alistmpv.util.AppLog.append("MpvPlayer", text)
                                     }
                                 }
                                 if (!MPVLib.isAvailable) {
