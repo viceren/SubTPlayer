@@ -28,6 +28,7 @@ class MPVView @JvmOverloads constructor(
         fun onDuration(durationSeconds: Double?) {}
         fun onPauseChanged(paused: Boolean) {}
         fun onEofReached(eof: Boolean) {}
+        fun onSubtitleText(text: String) {}
         fun onLog(text: String) {}
     }
 
@@ -54,6 +55,7 @@ class MPVView @JvmOverloads constructor(
                 "duration" -> playerListener?.onDuration((value as? Number)?.toDouble())
                 "pause" -> playerListener?.onPauseChanged((value as? Boolean) ?: false)
                 "eof-reached" -> playerListener?.onEofReached((value as? Boolean) ?: false)
+                "sub-text" -> playerListener?.onSubtitleText((value as? String).orEmpty())
             }
         }
 
@@ -141,6 +143,7 @@ class MPVView @JvmOverloads constructor(
         MPVLib.observeProperty("duration", 5)
         MPVLib.observeProperty("pause", 3)
         MPVLib.observeProperty("eof-reached", 3)
+        MPVLib.observeProperty("sub-text", 1)
     }
 
     private fun playNow(path: String) {

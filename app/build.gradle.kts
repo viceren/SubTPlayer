@@ -100,6 +100,9 @@ dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")
 
+    // 端侧语音识别：sherpa-onnx（SenseVoice / Paraformer / Dolphin / NeMo / Moonshine）
+    implementation("k2-fsa.sherpa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }

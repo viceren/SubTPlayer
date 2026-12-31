@@ -104,6 +104,9 @@ class SubtitlePreferences(context: Context) {
     val saveToVideoDir: Flow<Boolean> = ds.data.map { it[SAVE_TO_VIDEO_DIR] ?: false }
     val languages: Flow<String> = ds.data.map { it[LANGUAGES] ?: "English, Chinese" }
     val sources: Flow<String> = ds.data.map { it[SOURCES] ?: "" }
+    /** 播放器内实时字幕：off / translation / bilingual。 */
+    val realtimeMode: Flow<String> = ds.data.map { it[REALTIME_MODE] ?: "off" }
+    val realtimeTarget: Flow<String> = ds.data.map { it[REALTIME_TARGET] ?: "中文" }
 
     suspend fun setAutoLoad(v: Boolean) = ds.edit { it[AUTO_LOAD] = v }
     suspend fun setFontSize(v: Int) = ds.edit { it[FONT_SIZE] = v }
@@ -126,6 +129,8 @@ class SubtitlePreferences(context: Context) {
     suspend fun setSaveToVideoDir(v: Boolean) = ds.edit { it[SAVE_TO_VIDEO_DIR] = v }
     suspend fun setLanguages(v: String) = ds.edit { it[LANGUAGES] = v }
     suspend fun setSources(v: String) = ds.edit { it[SOURCES] = v }
+    suspend fun setRealtimeMode(v: String) = ds.edit { it[REALTIME_MODE] = v }
+    suspend fun setRealtimeTarget(v: String) = ds.edit { it[REALTIME_TARGET] = v }
 
     companion object {
         private val AUTO_LOAD = booleanPreferencesKey("sub_auto_load")
@@ -149,6 +154,8 @@ class SubtitlePreferences(context: Context) {
         private val SAVE_TO_VIDEO_DIR = booleanPreferencesKey("sub_save_to_video_dir")
         private val LANGUAGES = stringPreferencesKey("sub_languages")
         private val SOURCES = stringPreferencesKey("sub_sources")
+        private val REALTIME_MODE = stringPreferencesKey("sub_realtime_mode")
+        private val REALTIME_TARGET = stringPreferencesKey("sub_realtime_target")
     }
 }
 

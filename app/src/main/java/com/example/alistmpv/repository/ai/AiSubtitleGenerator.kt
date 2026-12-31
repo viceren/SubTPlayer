@@ -204,4 +204,59 @@ object AiSubtitleGenerator {
             Result.Success(File(""), out)
         }.getOrElse { Result.Error(it.message ?: "翻译失败") }
     }
+
+    /**
+     * 端侧离线语音转字幕：解码为 16kHz 单声道 PCM → 按 25s 分段（0.5s 重叠）→ sherpa-onnx 逐段识别 →
+     * 时间轴偏移与重叠去重 → 生成 .ai.srt。模型需先由 OfflineAsrModelStore 下载到私有目录。
+     */
+    suspend fun transcribeLocal(
+        context: Context,
+        audioUri: Uri,
+        outputDir: File,
+        baseName: String,
+        modelId: String,
+        chunkMs: Long = 25_000L,
+        onProgress: suspend (stage: String, done: Long, total: Long) -> Unit = { _, _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
+        val model = OfflineAsrCatalog.byId(modelId)
+            ?: return@withContext Result.Error("未知离线模型: $modelId")
+        val store = OfflineAsrModelStore(context)
+        if (!store.isDownloaded(model)) {
+            return@withContext Result.Error("离线模型未下载: ${model.displayName}")
+        }
+        val modelDir = store.dirFor(model)
+        val pcmFile = File(context.cacheDir, "asr_${System.currentTimeMillis()}.pcm")
+        var recognizer: com.k2fsa.sherpa.onnx.OfflineRecognizer? = null
+        try {
+            onProgress("extract", 0L, 1L)
+            val info = AudioPcmExtractor.extractToPcmFile(context, audioUri, pcmFile)
+                ?: return@withContext Result.Error("无法解码音视频文件")
+            onProgress("extract", 1L, 1L)
+            val chunks = ChunkPlanner.plan(info.durationMs, chunkMs)
+            if (chunks.isEmpty()) return@withContext Result.Error("音频时长为 0")
+
+            val engine = OfflineAsrEngine.createRecognizer(model, modelDir)
+            recognizer = engine
+            val results = ArrayList<Pair<AudioChunk, List<Segment>>>()
+            for ((i, chunk) in chunks.withIndex()) {
+                onProgress("recognize", i.toLong(), chunks.size.toLong())
+                val samples = AudioPcmExtractor.readChunkMs(pcmFile, chunk.startMs, chunk.endMs)
+                val segments = OfflineAsrEngine.recognizeChunk(engine, samples, chunk.endMs - chunk.startMs)
+                results.add(chunk to segments)
+            }
+            onProgress("recognize", chunks.size.toLong(), chunks.size.toLong())
+            val merged = ChunkMerger.merge(results)
+            val srt = buildSrt(merged, merged.joinToString(" ") { it.text })
+            if (srt.isBlank()) return@withContext Result.Error("转写结果为空")
+            outputDir.mkdirs()
+            val file = File(outputDir, "$baseName.ai.srt").apply { writeText(srt) }
+            Result.Success(file, merged.joinToString("\n") { it.text })
+        } catch (t: Throwable) {
+            Log.e("AiSubtitle", "离线转写失败", t)
+            Result.Error(t.message ?: "离线转写失败")
+        } finally {
+            runCatching { recognizer?.release() }
+            runCatching { pcmFile.delete() }
+        }
+    }
 }

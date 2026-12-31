@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -73,6 +74,7 @@ import com.example.alistmpv.domain.network.NetworkStreamResolver
 import com.example.alistmpv.player.MPVView
 import com.example.alistmpv.prefs.AudioPreferences
 import com.example.alistmpv.prefs.SubtitlePreferences
+import com.example.alistmpv.repository.ai.RealtimeSubtitle
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -159,6 +161,8 @@ private fun trackLabel(t: MPVView.TrackInfo): String = buildString {
 @Composable
 fun PlayerSubtitleDialog(
     tracks: List<MPVView.TrackInfo>,
+    realtimeMode: String = "off",
+    realtimeTarget: String = "中文",
     onSelect: (MPVView.TrackInfo) -> Unit,
     onDisable: () -> Unit,
     onAddExternal: () -> Unit,
@@ -167,6 +171,8 @@ fun PlayerSubtitleDialog(
     onTranslate: () -> Unit,
     onOpenStyle: () -> Unit,
     onOpenDelay: () -> Unit,
+    onCycleRealtime: () -> Unit = {},
+    onCycleTarget: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val subs = tracks.filter { it.type == "sub" }
@@ -187,6 +193,19 @@ fun PlayerSubtitleDialog(
                     ActionChip(Icons.Filled.Cloud, "网络字幕", Modifier.weight(1f)) { onNetwork() }
                     ActionChip(Icons.Filled.Search, "在线字幕", Modifier.weight(1f)) { onOnline() }
                     ActionChip(Icons.Filled.Translate, "翻译字幕", Modifier.weight(1f)) { onTranslate() }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val mode = RealtimeSubtitle.modeOf(realtimeMode)
+                    val modeLabel = when (mode) {
+                        RealtimeSubtitle.Mode.OFF -> "关闭"
+                        RealtimeSubtitle.Mode.TRANSLATION -> "译文"
+                        RealtimeSubtitle.Mode.BILINGUAL -> "双语"
+                    }
+                    ActionChip(Icons.Filled.Translate, "实时字幕：$modeLabel", Modifier.weight(1f)) { onCycleRealtime() }
+                    if (mode != RealtimeSubtitle.Mode.OFF) {
+                        ActionChip(Icons.Filled.Language, "目标：$realtimeTarget", Modifier.weight(1f)) { onCycleTarget() }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(

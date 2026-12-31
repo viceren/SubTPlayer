@@ -358,6 +358,10 @@ class PlayerActivity : ComponentActivity() {
                 val subtitleFontSize by subtitlePreferences.fontSize.collectAsState(initial = 45)
                 val subtitleDelayMs by subtitlePreferences.delayMs.collectAsState(initial = 0L)
                 val subtitleSpeed by subtitlePreferences.subSpeed.collectAsState(initial = 1.0f)
+                val realtimeModeKey by subtitlePreferences.realtimeMode.collectAsState(initial = "off")
+                val realtimeTarget by subtitlePreferences.realtimeTarget.collectAsState(initial = "中文")
+                val aiApiKey by advancedPreferences.aiApiKey.collectAsState(initial = "")
+                val aiEndpoint by advancedPreferences.aiEndpoint.collectAsState(initial = "https://api.openai.com/v1")
                 val danmakuAutoLoad by subtitlePreferences.autoLoad.collectAsState(initial = true)
                 val audioDelayMs by audioPreferences.delayMs.collectAsState(initial = 0L)
                 val volumeMax by audioPreferences.volumeMax.collectAsState(initial = 100)
@@ -550,6 +554,9 @@ class PlayerActivity : ComponentActivity() {
                 var chapters by remember { mutableStateOf<List<MPVView.ChapterInfo>>(emptyList()) }
                 var lastSubChangeWallMs by remember { mutableLongStateOf(0L) }
                 var lastSubTextSeen by remember { mutableStateOf("") }
+                var liveSubText by remember { mutableStateOf("") }
+                var liveTranslation by remember { mutableStateOf("") }
+                val liveTranslationCache = remember { com.example.alistmpv.repository.ai.SubtitleTranslationCache() }
                 var clipRunning by remember { mutableStateOf(false) }
                 var clipStartText by remember { mutableStateOf("") }
                 var clipResText by remember { mutableStateOf("") }
@@ -577,6 +584,40 @@ class PlayerActivity : ComponentActivity() {
                     if (toast.isNotBlank()) {
                         delay(2400)
                         toast = ""
+                    }
+                }
+
+                // 播放器内实时字幕：mpv sub-text → 离线翻译（失败回退云端）→ 译文/双语叠加层
+                val realtimeMode = com.example.alistmpv.repository.ai.RealtimeSubtitle.modeOf(realtimeModeKey)
+                LaunchedEffect(realtimeModeKey) {
+                    runCatching {
+                        MPVLib.setPropertyString(
+                            "sub-visibility",
+                            if (realtimeMode == com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF) "yes" else "no"
+                        )
+                    }
+                }
+                LaunchedEffect(liveSubText, realtimeModeKey, realtimeTarget) {
+                    val clean = com.example.alistmpv.repository.ai.RealtimeSubtitle.normalize(liveSubText)
+                    if (realtimeMode == com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF || clean.isEmpty()) {
+                        liveTranslation = ""
+                        return@LaunchedEffect
+                    }
+                    liveTranslationCache.get(clean)?.let { liveTranslation = it; return@LaunchedEffect }
+                    liveTranslation = ""
+                    val offline = com.example.alistmpv.repository.ai.TranslationEngine.translateOffline(context, clean, realtimeTarget)
+                    var translated = (offline as? com.example.alistmpv.repository.ai.TranslationOutcome.Ok)?.text.orEmpty()
+                    if (translated.isBlank() && aiApiKey.isNotBlank()) {
+                        val ep = com.example.alistmpv.repository.ai.AiSubtitleGenerator.endpointFor(aiEndpoint, "/chat/completions")
+                        val cloud = com.example.alistmpv.repository.ai.TranslationEngine.translateCloud(
+                            com.example.alistmpv.repository.ai.TranslateProvider.OPENAI_COMPAT,
+                            clean, realtimeTarget, aiApiKey.trim(), ep
+                        )
+                        translated = (cloud as? com.example.alistmpv.repository.ai.TranslationOutcome.Ok)?.text.orEmpty()
+                    }
+                    if (translated.isNotBlank()) {
+                        liveTranslationCache.put(clean, translated)
+                        liveTranslation = translated
                     }
                 }
 
@@ -671,6 +712,10 @@ class PlayerActivity : ComponentActivity() {
                                                 finish()
                                             }
                                         }
+                                    }
+
+                                    override fun onSubtitleText(text: String) {
+                                        mainHandler.post { liveSubText = text }
                                     }
 
                                     override fun onLog(text: String) {
@@ -835,6 +880,27 @@ class PlayerActivity : ComponentActivity() {
                             area = dmArea,
                             maxCount = dmMax
                         )
+                    }
+
+                    // 实时字幕叠加层（译文 / 双语；关闭时由 mpv 原生字幕显示）
+                    if (!pipMode && realtimeMode != com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF && liveSubText.isNotBlank()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(bottom = 96.dp, start = 24.dp, end = 24.dp),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Text(
+                                text = com.example.alistmpv.repository.ai.RealtimeSubtitle.format(
+                                    realtimeMode, liveSubText, liveTranslation
+                                ),
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x99000000))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
 
                     // 手势层：单击显隐控件；双击左/右快退快进、双击中间播放/暂停；左右滑动寻道；左右侧上下滑动亮度/音量；长按倍速；双指缩放
@@ -1477,6 +1543,8 @@ class PlayerActivity : ComponentActivity() {
                     if (!pipMode && showSubtitleDialog) {
                         PlayerSubtitleDialog(
                             tracks = tracks,
+                            realtimeMode = realtimeModeKey,
+                            realtimeTarget = realtimeTarget,
                             onSelect = { t ->
                                 view?.setSubtitleTrack(t.id)
                                 tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
@@ -1515,6 +1583,21 @@ class PlayerActivity : ComponentActivity() {
                             },
                             onOpenStyle = { showSubtitleStyle = true },
                             onOpenDelay = { showSubtitleDelay = true },
+                            onCycleRealtime = {
+                                val next = com.example.alistmpv.repository.ai.RealtimeSubtitle.nextMode(realtimeModeKey)
+                                scope.launch { subtitlePreferences.setRealtimeMode(next.key) }
+                                toast = when (next) {
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF -> "实时字幕已关闭"
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.TRANSLATION -> "实时字幕：仅译文"
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.BILINGUAL -> "实时字幕：原文 + 译文"
+                                }
+                            },
+                            onCycleTarget = {
+                                val next = com.example.alistmpv.repository.ai.RealtimeSubtitle.nextTarget(realtimeTarget)
+                                scope.launch { subtitlePreferences.setRealtimeTarget(next) }
+                                liveTranslationCache.clear()
+                                toast = "实时字幕目标语言：$next"
+                            },
                             onDismiss = { showSubtitleDialog = false }
                         )
                     }

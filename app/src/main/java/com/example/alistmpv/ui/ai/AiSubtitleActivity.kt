@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.repository.ai.AiSubtitleGenerator
+import com.example.alistmpv.repository.ai.OfflineAsrCatalog
+import com.example.alistmpv.repository.ai.OfflineAsrModelStore
 import com.example.alistmpv.repository.ai.TranslateProvider
 import com.example.alistmpv.repository.ai.TranslationEngine
 import com.example.alistmpv.repository.ai.TranslationOutcome
@@ -71,6 +73,12 @@ class AiSubtitleActivity : NeoSubActivity() {
                 var translateText by remember { mutableStateOf("") }
                 var status by remember { mutableStateOf("") }
                 var generatedFile by remember { mutableStateOf<java.io.File?>(null) }
+                var asrEngine by remember { mutableStateOf("local") }
+                val modelStore = remember { OfflineAsrModelStore(context) }
+                var modelIdx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                var downloadedVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                var downloading by remember { mutableStateOf(false) }
+                var downloadText by remember { mutableStateOf("") }
 
                 val pickAudio = remember { mutableStateOf<Uri?>(null) }
                 val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -212,7 +220,66 @@ class AiSubtitleActivity : NeoSubActivity() {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("语音转字幕", style = MaterialTheme.typography.titleMedium)
-                            Text("选择本地音视频，上传音频至转写端点生成 .srt")
+                            Text("选择本地音视频，生成带时间轴的 .srt 字幕")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = { asrEngine = "local" },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (asrEngine == "local") Color(0xFF505D87) else Color(0xFFE1E2EC),
+                                        contentColor = if (asrEngine == "local") Color.White else Color(0xFF1B1B1F)
+                                    )
+                                ) { Text("本地离线", fontSize = 12.sp) }
+                                Button(
+                                    onClick = { asrEngine = "cloud" },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (asrEngine == "cloud") Color(0xFF505D87) else Color(0xFFE1E2EC),
+                                        contentColor = if (asrEngine == "cloud") Color.White else Color(0xFF1B1B1F)
+                                    )
+                                ) { Text("云端 Whisper", fontSize = 12.sp) }
+                            }
+                            if (asrEngine == "local") {
+                                val model = OfflineAsrCatalog.MODELS[modelIdx.coerceIn(0, OfflineAsrCatalog.MODELS.lastIndex)]
+                                val ready = remember(modelIdx, downloadedVersion) { modelStore.isDownloaded(model) }
+                                OutlinedButton(onClick = {
+                                    if (!downloading) modelIdx = (modelIdx + 1) % OfflineAsrCatalog.MODELS.size
+                                }) { Text("模型：${model.displayName}（${model.approxSizeMb} MB）") }
+                                Text(model.description, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    if (ready) "已下载 · ${model.coverage}" else "未下载 · ${model.coverage}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (!ready) {
+                                    Button(
+                                        enabled = !downloading,
+                                        onClick = {
+                                            downloading = true
+                                            downloadText = "准备下载…"
+                                            scope.launch {
+                                                val ok = modelStore.download(model) { done, total, file ->
+                                                    val pct = if (total > 0) (done * 100 / total).coerceIn(0, 100) else 0
+                                                    downloadText = "下载中 $pct%" + if (file.isNotBlank()) " · $file" else ""
+                                                }
+                                                downloading = false
+                                                downloadedVersion++
+                                                status = if (ok) "模型已下载: ${model.displayName}" else "模型下载失败，请检查网络"
+                                            }
+                                        }
+                                    ) { Text("下载离线模型") }
+                                } else {
+                                    OutlinedButton(onClick = {
+                                        scope.launch {
+                                            modelStore.delete(model)
+                                            downloadedVersion++
+                                            status = "已删除模型: ${model.displayName}"
+                                        }
+                                    }) { Text("删除离线模型") }
+                                }
+                                if (downloadText.isNotBlank()) Text(downloadText, style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text("上传音频至 OpenAI 兼容转写端点生成 .srt")
+                            }
                             Button(onClick = { audioLauncher.launch(arrayOf("audio/*", "video/*")) }) { Text("选择音视频文件") }
                             val sttLabel = sttOptions.firstOrNull { it.first == sttLang }?.second ?: "自动识别"
                             OutlinedButton(onClick = {
@@ -225,22 +292,37 @@ class AiSubtitleActivity : NeoSubActivity() {
                                 Button(onClick = {
                                     scope.launch {
                                         status = "转写中…"
-                                        val cfg = AiSubtitleGenerator.Config(
-                                            endpoint = AiSubtitleGenerator.endpointFor(endpoint, "/audio/transcriptions"),
-                                            apiKey = apiKey.trim(),
-                                            model = model.trim().ifBlank { "whisper-1" },
-                                            language = if (sttLang == "auto") "" else sttLang
-                                        )
-                                        val r = AiSubtitleGenerator.transcribe(
-                                            context, uri, outRoot, "ai_" + System.currentTimeMillis(), cfg,
-                                            onProgress = { uploaded, total ->
-                                                withContext(Dispatchers.Main) {
-                                                    status = if (total > 0) {
-                                                        "上传转写中 ${(uploaded * 100 / total).coerceIn(0, 100)}%"
-                                                    } else "上传转写中…"
+                                        val r = if (asrEngine == "local") {
+                                            val model = OfflineAsrCatalog.MODELS[modelIdx.coerceIn(0, OfflineAsrCatalog.MODELS.lastIndex)]
+                                            AiSubtitleGenerator.transcribeLocal(
+                                                context, uri, outRoot, "ai_" + System.currentTimeMillis(), model.id,
+                                                onProgress = { stage, done, total ->
+                                                    withContext(Dispatchers.Main) {
+                                                        status = when (stage) {
+                                                            "extract" -> "解码音频…"
+                                                            else -> "离线识别 $done/$total"
+                                                        }
+                                                    }
                                                 }
-                                            }
-                                        )
+                                            )
+                                        } else {
+                                            val cfg = AiSubtitleGenerator.Config(
+                                                endpoint = AiSubtitleGenerator.endpointFor(endpoint, "/audio/transcriptions"),
+                                                apiKey = apiKey.trim(),
+                                                model = model.trim().ifBlank { "whisper-1" },
+                                                language = if (sttLang == "auto") "" else sttLang
+                                            )
+                                            AiSubtitleGenerator.transcribe(
+                                                context, uri, outRoot, "ai_" + System.currentTimeMillis(), cfg,
+                                                onProgress = { uploaded, total ->
+                                                    withContext(Dispatchers.Main) {
+                                                        status = if (total > 0) {
+                                                            "上传转写中 ${(uploaded * 100 / total).coerceIn(0, 100)}%"
+                                                        } else "上传转写中…"
+                                                    }
+                                                }
+                                            )
+                                        }
                                         status = when (r) {
                                             is AiSubtitleGenerator.Result.Success -> {
                                                 generatedFile = r.file
