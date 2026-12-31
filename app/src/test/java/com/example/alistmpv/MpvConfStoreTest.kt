@@ -15,7 +15,8 @@ class MpvConfStoreTest {
         assertTrue(MpvConfStore.save(configDir, "profile=gpu-hq"))
         assertTrue(MpvConfStore.fileFor(configDir).exists())
         assertEquals("profile=gpu-hq\n", MpvConfStore.read(configDir))
-        assertTrue(MpvConfStore.summary(configDir).startsWith("已配置 "))
+        val configured = MpvConfStore.summary(configDir)
+        assertTrue(configured.startsWith("已配置 ") || configured.startsWith("Configured ("))
         dir.deleteRecursively()
     }
 
@@ -25,7 +26,8 @@ class MpvConfStoreTest {
         MpvConfStore.save(dir, "opengl-pbo=no")
         assertTrue(MpvConfStore.save(dir, ""))
         assertFalse(MpvConfStore.fileFor(dir).exists())
-        assertEquals("未配置", MpvConfStore.summary(dir))
+        val empty = MpvConfStore.summary(dir)
+        assertTrue(empty == "未配置" || empty == "Not configured")
         dir.deleteRecursively()
     }
 }

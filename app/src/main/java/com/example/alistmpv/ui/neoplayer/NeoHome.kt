@@ -119,6 +119,7 @@ import com.example.alistmpv.domain.library.LibraryMediaItem
 import com.example.alistmpv.domain.library.normalizeLibraryBaseUrl
 import com.example.alistmpv.domain.library.plexPinLink
 import com.example.alistmpv.prefs.LibraryPreferences
+import com.example.alistmpv.prefs.AppText
 import com.example.alistmpv.prefs.UiPreferences
 import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
@@ -127,12 +128,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
-enum class NeoTab(val label: String, val icon: ImageVector) {
-    VIDEOS("视频", Icons.Filled.Home),
-    MUSIC("音乐", Icons.Outlined.OutlinedLibraryMusic),
-    NETWORK("网络", Icons.Outlined.OutlinedPublic),
-    LIBRARY("媒体库", Icons.Filled.VideoLibrary),
-    PROFILE("我的", Icons.Filled.Person)
+enum class NeoTab(val labelZh: String, val labelEn: String, val icon: ImageVector) {
+    VIDEOS("视频", "Videos", Icons.Filled.Home),
+    MUSIC("音乐", "Music", Icons.Outlined.OutlinedLibraryMusic),
+    NETWORK("网络", "Network", Icons.Outlined.OutlinedPublic),
+    LIBRARY("媒体库", "Library", Icons.Filled.VideoLibrary),
+    PROFILE("我的", "Profile", Icons.Filled.Person);
+
+    val label: String get() = AppText.t(labelZh, labelEn)
 }
 
 @Composable
@@ -564,7 +567,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                             }
                         } else {
                             // 树形：展示文件夹层级节点，点击节点列出该层文件（进入文件夹）
-                            val byDir = visibleVideos.groupBy { it.relPath.trimEnd('/').ifBlank { "其它目录" } }.toSortedMap()
+                            val byDir = visibleVideos.groupBy { it.relPath.trimEnd('/').ifBlank { NeoL10n.t(context, "其它目录", "Other folders") } }.toSortedMap()
                             items(byDir.keys.toList(), key = { it }) { dir ->
                                 val list = byDir[dir].orEmpty()
                                 val folder = folders.firstOrNull { f -> list.firstOrNull { it.bucketId == f.bucketId } != null }
@@ -604,7 +607,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "播放", tint = NeoColors.fabIcon, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = L("播放", "Play"), tint = NeoColors.fabIcon, modifier = Modifier.size(30.dp))
                 }
             }
         }
@@ -626,9 +629,9 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                 Text(L("排序方式", "Sort by"), fontSize = 15.sp, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 val sortKeys = listOf(
-                    Triple("标题", NeoVideoSort.NAME_ASC, NeoVideoSort.NAME_DESC),
-                    Triple("日期", NeoVideoSort.DATE_DESC, NeoVideoSort.DATE_DESC),
-                    Triple("大小", NeoVideoSort.SIZE_DESC, NeoVideoSort.SIZE_DESC)
+                    Triple(L("标题", "Title"), NeoVideoSort.NAME_ASC, NeoVideoSort.NAME_DESC),
+                    Triple(L("日期", "Date"), NeoVideoSort.DATE_DESC, NeoVideoSort.DATE_DESC),
+                    Triple(L("大小", "Size"), NeoVideoSort.SIZE_DESC, NeoVideoSort.SIZE_DESC)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     sortKeys.forEach { (label, asc, _) ->
@@ -679,12 +682,12 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
                 ) {
-                    val viewModes = listOf(L("文件夹", "Folders"), L("树形", "Tree"), L("文件", "Files"))
-                    viewModes.forEachIndexed { i, t ->
+                    val viewModes = listOf("文件夹" to L("文件夹", "Folders"), "树形" to L("树形", "Tree"), "文件" to L("文件", "Files"))
+                    viewModes.forEachIndexed { i, (key, t) ->
                         Box(
                             modifier = Modifier.weight(1f)
-                                .background(if (viewMode == t) NeoColors.navSelected else Color.Transparent)
-                                .clickable { viewMode = t }.padding(vertical = 14.dp),
+                                .background(if (viewMode == key) NeoColors.navSelected else Color.Transparent)
+                                .clickable { viewMode = key }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) { Text(t, fontSize = 14.sp, color = NeoColors.textDark) }
                     }
@@ -696,11 +699,11 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .border(1.dp, Color(0xFF8B8E9A), RoundedCornerShape(28.dp))
                 ) {
-                    listOf(L("列表", "List"), L("网格", "Grid")).forEach { t ->
+                    listOf("列表" to L("列表", "List"), "网格" to L("网格", "Grid")).forEach { (key, t) ->
                         Box(
                             modifier = Modifier.weight(1f)
-                                .background(if (layoutMode == t) NeoColors.navSelected else Color.Transparent)
-                                .clickable { layoutMode = t }.padding(vertical = 14.dp),
+                                .background(if (layoutMode == key) NeoColors.navSelected else Color.Transparent)
+                                .clickable { layoutMode = key }.padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) { Text(t, fontSize = 14.sp, color = NeoColors.textDark) }
                     }
@@ -795,7 +798,7 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.iconTint)
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.iconTint)
             }
             Text(folder.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
@@ -917,7 +920,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                     Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text("未添加网络连接", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text(L("未添加网络连接", "No network connections"), fontSize = 22.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     L("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", "Add SMB, FTP or WebDAV to browse network files"),
@@ -934,7 +937,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("添加", fontSize = 14.sp)
+                    Text(L("添加", "Add"), fontSize = 14.sp)
                 }
             }
         } else {
@@ -983,7 +986,7 @@ fun NetworkTab(onOpenSettings: () -> Unit) {
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("添加")
+                            Text(L("添加", "Add"))
                         }
                     }
                 }

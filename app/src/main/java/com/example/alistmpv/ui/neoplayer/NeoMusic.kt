@@ -92,13 +92,13 @@ fun MusicTab(onOpenSettings: () -> Unit) {
     LaunchedEffect(granted, reload) {
         if (granted) songs = withContext(Dispatchers.IO) { queryNeoSongs(context) }
     }
-    val tabs = listOf("歌曲", "专辑", "歌手", "流派", "列表", "文件夹")
+    val tabs = listOf(L("歌曲", "Songs"), L("专辑", "Albums"), L("歌手", "Artists"), L("流派", "Genres"), L("列表", "Playlists"), L("文件夹", "Folders"))
     var tabIndex by remember { mutableIntStateOf(0) }
     val tabCounts = remember(songs) {
         listOf(
             songs.size,
-            songs.map { it.album.ifBlank { "未知专辑" } }.distinct().size,
-            songs.map { it.artist.ifBlank { "未知歌手" } }.distinct().size,
+        songs.map { it.album.ifBlank { NeoL10n.t(context, "未知专辑", "Unknown album") } }.distinct().size,
+        songs.map { it.artist.ifBlank { NeoL10n.t(context, "未知歌手", "Unknown artist") } }.distinct().size,
             0,
             0,
             songs.map { it.folder }.distinct().size
@@ -178,13 +178,13 @@ fun MusicTab(onOpenSettings: () -> Unit) {
         ) {
             NeoTitle(L("本地音乐", "Local Music"), dropdown = true, titleSize = 24.sp)
             Spacer(Modifier.weight(1f))
-            NeoTopIcon(Icons.Filled.Sort, "排序")
+            NeoTopIcon(Icons.Filled.Sort, L("排序", "Sort"))
             NeoTopIcon(
                 Icons.Filled.Timer,
-                if (sleepRemainingSec > 0) "定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}" else "定时关闭"
+            if (sleepRemainingSec > 0) L("定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}", "Sleep timer ${formatDurationShort(sleepRemainingSec * 1000L)}") else L("定时关闭", "Sleep timer")
             ) { showSleepDialog = true }
-            NeoTopIcon(Icons.Filled.Search, "搜索")
-            NeoTopIcon(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
+            NeoTopIcon(Icons.Filled.Search, L("搜索", "Search"))
+            NeoTopIcon(Icons.Filled.Settings, L("设置", "Settings"), onClick = onOpenSettings)
         }
         MusicCategoryTabBar(
             tabs = tabs,
@@ -200,16 +200,16 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                     contentPadding = PaddingValues(start = 26.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
                 ) {
                     itemsIndexed(songs, key = { _, s -> s.id }) { index, s ->
-                        MusicRow(s.title, s.artist.ifBlank { "未知歌手" }, s.durationMs) { playSongs(songs, index) }
+                    MusicRow(s.title, s.artist.ifBlank { L("未知歌手", "Unknown artist") }, s.durationMs) { playSongs(songs, index) }
                     }
                 }
-                tabIndex == 1 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.album.ifBlank { "未知专辑" } }) { list, idx ->
+            tabIndex == 1 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.album.ifBlank { L("未知专辑", "Unknown album") } }) { list, idx ->
                     playSongs(list, idx)
                 }
-                tabIndex == 2 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.artist.ifBlank { "未知歌手" } }) { list, idx ->
+            tabIndex == 2 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.artist.ifBlank { L("未知歌手", "Unknown artist") } }) { list, idx ->
                     playSongs(list, idx)
                 }
-                tabIndex == 3 && songs.isNotEmpty() -> GroupList(songs.groupBy { "未知流派" }) { list, idx -> playSongs(list, idx) }
+            tabIndex == 3 && songs.isNotEmpty() -> GroupList(songs.groupBy { L("未知流派", "Unknown genre") }) { list, idx -> playSongs(list, idx) }
                 tabIndex == 5 && songs.isNotEmpty() -> GroupList(songs.groupBy { it.folder }) { list, idx -> playSongs(list, idx) }
                 else -> EmptyMusic(onScan = { reload++ })
             }
@@ -236,7 +236,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    nowTitle.ifBlank { "未播放" },
+                nowTitle.ifBlank { L("未播放", "Not playing") },
                     fontSize = 13.sp,
                     color = if (nowTitle.isBlank()) NeoColors.textSecondary else NeoColors.textDark,
                     maxLines = 1,
@@ -245,7 +245,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                 if (nowTitle.isNotBlank() && durMs > 0) {
                     val base = "${formatDurationShort(posMs)} / ${formatDurationShort(durMs)}"
                     Text(
-                        if (sleepRemainingSec > 0) "$base · 定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}" else base,
+                if (sleepRemainingSec > 0) L("$base · 定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}", "$base · Sleep timer ${formatDurationShort(sleepRemainingSec * 1000L)}") else base,
                         fontSize = 11.sp, color = NeoColors.textMuted
                     )
                 }
@@ -258,12 +258,12 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             }) {
                 Icon(
                     if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (playing) "暂停" else "播放",
+                contentDescription = if (playing) L("暂停", "Pause") else L("播放", "Play"),
                     tint = NeoColors.textDark
                 )
             }
             IconButton(onClick = { controller?.seekToNextMediaItem() }) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = NeoColors.textDark)
+                Icon(Icons.Filled.SkipNext, contentDescription = L("下一首", "Next"), tint = NeoColors.textDark)
             }
         }
     }
@@ -271,10 +271,10 @@ fun MusicTab(onOpenSettings: () -> Unit) {
     if (showSleepDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showSleepDialog = false },
-            title = { Text("定时关闭", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+        title = { Text(L("定时关闭", "Sleep timer"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    listOf(0 to "关闭定时", 10 to "10 分钟后暂停", 20 to "20 分钟后暂停", 30 to "30 分钟后暂停", 45 to "45 分钟后暂停", 60 to "60 分钟后暂停").forEach { (minutes, label) ->
+                listOf(0 to L("关闭定时", "Off"), 10 to L("10 分钟后暂停", "Pause after 10 min"), 20 to L("20 分钟后暂停", "Pause after 20 min"), 30 to L("30 分钟后暂停", "Pause after 30 min"), 45 to L("45 分钟后暂停", "Pause after 45 min"), 60 to L("60 分钟后暂停", "Pause after 60 min")).forEach { (minutes, label) ->
                         val selected = minutes == sleepMinutesSel
                         Row(
                             modifier = Modifier
@@ -298,7 +298,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
                     if (sleepRemainingSec > 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "剩余 ${formatDurationShort(sleepRemainingSec * 1000L)}",
+                    L("剩余 ${formatDurationShort(sleepRemainingSec * 1000L)}", "Remaining ${formatDurationShort(sleepRemainingSec * 1000L)}"),
                             fontSize = 11.sp,
                             color = NeoColors.textSecondary
                         )
@@ -307,7 +307,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { showSleepDialog = false }) {
-                    Text("取消", color = NeoColors.title)
+                    Text(L("取消", "Cancel"), color = NeoColors.title)
                 }
             },
             containerColor = NeoColors.bg
@@ -390,7 +390,7 @@ private fun GroupList(groups: Map<String, List<NeoSong>>, onPick: (List<NeoSong>
     ) {
         items(groups.keys.toList()) { key ->
             val list = groups[key].orEmpty()
-            MusicRow(key, "${list.size} 首歌曲", 0L) { onPick(list, 0) }
+            MusicRow(key, L("${list.size} 首歌曲", "${list.size} songs"), 0L) { onPick(list, 0) }
         }
     }
 }
@@ -409,7 +409,7 @@ private fun EmptyMusic(onScan: () -> Unit) {
             Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color(0xFF5B6591), modifier = Modifier.size(34.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("暂无歌曲", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text(L("暂无歌曲", "No songs"), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
         Spacer(Modifier.height(10.dp))
         Text(L("暂无本地音乐内容，可点击下方按钮重新扫描曲库。", "No local music found. Tap below to rescan your library."), fontSize = 13.sp, color = NeoColors.textSecondary)
         Spacer(Modifier.height(18.dp))
@@ -421,7 +421,7 @@ private fun EmptyMusic(onScan: () -> Unit) {
         ) {
             Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("扫描曲库", fontSize = 13.sp)
+                Text(L("扫描曲库", "Scan library"), fontSize = 13.sp)
         }
     }
 }
@@ -433,8 +433,8 @@ private fun PlaylistPlaceholder() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("还没有播放列表", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+        Text(L("还没有播放列表", "No playlists yet"), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
         Spacer(Modifier.height(8.dp))
-        Text("创建的播放列表会显示在这里", fontSize = 13.sp, color = NeoColors.textSecondary)
+        Text(L("创建的播放列表会显示在这里", "Playlists you create will appear here"), fontSize = 13.sp, color = NeoColors.textSecondary)
     }
 }

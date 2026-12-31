@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alistmpv.prefs.AppText
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,12 +51,12 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 var path by remember { mutableStateOf(initialPath) }
-                var info by remember { mutableStateOf("正在探测…") }
+                var info by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
 
                 suspend fun probeNow(target: String) {
                     if (target.isBlank()) {
-                        info = "请输入媒体路径或 URL"
+                        info = NeoL10n.t(context, "请输入媒体路径或 URL", "Enter a media path or URL")
                         return
                     }
                     busy = true
@@ -63,25 +66,25 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     if (initialPath.isNotBlank()) probeNow(initialPath)
-                    else info = "请输入媒体路径或 URL（也可从播放器工具栏打开当前媒体）"
+                    else info = NeoL10n.t(context, "请输入媒体路径或 URL（也可从播放器工具栏打开当前媒体）", "Enter a media path or URL (or open the current media from the player toolbar)")
                 }
 
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("媒体信息", fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(L("媒体信息", "Media info"), fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
                     OutlinedTextField(
                         value = path,
                         onValueChange = { path = it },
-                        label = { Text("媒体路径或 URL") },
+                        label = { Text(L("媒体路径或 URL", "Media path or URL")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     Button(
                         enabled = !busy,
                         onClick = { scope.launch { probeNow(path) } }
-                    ) { Text(if (busy) "探测中…" else "探测媒体") }
+                    ) { Text(if (busy) L("探测中…", "Probing…") else L("探测媒体", "Probe media")) }
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(info, style = MaterialTheme.typography.bodyMedium)
@@ -102,15 +105,15 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
         /** 纯解析函数（MediaExtractor + MediaMetadataRetriever）。 */
         internal fun probe(context: Context, target: String): String {
             val sb = StringBuilder()
-            sb.append("目标: ").append(target.take(180)).append('\n')
+            sb.append(AppText.t("目标: ", "Target: ")).append(target.take(180)).append('\n')
             val isHttp = target.startsWith("http://", true) || target.startsWith("https://", true) || target.startsWith("rtmp", true)
             val isContent = target.startsWith("content://", true)
             if (!isHttp) {
                 val uri = if (isContent) Uri.parse(target) else Uri.fromFile(File(target))
                 if (!isContent) {
                     val f = File(target)
-                    sb.append("文件存在: ").append(f.exists()).append('\n')
-                    if (f.exists()) sb.append("大小: ").append(formatSize(f.length())).append('\n')
+                    sb.append(AppText.t("文件存在: ", "File exists: ")).append(f.exists()).append('\n')
+                    if (f.exists()) sb.append(AppText.t("大小: ", "Size: ")).append(formatSize(f.length())).append('\n')
                 }
             }
 
@@ -148,15 +151,15 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                             "高度" -> "${v} px"
                             else -> v
                         }
-                        metaOut.append(label).append(": ").append(shown).append('\n')
+                        metaOut.append(AppText.t(label, labelEn(label))).append(": ").append(shown).append('\n')
                     }
                 }
-                if (metaOut.isNotEmpty()) sb.append("\n【元数据】\n").append(metaOut)
+                if (metaOut.isNotEmpty()) sb.append("\n").append(AppText.t("【元数据】", "[Metadata]")).append("\n").append(metaOut)
 
                 val hasVideo = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
-                sb.append("含视频流: ").append(if (hasVideo) "是" else "否").append('\n')
+                sb.append(AppText.t("含视频流: ", "Has video stream: ")).append(AppText.t(if (hasVideo) "是" else "否", if (hasVideo) "Yes" else "No")).append('\n')
             } catch (t: Throwable) {
-                sb.append("MetadataRetriever 异常: ").append(t.message).append('\n')
+                sb.append(AppText.t("MetadataRetriever 异常: ", "MetadataRetriever error: ")).append(t.message).append('\n')
             } finally {
                 runCatching { mmr.release() }
             }
@@ -171,9 +174,9 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                         else -> extractor.setDataSource(target)
                     }
                 }
-                srcOk.onFailure { sb.append("MediaExtractor 数据源失败: ").append(it.message).append('\n') }
+                srcOk.onFailure { sb.append(AppText.t("MediaExtractor 数据源失败: ", "MediaExtractor data source failed: ")).append(it.message).append('\n') }
                 if (srcOk.isSuccess) {
-                    sb.append("\n【轨道（共 ").append(extractor.trackCount).append(" 条）】\n")
+                    sb.append("\n").append(AppText.t("【轨道（共 ", "[Tracks (")).append(extractor.trackCount).append(AppText.t(" 条）】\n", " total)]\n"))
                     for (i in 0 until extractor.trackCount) {
                         val fmt: MediaFormat = runCatching { extractor.getTrackFormat(i) }.getOrNull() ?: continue
                         val mime = runCatching { fmt.getString(MediaFormat.KEY_MIME) }.getOrNull().orEmpty()
@@ -182,7 +185,7 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                     }
                 }
             } catch (t: Throwable) {
-                sb.append("MediaExtractor 异常: ").append(t.message).append('\n')
+                sb.append(AppText.t("MediaExtractor 异常: ", "MediaExtractor error: ")).append(t.message).append('\n')
             } finally {
                 runCatching { extractor.release() }
             }
@@ -202,21 +205,22 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
 
             val parts = mutableListOf<String>()
             for ((k, label) in keys) {
-                runCatching { if (fmt.containsKey(k)) parts.add("$label=${fmt.getString(k)}") }
+                runCatching { if (fmt.containsKey(k)) parts.add("${AppText.t(label, labelEn(label))}=${fmt.getString(k)}") }
             }
             // 部分格式字段是 Integer，getString 可能抛异常，再按 int/long 读取
             for ((k, label) in keys) {
-                if (parts.any { it.startsWith("$label=") }) continue
+                val shownLabel = AppText.t(label, labelEn(label))
+                if (parts.any { it.startsWith("$shownLabel=") }) continue
                 runCatching {
                     if (fmt.containsKey(k)) {
                         val v = fmt.getInteger(k)
-                        parts.add("$label=$v")
+                        parts.add("$shownLabel=$v")
                     }
                 }
                 runCatching {
-                    if (fmt.containsKey(k) && parts.none { it.startsWith("$label=") }) {
+                    if (fmt.containsKey(k) && parts.none { it.startsWith("$shownLabel=") }) {
                         val v = fmt.getLong(k)
-                        parts.add("$label=$v")
+                        parts.add("$shownLabel=$v")
                     }
                 }
             }
@@ -228,6 +232,30 @@ class MediaInfoActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
             bytes >= 1024L * 1024L -> "%.2f MB".format(bytes / (1024.0 * 1024.0))
             bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
             else -> "$bytes B"
+        }
+
+        private fun labelEn(label: String): String = when (label) {
+            "时长" -> "Duration"
+            "码率(bps)" -> "Bitrate (bps)"
+            "宽度" -> "Width"
+            "高度" -> "Height"
+            "旋转角" -> "Rotation"
+            "帧率(fps)" -> "Frame rate (fps)"
+            "标题" -> "Title"
+            "艺术家" -> "Artist"
+            "专辑" -> "Album"
+            "编码日期" -> "Date"
+            "宽" -> "Width"
+            "高" -> "Height"
+            "帧率" -> "Frame rate"
+            "码率" -> "Bitrate"
+            "码率模式" -> "Bitrate mode"
+            "旋转" -> "Rotation"
+            "采样率" -> "Sample rate"
+            "声道" -> "Channels"
+            "最大输入缓冲" -> "Max input size"
+            "语言" -> "Language"
+            else -> label
         }
     }
 }

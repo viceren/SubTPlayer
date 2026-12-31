@@ -187,7 +187,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             scope.launch {
                 advanced.setMpvConfigStorageUri(uri.toString())
                 val count = withContext(Dispatchers.IO) { MpvConfigStorage.exportToTree(context, uri, mpvConfigDir) }
-                onMessage("已选择配置文件夹并导出 $count 个文件")
+                onMessage(NeoL10n.t(context, "已选择配置文件夹并导出 $count 个文件", "Folder selected; exported $count files"))
             }
         }
     }
@@ -203,10 +203,13 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                     }
                     val text = LogDumper.collect(AppLog.snapshot(), logcat)
                     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(text) }
-                        ?: error("无法写入")
+                        ?: error(NeoL10n.t(context, "无法写入", "Unable to write"))
                     text.lineSequence().count()
                 }
-                onMessage(result.fold({ "已导出 $it 行诊断日志" }, { "日志导出失败：${it.message ?: "未知错误"}" }))
+                onMessage(result.fold(
+                    { NeoL10n.t(context, "已导出 $it 行诊断日志", "Exported $it log lines") },
+                    { NeoL10n.t(context, "日志导出失败：${it.message ?: "未知错误"}", "Log export failed: ${it.message ?: "unknown error"}") }
+                ))
             }
         }
     }
@@ -248,9 +251,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 val ok = runCatching {
                     val json = SettingsBackup.encode(SettingsBackup.readFrom(context.settingsDataStore))
                     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
-                        ?: error("无法写入")
+                        ?: error(NeoL10n.t(context, "无法写入", "Unable to write"))
                 }.isSuccess
-                onMessage(if (ok) "设置已导出" else "设置导出失败")
+                onMessage(if (ok) NeoL10n.t(context, "设置已导出", "Settings exported") else NeoL10n.t(context, "设置导出失败", "Settings export failed"))
             }
         }
     }
@@ -259,11 +262,14 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             scope.launch {
                 val result = runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error("无法读取")
+                        ?: error(NeoL10n.t(context, "无法读取", "Unable to read"))
                     val entries = SettingsBackup.decode(text)
                     SettingsBackup.applyTo(context.settingsDataStore, entries)
                 }
-                onMessage(result.fold({ "已导入 $it 项设置" }, { "导入失败：${it.message ?: "文件无效"}" }))
+                onMessage(result.fold(
+                    { NeoL10n.t(context, "已导入 $it 项设置", "Imported $it settings") },
+                    { NeoL10n.t(context, "导入失败：${it.message ?: "文件无效"}", "Import failed: ${it.message ?: "invalid file"}") }
+                ))
             }
         }
     }
@@ -278,7 +284,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             }.getOrNull()
             if (content == null) {
-                onMessage("读取 Lua 脚本失败")
+                onMessage(NeoL10n.t(context, "读取 Lua 脚本失败", "Failed to read Lua script"))
             } else {
                 val file = com.example.alistmpv.ui.player.LuaScriptStore.import(mpvConfigDir, name, content)
                 if (file != null) {
@@ -289,9 +295,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                             MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
                         }
                     }
-                    onMessage("已导入 Lua 脚本：${file.name}")
+                    onMessage(NeoL10n.t(context, "已导入 Lua 脚本：${file.name}", "Lua script imported: ${file.name}"))
                 } else {
-                    onMessage("导入 Lua 脚本失败")
+                    onMessage(NeoL10n.t(context, "导入 Lua 脚本失败", "Failed to import Lua script"))
                 }
             }
         }
@@ -335,61 +341,61 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         SettingsEntry(
             groupAdvanced,
             Icons.Filled.PlayCircle,
-            "自动播放上次视频",
-            if (autoStartLast) "已开启：打开应用自动播放最近一次视频"
-            else "已关闭：点击开启"
+            L("自动播放上次视频", "Auto-start last played video"),
+            if (autoStartLast) L("已开启：打开应用自动播放最近一次视频", "On: plays the last video when the app opens")
+            else L("已关闭：点击开启", "Off: tap to enable")
         ) {
             scope.launch { advanced.setAutoStartLastPlayed(!autoStartLast) }
         },
         SettingsEntry(
             groupAdvanced,
             Icons.Filled.Settings,
-            "通知样式",
+            L("通知样式", "Notification style"),
             com.example.alistmpv.ui.player.NotificationStyle.fromPref(notificationStyle).label
         ) { showNotificationStyle = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 mpv.conf", "MPV 配置（$mpvConfSummary）") { showMpvConfRoot = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "编辑 input.conf", "自定义按键绑定（$inputConfSummary）") { showInputConfRoot = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "Lua 脚本", luaSummary) { showLuaManager = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("编辑 mpv.conf", "Edit mpv.conf"), L("MPV 配置（$mpvConfSummary）", "MPV config ($mpvConfSummary)")) { showMpvConfRoot = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("编辑 input.conf", "Edit input.conf"), L("自定义按键绑定（$inputConfSummary）", "Custom key bindings ($inputConfSummary)")) { showInputConfRoot = true },
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("Lua 脚本", "Lua scripts"), luaSummary) { showLuaManager = true },
         SettingsEntry(
             groupAdvanced,
             Icons.Filled.Settings,
-            "启用 Lua/JS 脚本",
-            if (luaScriptsEnabled) "已开启：加载 config-dir/scripts 下的脚本"
-            else "已关闭：点击开启"
+            L("启用 Lua/JS 脚本", "Enable Lua/JS scripts"),
+            if (luaScriptsEnabled) L("已开启：加载 config-dir/scripts 下的脚本", "On: loads scripts from config-dir/scripts")
+            else L("已关闭：点击开启", "Off: tap to enable")
         ) {
             scope.launch { advanced.setEnableLuaScripts(!luaScriptsEnabled) }
         },
         SettingsEntry(
             groupAdvanced,
             Icons.Filled.Settings,
-            "配置存储位置",
-            if (mpvStorageUri.isBlank()) "默认：应用私有 mpv 目录"
-            else "自定义文件夹：${MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))}"
+            L("配置存储位置", "Config storage location"),
+            if (mpvStorageUri.isBlank()) L("默认：应用私有 mpv 目录", "Default: app-private mpv folder")
+            else L("自定义文件夹：${MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))}", "Custom folder: ${MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))}")
         ) { showConfigStorage = true },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "清除缓存", "mpv / 字体 / 导入字幕缓存（$cacheSummary）") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("清除缓存", "Clear cache"), L("mpv / 字体 / 导入字幕缓存（$cacheSummary）", "mpv / fonts / imported subtitle cache ($cacheSummary)")) {
             val freed = MpvCacheCleaner.clearAll(context)
             cacheSummary = MpvCacheCleaner.formatSize(MpvCacheCleaner.totalSize(context))
-            onMessage("已清除缓存 ${MpvCacheCleaner.formatSize(freed)}")
+            onMessage(NeoL10n.t(context, "已清除缓存 ${MpvCacheCleaner.formatSize(freed)}", "Cache cleared: ${MpvCacheCleaner.formatSize(freed)}"))
         },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "清除播放历史", "清空播放进度与最近播放记录") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("清除播放历史", "Clear playback history"), L("清空播放进度与最近播放记录", "Clear playback progress and recent history")) {
             scope.launch {
                 runCatching {
                     GlobalContext.get().get<PlaybackStateDao>().clearAll()
                     GlobalContext.get().get<RecentPlayedDao>().clearAll()
-                }.onSuccess { onMessage("播放历史已清除") }
-                    .onFailure { onMessage("清除播放历史失败：${it.message ?: "未知错误"}") }
+                }.onSuccess { onMessage(NeoL10n.t(context, "播放历史已清除", "Playback history cleared")) }
+                    .onFailure { onMessage(NeoL10n.t(context, "清除播放历史失败：${it.message ?: "未知错误"}", "Failed to clear playback history: ${it.message ?: "unknown error"}")) }
             }
         },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "导出设置", "导出全部偏好到 JSON 文件") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("导出设置", "Export settings"), L("导出全部偏好到 JSON 文件", "Export all preferences to a JSON file")) {
             exportLauncher.launch("subplayer-settings.json")
         },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "导入设置", "从 JSON 文件导入偏好") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("导入设置", "Import settings"), L("从 JSON 文件导入偏好", "Import preferences from a JSON file")) {
             importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
         },
-        SettingsEntry(groupAdvanced, Icons.Filled.Settings, "WebDAV 备份与恢复", "上传或恢复设置 JSON 备份") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Settings, L("WebDAV 备份与恢复", "WebDAV backup & restore"), L("上传或恢复设置 JSON 备份", "Upload or restore a JSON settings backup")) {
             showWebDavBackup = true
         },
-        SettingsEntry(groupAdvanced, Icons.Filled.Info, "导出日志", "导出应用日志与最近 logcat 供排查") {
+        SettingsEntry(groupAdvanced, Icons.Filled.Info, L("导出日志", "Export logs"), L("导出应用日志与最近 logcat 供排查", "Export app logs and recent logcat for diagnostics")) {
             exportLogsLauncher.launch("subplayer-logs.txt")
         }
     )
@@ -406,7 +412,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.settings_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
@@ -457,7 +463,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     }
     if (showMpvConfRoot) {
         MpvConfigEditorDialog(
-            title = "编辑 mpv.conf",
+            title = L("编辑 mpv.conf", "Edit mpv.conf"),
             filePath = com.example.alistmpv.ui.player.MpvConfStore.fileFor(mpvConfigDir).absolutePath,
             initialContent = com.example.alistmpv.ui.player.MpvConfStore.read(mpvConfigDir)
                 .ifBlank { com.example.alistmpv.ui.player.MpvConfStore.TEMPLATE },
@@ -477,7 +483,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
     }
     if (showInputConfRoot) {
         MpvConfigEditorDialog(
-            title = "编辑 input.conf",
+            title = L("编辑 input.conf", "Edit input.conf"),
             filePath = com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath,
             initialContent = com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
                 .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE },
@@ -501,17 +507,17 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
         }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showLuaManager = false },
-            title = { Text("Lua 脚本", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            title = { Text(L("Lua 脚本", "Lua scripts"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        "脚本目录：${com.example.alistmpv.ui.player.LuaScriptStore.dirFor(mpvConfigDir).absolutePath}，下次打开播放器生效。",
+                        L("脚本目录：${com.example.alistmpv.ui.player.LuaScriptStore.dirFor(mpvConfigDir).absolutePath}，下次打开播放器生效。", "Script folder: ${com.example.alistmpv.ui.player.LuaScriptStore.dirFor(mpvConfigDir).absolutePath}; takes effect next time the player opens."),
                         fontSize = 11.sp,
                         color = NeoColors.textSecondary
                     )
                     Spacer(Modifier.height(8.dp))
                     if (scripts.isEmpty()) {
-                        Text("尚未添加 Lua 脚本", fontSize = 13.sp, color = NeoColors.textSecondary)
+                        Text(L("尚未添加 Lua 脚本", "No Lua scripts added"), fontSize = 13.sp, color = NeoColors.textSecondary)
                     } else {
                         scripts.forEach { script ->
                             Row(
@@ -534,32 +540,32 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                                 MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
                                             }
                                         }
-                                        onMessage("已删除 ${script.name}")
+                                        onMessage(NeoL10n.t(context, "已删除 ${script.name}", "Deleted ${script.name}"))
                                     } else {
-                                        onMessage("删除 Lua 脚本失败")
+                                        onMessage(NeoL10n.t(context, "删除 Lua 脚本失败", "Failed to delete Lua script"))
                                     }
-                                }) { Text("删除", fontSize = 12.sp) }
+                                }) { Text(L("删除", "Delete"), fontSize = 12.sp) }
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { luaLauncher.launch(arrayOf("*/*")) }) { Text("导入 Lua 脚本") }
+                Button(onClick = { luaLauncher.launch(arrayOf("*/*")) }) { Text(L("导入 Lua 脚本", "Import Lua script")) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showLuaManager = false }) { Text("关闭") }
+                OutlinedButton(onClick = { showLuaManager = false }) { Text(L("关闭", "Close")) }
             }
         )
     }
     if (showWebDavBackup) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showWebDavBackup = false },
-            title = { Text("WebDAV 备份与恢复", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            title = { Text(L("WebDAV 备份与恢复", "WebDAV backup & restore"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        "填写指向备份 JSON 文件的 WebDAV URL（支持 Basic Auth）。上传会覆盖该文件；下载后会立即恢复全部 DataStore 偏好。",
+                        L("填写指向备份 JSON 文件的 WebDAV URL（支持 Basic Auth）。上传会覆盖该文件；下载后会立即恢复全部 DataStore 偏好。", "Enter a WebDAV URL pointing to the backup JSON file (Basic Auth supported). Upload overwrites the file; download restores all DataStore preferences immediately."),
                         fontSize = 11.sp,
                         color = NeoColors.textSecondary
                     )
@@ -574,14 +580,14 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                     OutlinedTextField(
                         webDavUser,
                         { webDavUser = it },
-                        label = { Text("用户名（可选）") },
+                        label = { Text(L("用户名（可选）", "Username (optional)")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     OutlinedTextField(
                         webDavPass,
                         { webDavPass = it },
-                        label = { Text("密码（可选）") },
+                        label = { Text(L("密码（可选）", "Password (optional)")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -599,9 +605,12 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                         WebDavSettingsBackup.upload(url, user, pass, json).getOrThrow()
                                     }
                                 }
-                                onMessage(res.fold({ "设置备份已上传到 WebDAV" }, { "WebDAV 上传失败：${it.message ?: "未知错误"}" }))
+                                onMessage(res.fold(
+                                    { NeoL10n.t(context, "设置备份已上传到 WebDAV", "Settings backup uploaded to WebDAV") },
+                                    { NeoL10n.t(context, "WebDAV 上传失败：${it.message ?: "未知错误"}", "WebDAV upload failed: ${it.message ?: "unknown error"}") }
+                                ))
                             }
-                        }) { Text("上传备份") }
+                        }) { Text(L("上传备份", "Upload backup")) }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val url = webDavUrl.trim()
@@ -615,9 +624,12 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                         SettingsBackup.applyTo(context.settingsDataStore, entries)
                                     }
                                 }
-                                onMessage(res.fold({ "已从 WebDAV 恢复 $it 项设置" }, { "WebDAV 恢复失败：${it.message ?: "未知错误"}" }))
+                                onMessage(res.fold(
+                                    { NeoL10n.t(context, "已从 WebDAV 恢复 $it 项设置", "Restored $it settings from WebDAV") },
+                                    { NeoL10n.t(context, "WebDAV 恢复失败：${it.message ?: "未知错误"}", "WebDAV restore failed: ${it.message ?: "unknown error"}") }
+                                ))
                             }
-                        }) { Text("下载并恢复") }
+                        }) { Text(L("下载并恢复", "Download & restore")) }
                     }
                 }
             },
@@ -625,32 +637,32 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 Button(onClick = {
                     scope.launch {
                         advanced.setWebDavBackupConfig(webDavUrl.trim(), webDavUser.trim(), webDavPass)
-                        onMessage("WebDAV 备份配置已保存")
+                        onMessage(NeoL10n.t(context, "WebDAV 备份配置已保存", "WebDAV backup settings saved"))
                     }
-                }) { Text("保存配置") }
+                }) { Text(L("保存配置", "Save settings")) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showWebDavBackup = false }) { Text("关闭") }
+                OutlinedButton(onClick = { showWebDavBackup = false }) { Text(L("关闭", "Close")) }
             }
         )
     }
     if (showConfigStorage) {
-        val label = if (mpvStorageUri.isBlank()) "应用私有目录（默认）" else MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))
+        val label = if (mpvStorageUri.isBlank()) L("应用私有目录（默认）", "App-private folder (default)") else MpvConfigStorage.folderLabel(android.net.Uri.parse(mpvStorageUri))
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showConfigStorage = false },
-            title = { Text("配置存储位置", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            title = { Text(L("配置存储位置", "Config storage location"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("当前：$label", fontSize = 13.sp, color = NeoColors.textDark)
+                    Text(L("当前：$label", "Current: $label"), fontSize = 13.sp, color = NeoColors.textDark)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "mpv 运行时使用应用私有 configDir；每次打开播放器前会从所选文件夹导入 mpv.conf / input.conf / scripts，保存配置或手动导出时写回该文件夹。",
+                        L("mpv 运行时使用应用私有 configDir；每次打开播放器前会从所选文件夹导入 mpv.conf / input.conf / scripts，保存配置或手动导出时写回该文件夹。", "mpv uses the app-private configDir at runtime; before opening the player it imports mpv.conf / input.conf / scripts from the selected folder and writes back on save or manual export."),
                         fontSize = 11.sp,
                         color = NeoColors.textSecondary
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(onClick = { launchConfigTreePicker() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("选择配置文件夹")
+                        Text(L("选择配置文件夹", "Choose config folder"))
                     }
                     if (mpvStorageUri.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
@@ -660,9 +672,9 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                     val n = withContext(Dispatchers.IO) {
                                         MpvConfigStorage.exportToTree(context, android.net.Uri.parse(mpvStorageUri), mpvConfigDir)
                                     }
-                                    onMessage("已导出 $n 个文件")
+                                    onMessage(NeoL10n.t(context, "已导出 $n 个文件", "Exported $n files"))
                                 }
-                            }) { Text("导出当前配置") }
+                            }) { Text(L("导出当前配置", "Export current config")) }
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     val n = withContext(Dispatchers.IO) {
@@ -671,29 +683,29 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                     inputConfSummary = com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)
                                     mpvConfSummary = com.example.alistmpv.ui.player.MpvConfStore.summary(mpvConfigDir)
                                     luaSummary = com.example.alistmpv.ui.player.LuaScriptStore.summary(mpvConfigDir)
-                                    onMessage("已从文件夹恢复 $n 个文件")
+                                    onMessage(NeoL10n.t(context, "已从文件夹恢复 $n 个文件", "Restored $n files from folder"))
                                 }
-                            }) { Text("从文件夹恢复") }
+                            }) { Text(L("从文件夹恢复", "Restore from folder")) }
                         }
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(onClick = {
                             scope.launch {
                                 advanced.setMpvConfigStorageUri("")
-                                onMessage("已恢复默认配置位置")
+                                onMessage(NeoL10n.t(context, "已恢复默认配置位置", "Default config location restored"))
                             }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("使用默认位置") }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(L("使用默认位置", "Use default location")) }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { showConfigStorage = false }) { Text("关闭") }
+                Button(onClick = { showConfigStorage = false }) { Text(L("关闭", "Close")) }
             }
         )
     }
     if (showNotificationStyle) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showNotificationStyle = false },
-            title = { Text("通知样式", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            title = { Text(L("通知样式", "Notification style"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     com.example.alistmpv.ui.player.NotificationStyle.entries.forEach { opt ->
@@ -704,7 +716,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                                 .clickable {
                                     scope.launch { advanced.setNotificationStyle(opt.pref) }
                                     showNotificationStyle = false
-                                    onMessage("通知样式已设为 ${opt.label}（下次播放生效）")
+                                    onMessage(NeoL10n.t(context, "通知样式已设为 ${opt.label}（下次播放生效）", "Notification style set to ${opt.label} (applies on next playback)"))
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -716,7 +728,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
                 }
             },
             confirmButton = {
-                Button(onClick = { showNotificationStyle = false }) { Text("取消") }
+                Button(onClick = { showNotificationStyle = false }) { Text(L("取消", "Cancel")) }
             }
         )
     }
@@ -783,7 +795,7 @@ private fun SettingsSub(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             val headerText = when (title) {
@@ -846,7 +858,7 @@ private fun SettingsSub(
                                     uiPrefs.setAppLocale(value)
                                     onMessage(
                                         if (option.translated) context.getString(R.string.language_applied)
-                                        else "$label：界面语言已切换，完整译文待补充"
+                                        else NeoL10n.t(context, "$label：界面语言已切换，完整译文待补充", "$label: UI language switched; full translation pending")
                                     )
                                     (context as? Activity)?.window?.decorView?.post {
                                         (context as? Activity)?.recreate()
@@ -865,7 +877,7 @@ private fun SettingsSub(
                             if (tag == value) Text("✓", fontSize = 15.sp, color = NeoColors.title)
                             if (!option.translated) {
                                 Spacer(Modifier.width(8.dp))
-                                Text("部分", fontSize = 10.sp, color = NeoColors.textSecondary)
+                                Text(L("部分", "Partial"), fontSize = 10.sp, color = NeoColors.textSecondary)
                             }
                         }
                     }
@@ -881,50 +893,50 @@ private fun SettingsSub(
                     val negBri by uiPrefs.allowNegativeBrightness.collectAsState(initial = false)
                     val swapped by uiPrefs.swapVolumeBrightness.collectAsState(initial = false)
                     val sliderWidth by uiPrefs.sliderWidthDp.collectAsState(initial = 15)
-                    SectionLabel("滑动与调节")
-                    SwitchRow("左右滑动以快进/快退", "左右滑动屏幕以向前或向后跳转播放进度", seekOn) { scope.launch { uiPrefs.setGestureSeek(it) } }
-                    ActionRow("左右滑动灵敏度", "当前: $sensitivity/100 (${if (sensitivity < 34) "低" else if (sensitivity < 67) "中" else "高"})") {
+                    SectionLabel(L("滑动与调节", "Swipe & adjust"))
+                    SwitchRow(L("左右滑动以快进/快退", "Swipe horizontally to seek"), L("左右滑动屏幕以向前或向后跳转播放进度", "Swipe left or right to jump playback position"), seekOn) { scope.launch { uiPrefs.setGestureSeek(it) } }
+                    ActionRow(L("左右滑动灵敏度", "Horizontal swipe sensitivity"), L("当前: $sensitivity/100 (${if (sensitivity < 34) "低" else if (sensitivity < 67) "中" else "高"})", "Current: $sensitivity/100 (${if (sensitivity < 34) "Low" else if (sensitivity < 67) "Medium" else "High"})")) {
                         scope.launch { uiPrefs.setSeekSensitivity(if (sensitivity >= 100) 1 else sensitivity + 8) }
                     }
-                    SwitchRow("滑动快进/快退时显示进度条", "在左右滑动快进或快退时自动弹出进度条", showBar) { scope.launch { uiPrefs.setShowSeekBarOnSwipe(it) } }
-                    SectionLabel("亮度手势")
-                    SwitchRow("允许负亮度", "垂直下滑时允许低于屏幕最低亮度，通过压暗画面进一步降低观影亮度", negBri) { scope.launch { uiPrefs.setAllowNegativeBrightness(it) } }
-                    SectionLabel("音量手势")
-                    SwitchRow("交换音量与亮度滑块", "左右半屏对调", swapped) { scope.launch { uiPrefs.setSwapVolumeBrightness(it) } }
-                    ActionRow("音量与亮度滑块宽度", "${sliderWidth}dp") {
+                    SwitchRow(L("滑动快进/快退时显示进度条", "Show seek bar while swiping"), L("在左右滑动快进或快退时自动弹出进度条", "Show the progress bar while swiping to seek"), showBar) { scope.launch { uiPrefs.setShowSeekBarOnSwipe(it) } }
+                    SectionLabel(L("亮度手势", "Brightness gesture"))
+                    SwitchRow(L("允许负亮度", "Allow negative brightness"), L("垂直下滑时允许低于屏幕最低亮度，通过压暗画面进一步降低观影亮度", "Allow dimming below minimum brightness by swiping down"), negBri) { scope.launch { uiPrefs.setAllowNegativeBrightness(it) } }
+                    SectionLabel(L("音量手势", "Volume gesture"))
+                    SwitchRow(L("交换音量与亮度滑块", "Swap volume and brightness sliders"), L("左右半屏对调", "Swap left and right halves"), swapped) { scope.launch { uiPrefs.setSwapVolumeBrightness(it) } }
+                    ActionRow(L("音量与亮度滑块宽度", "Volume/brightness slider width"), "${sliderWidth}dp") {
                         scope.launch { uiPrefs.setSliderWidthDp(if (sliderWidth >= 40) 8 else sliderWidth + 3) }
                     }
-                    SectionLabel("其他手势（复刻版）")
-                    SwitchRow("亮度 / 音量滑动", "左半屏调亮度，右半屏调音量", vertOn) { scope.launch { uiPrefs.setGestureVertical(it) } }
-                    SwitchRow("双击（中间）播放/暂停", "双击画面中间切换暂停状态", dblOn) { scope.launch { uiPrefs.setGestureDoubleTap(it) } }
+                    SectionLabel(L("其他手势（复刻版）", "Other gestures (replica)"))
+                    SwitchRow(L("亮度 / 音量滑动", "Brightness / volume swipe"), L("左半屏调亮度，右半屏调音量", "Left half adjusts brightness, right half adjusts volume"), vertOn) { scope.launch { uiPrefs.setGestureVertical(it) } }
+                    SwitchRow(L("双击（中间）播放/暂停", "Double-tap center to play/pause"), L("双击画面中间切换暂停状态", "Double-tap the center to toggle pause"), dblOn) { scope.launch { uiPrefs.setGestureDoubleTap(it) } }
                     val dblSeek by uiPrefs.doubleTapSeek.collectAsState(initial = true)
-                    SwitchRow("双击（左）快退 / 双击（右）快进", "双击左右侧按自定义快进时长跳转", dblSeek) { scope.launch { uiPrefs.setDoubleTapSeek(it) } }
+                    SwitchRow(L("双击（左）快退 / 双击（右）快进", "Double-tap left to rewind / right to forward"), L("双击左右侧按自定义快进时长跳转", "Double-tap sides to seek by the custom step"), dblSeek) { scope.launch { uiPrefs.setDoubleTapSeek(it) } }
                     val centerSingle by uiPrefs.centerSingleTapPlayPause.collectAsState(initial = false)
-                    SwitchRow("中间区域使用单击手势", "将中间区域的播放/暂停由双击改为单击", centerSingle) { scope.launch { uiPrefs.setCenterSingleTapPlayPause(it) } }
-                    SwitchRow("长按 2x 倍速", "按住画面临时以设定倍速播放", lpOn) { scope.launch { uiPrefs.setGestureLongPress(it) } }
-                    SectionLabel("长按与倍速")
+                    SwitchRow(L("中间区域使用单击手势", "Single-tap center gesture"), L("将中间区域的播放/暂停由双击改为单击", "Use single tap instead of double tap for center play/pause"), centerSingle) { scope.launch { uiPrefs.setCenterSingleTapPlayPause(it) } }
+                    SwitchRow(L("长按 2x 倍速", "Long-press 2x speed"), L("按住画面临时以设定倍速播放", "Hold the screen to play temporarily at the configured speed"), lpOn) { scope.launch { uiPrefs.setGestureLongPress(it) } }
+                    SectionLabel(L("长按与倍速", "Long-press & speed"))
                     val lpSpeed by uiPrefs.longPressSpeedPct.collectAsState(initial = 200)
-                    ActionRow("按住时多倍速", "%.2fx".format(lpSpeed / 100f)) {
+                    ActionRow(L("按住时多倍速", "Long-press speed"), "%.2fx".format(lpSpeed / 100f)) {
                         val options = listOf(150, 200, 250, 300, 400)
                         val next = options[(options.indexOf(lpSpeed).coerceAtLeast(0) + 1).mod(options.size)]
                         scope.launch { uiPrefs.setLongPressSpeedPct(next) }
                     }
-                    SectionLabel("缩放与其他手势")
+                    SectionLabel(L("缩放与其他手势", "Zoom & other gestures"))
                     val pinchOn by uiPrefs.pinchZoomEnabled.collectAsState(initial = true)
-                    SwitchRow("双指缩放", "面板内允许手势，双指捏合缩放画面", pinchOn) { scope.launch { uiPrefs.setPinchZoomEnabled(it) } }
-                    SectionLabel("自定义按键绑定")
+                    SwitchRow(L("双指缩放", "Pinch to zoom"), L("面板内允许手势，双指捏合缩放画面", "Allow pinch-to-zoom gestures on the video"), pinchOn) { scope.launch { uiPrefs.setPinchZoomEnabled(it) } }
+                    SectionLabel(L("自定义按键绑定", "Custom key bindings"))
                     val mpvConfigDir = java.io.File(context.filesDir, "mpv")
                     var inputConfSummary by remember { mutableStateOf(com.example.alistmpv.ui.player.InputConfStore.summary(mpvConfigDir)) }
                     var showInputConfEditor by remember { mutableStateOf(false) }
                     Text(
-                        "可在 input.conf 中为双击手势绑定自定义动作：左 MBTN_LEFT_DBL / 中 MBTN_MID_DBL / 右 MBTN_RIGHT_DBL；媒体控制：PREV / PLAYPAUSE / NEXT。",
+                        L("可在 input.conf 中为双击手势绑定自定义动作：左 MBTN_LEFT_DBL / 中 MBTN_MID_DBL / 右 MBTN_RIGHT_DBL；媒体控制：PREV / PLAYPAUSE / NEXT。", "Bind custom actions in input.conf for double-taps: left MBTN_LEFT_DBL / center MBTN_MID_DBL / right MBTN_RIGHT_DBL; media keys: PREV / PLAYPAUSE / NEXT."),
                         fontSize = 12.sp,
                         color = NeoColors.textSecondary
                     )
-                    ActionRow("编辑 input.conf", inputConfSummary) { showInputConfEditor = true }
+                    ActionRow(L("编辑 input.conf", "Edit input.conf"), inputConfSummary) { showInputConfEditor = true }
                     if (showInputConfEditor) {
                         MpvConfigEditorDialog(
-                            title = "编辑 input.conf",
+                            title = L("编辑 input.conf", "Edit input.conf"),
                             filePath = com.example.alistmpv.ui.player.InputConfStore.fileFor(mpvConfigDir).absolutePath,
                             initialContent = com.example.alistmpv.ui.player.InputConfStore.read(mpvConfigDir)
                                 .ifBlank { com.example.alistmpv.ui.player.InputConfStore.TEMPLATE },
@@ -955,17 +967,17 @@ private fun SettingsSub(
                     val iconVariant by uiPrefs.appIconVariant.collectAsState(initial = "default")
                     var showIconPicker by remember { mutableStateOf(false) }
                     val seedOptions = listOf(
-                        "dynamic" to "动态（系统）",
-                        "lavender" to "淡紫",
-                        "ocean" to "海洋蓝",
-                        "mint" to "薄荷绿",
-                        "peach" to "暖橙"
+                        "dynamic" to L("动态（系统）", "Dynamic (system)"),
+                        "lavender" to L("淡紫", "Lavender"),
+                        "ocean" to L("海洋蓝", "Ocean blue"),
+                        "mint" to L("薄荷绿", "Mint"),
+                        "peach" to L("暖橙", "Warm orange")
                     )
-                    SectionLabel("主题")
-                    ActionRow("深色模式", when (theme) {
-                        ThemeMode.SYSTEM -> "跟随系统"
-                        ThemeMode.LIGHT -> "浅色"
-                        ThemeMode.DARK -> "深色"
+                    SectionLabel(L("主题", "Theme"))
+                    ActionRow(L("深色模式", "Dark mode"), when (theme) {
+                        ThemeMode.SYSTEM -> L("跟随系统", "Follow system")
+                        ThemeMode.LIGHT -> L("浅色", "Light")
+                        ThemeMode.DARK -> L("深色", "Dark")
                     }) {
                         scope.launch {
                             advanced.setTheme(when (theme) {
@@ -975,24 +987,24 @@ private fun SettingsSub(
                             })
                         }
                     }
-                    ActionRow("应用主题", "当前：${seedOptions.firstOrNull { it.first == themeSeed }?.second ?: themeSeed}") {
+                    ActionRow(L("应用主题", "App theme"), L("当前：${seedOptions.firstOrNull { it.first == themeSeed }?.second ?: themeSeed}", "Current: ${seedOptions.firstOrNull { it.first == themeSeed }?.second ?: themeSeed}")) {
                         val idx = seedOptions.indexOfFirst { it.first == themeSeed }
                         val next = seedOptions[(idx + 1).mod(seedOptions.size)].first
                         scope.launch { uiPrefs.setThemeSeed(next) }
                     }
-                    ActionRow("应用图标", "当前：${AppIconManager.labelOf(iconVariant)}") { showIconPicker = true }
-                    SwitchRow("AMOLED 纯黑模式", "在深色主题中使用纯黑背景", amoled) { scope.launch { uiPrefs.setAmoledBlack(it) } }
-                    ActionRow("表现力布局风格", if (expressive == "minimal") "当前：极简纯平" else "当前：默认") {
+                    ActionRow(L("应用图标", "App icon"), L("当前：${AppIconManager.labelOf(iconVariant)}", "Current: ${AppIconManager.labelOf(iconVariant)}")) { showIconPicker = true }
+                    SwitchRow(L("AMOLED 纯黑模式", "AMOLED pure black"), L("在深色主题中使用纯黑背景", "Use pure black background in dark theme"), amoled) { scope.launch { uiPrefs.setAmoledBlack(it) } }
+                    ActionRow(L("表现力布局风格", "Expressive layout style"), if (expressive == "minimal") L("当前：极简纯平", "Current: minimal flat") else L("当前：默认", "Current: default")) {
                         scope.launch { uiPrefs.setExpressiveLayout(if (expressive == "minimal") "default" else "minimal") }
                     }
-                    ActionRow("应用界面缩放", "调整主界面卡片、列表与文字的显示比例（$uiScale%）") {
+                    ActionRow(L("应用界面缩放", "UI scale"), L("调整主界面卡片、列表与文字的显示比例（$uiScale%）", "Adjust scale of cards, lists and text ($uiScale%)")) {
                         scope.launch { uiPrefs.setUiScalePercent(if (uiScale >= 125) 80 else uiScale + 5) }
                     }
-                    SectionLabel("壁纸")
-                    ActionRow("壁纸", if (wallpaper == "default") "无" else wallpaper) { onOpenWallpaper() }
-                    SectionLabel("文件浏览器")
-                    SwitchRow("TLS 校验", if (tls) "开启" else "关闭", tls) { scope.launch { advanced.setTlsVerify(it) } }
-                    SwitchRow("详细日志", "msg-level=all=v", verbose) { scope.launch { advanced.setVerboseLogging(it) } }
+                    SectionLabel(L("壁纸", "Wallpaper"))
+                    ActionRow(L("壁纸", "Wallpaper"), if (wallpaper == "default") L("无", "None") else wallpaper) { onOpenWallpaper() }
+                    SectionLabel(L("文件浏览器", "File browser"))
+                    SwitchRow(L("TLS 校验", "TLS verification"), if (tls) L("开启", "On") else L("关闭", "Off"), tls) { scope.launch { advanced.setTlsVerify(it) } }
+                    SwitchRow(L("详细日志", "Verbose logging"), "msg-level=all=v", verbose) { scope.launch { advanced.setVerboseLogging(it) } }
 
                     if (showIconPicker) {
                         val iconColors = mapOf(
@@ -1004,7 +1016,7 @@ private fun SettingsSub(
                         )
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showIconPicker = false },
-                            title = { Text("应用图标", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+                            title = { Text(L("应用图标", "App icon"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
                             text = {
                                 Column {
                                     AppIconManager.variants.forEach { variant ->
@@ -1019,7 +1031,7 @@ private fun SettingsSub(
                                                     AppIconManager.applyVariant(context, variant)
                                                     scope.launch { uiPrefs.setAppIconVariant(variant) }
                                                     showIconPicker = false
-                                                    onMessage("应用图标已切换为 ${AppIconManager.labelOf(variant)}")
+                                                    onMessage(NeoL10n.t(context, "应用图标已切换为 ${AppIconManager.labelOf(variant)}", "App icon changed to ${AppIconManager.labelOf(variant)}"))
                                                 }
                                                 .padding(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
@@ -1050,7 +1062,7 @@ private fun SettingsSub(
                             },
                             confirmButton = {
                                 androidx.compose.material3.TextButton(onClick = { showIconPicker = false }) {
-                                    Text("取消", color = NeoColors.title)
+                                    Text(L("取消", "Cancel"), color = NeoColors.title)
                                 }
                             },
                             containerColor = NeoColors.bg
@@ -1059,25 +1071,25 @@ private fun SettingsSub(
                 }
                 "媒体库" -> {
                     val dlnaOn by advanced.enableDlnaReceiver.collectAsState(initial = false)
-                    ActionRow("弹幕服务器", "服务器管理 / 样式 / 本地导入") {
+                    ActionRow(L("弹幕服务器", "Danmaku servers"), L("服务器管理 / 样式 / 本地导入", "Server management / styles / local import")) {
                         com.example.alistmpv.ui.danmu.DanmakuManagerActivity.start(context)
                     }
-                    ActionRow("在线字幕", "4 个在线字幕源") {
+                    ActionRow(L("在线字幕", "Online subtitles"), L("4 个在线字幕源", "4 online subtitle sources")) {
                         com.example.alistmpv.ui.subtitle.SubtitleSearchActivity.start(context)
                     }
-                    ActionRow("AI 字幕与翻译", "语音转字幕 / 文本翻译") {
+                    ActionRow(L("AI 字幕与翻译", "AI subtitles & translation"), L("语音转字幕 / 文本翻译", "Speech-to-text / text translation")) {
                         com.example.alistmpv.ui.ai.AiSubtitleActivity.start(context)
                     }
-                    ActionRow("下载管理", "HTTP 分片 / HLS") {
+                    ActionRow(L("下载管理", "Downloads"), L("HTTP 分片 / HLS", "HTTP chunks / HLS")) {
                         com.example.alistmpv.ui.download.DownloadActivity.start(context)
                     }
-                    SwitchRow("DLNA 接收端", "局域网投屏接收（端口 45123）", dlnaOn) { v ->
+                    SwitchRow(L("DLNA 接收端", "DLNA receiver"), L("局域网投屏接收（端口 45123）", "LAN casting receiver (port 45123)"), dlnaOn) { v ->
                         scope.launch {
                             advanced.setEnableDlnaReceiver(v)
                             if (v) DlnaReceiverService.start(context) else DlnaReceiverService.stop(context)
                         }
                     }
-                    ActionRow("DLNA 投屏发送", "搜索 MediaRenderer 并投屏") { DlnaCastActivity.start(context) }
+                    ActionRow(L("DLNA 投屏发送", "DLNA casting"), L("搜索 MediaRenderer 并投屏", "Search MediaRenderer and cast")) { DlnaCastActivity.start(context) }
                 }
                 "播放器" -> {
                     val vo by decoderPrefs.vo.collectAsState(initial = "gpu")
@@ -1103,8 +1115,13 @@ private fun SettingsSub(
                     val anime4kOn by advanced.enableAnime4k.collectAsState(initial = false)
                     val frcOn by advanced.enableFrc.collectAsState(initial = false)
 
-                    SectionLabel("通用")
-                    NeoSettingRow(Icons.Filled.ScreenRotation, "方向", orientation, onClick = {
+                    SectionLabel(L("通用", "General"))
+                    NeoSettingRow(Icons.Filled.ScreenRotation, L("方向", "Orientation"), when (orientation) {
+                        "跟随视频" -> L("跟随视频", "Follow video")
+                        "横屏" -> L("横屏", "Landscape")
+                        "竖屏" -> L("竖屏", "Portrait")
+                        else -> L("自动", "Auto")
+                    }, onClick = {
                         val next = when (orientation) {
                             "跟随视频" -> "横屏"
                             "横屏" -> "竖屏"
@@ -1113,44 +1130,44 @@ private fun SettingsSub(
                         }
                         scope.launch { uiPrefs.setPlayerOrientation(next) }
                     })
-                    NeoSettingRow(Icons.Filled.History, "退出时保存进度", "退出播放器时记录当前播放位置",
+                    NeoSettingRow(Icons.Filled.History, L("退出时保存进度", "Save progress on exit"), L("退出播放器时记录当前播放位置", "Record playback position when exiting the player"),
                         checked = saveProgress) { scope.launch { uiPrefs.setSaveProgressOnExit(it) } }
-                    NeoSettingRow(Icons.Filled.Refresh, "续播时显示从头播放提示", "自动续播历史进度时，短暂显示「从头播放」快捷胶囊",
+                    NeoSettingRow(Icons.Filled.Refresh, L("续播时显示从头播放提示", "Show resume-from-start hint"), L("自动续播历史进度时，短暂显示「从头播放」快捷胶囊", "Briefly show a play-from-start chip when resuming"),
                         checked = resumeHint) { scope.launch { uiPrefs.setShowResumeFromStartHint(it) } }
-                    NeoSettingRow(Icons.Filled.ExitToApp, "播放结束后关闭", "播放结束后直接退出播放器",
+                    NeoSettingRow(Icons.Filled.ExitToApp, L("播放结束后关闭", "Close on playback end"), L("播放结束后直接退出播放器", "Exit the player when playback ends"),
                         checked = closeOnEnd) { scope.launch { uiPrefs.setCloseOnPlaybackEnd(it) } }
                     val exitPrompt by uiPrefs.exitPlaybackPrompt.collectAsState(initial = false)
-                    NeoSettingRow(Icons.Filled.HelpOutline, "退出播放提示", "单次点击返回键直接退出",
+                    NeoSettingRow(Icons.Filled.HelpOutline, L("退出播放提示", "Exit playback prompt"), L("单次点击返回键直接退出", "Exit immediately on single back press"),
                         checked = exitPrompt) { scope.launch { uiPrefs.setExitPlaybackPrompt(it) } }
-                    NeoSettingRow(Icons.Filled.PlayArrow, "自动播放下一个视频", "当前视频结束后自动播放下一个视频",
+                    NeoSettingRow(Icons.Filled.PlayArrow, L("自动播放下一个视频", "Auto-play next video"), L("当前视频结束后自动播放下一个视频", "Play the next video when the current one ends"),
                         checked = autoNext) { scope.launch { uiPrefs.setAutoPlayNext(it) } }
-                    NeoSettingRow(Icons.Filled.SkipNext, "启用上一个/下一个导航", "为文件夹中的所有视频显示上一个/下一个按钮",
+                    NeoSettingRow(Icons.Filled.SkipNext, L("启用上一个/下一个导航", "Enable prev/next navigation"), L("为文件夹中的所有视频显示上一个/下一个按钮", "Show previous/next buttons for videos in a folder"),
                         checked = prevNext) { scope.launch { uiPrefs.setEnablePrevNextNav(it) } }
-                    NeoSettingRow(Icons.Filled.Palette, "记住显示亮度", "记住上次播放时的屏幕亮度",
+                    NeoSettingRow(Icons.Filled.Palette, L("记住显示亮度", "Remember screen brightness"), L("记住上次播放时的屏幕亮度", "Remember the last screen brightness"),
                         checked = rememberBri) { scope.launch { uiPrefs.setRememberBrightness(it) } }
-                    NeoSettingRow(Icons.Filled.GridView, "自动画中画", "按下主页或返回键时自动进入画中画模式",
+                    NeoSettingRow(Icons.Filled.GridView, L("自动画中画", "Auto picture-in-picture"), L("按下主页或返回键时自动进入画中画模式", "Enter picture-in-picture when Home or Back is pressed"),
                         checked = autoPip) { scope.launch { uiPrefs.setAutoPip(it) } }
-                    NeoSettingRow(Icons.Filled.VideoLibrary, "画中画模式", if (autoPip) "自动" else "手动") {
+                    NeoSettingRow(Icons.Filled.VideoLibrary, L("画中画模式", "Picture-in-picture mode"), if (autoPip) L("自动", "Auto") else L("手动", "Manual")) {
                         scope.launch { uiPrefs.setAutoPip(!autoPip) }
                     }
                     val keepScreenPaused by uiPrefs.keepScreenOnWhilePaused.collectAsState(initial = false)
                     val autoUnlock by uiPrefs.autoPlayAfterUnlock.collectAsState(initial = false)
-                    NeoSettingRow(Icons.Filled.WbSunny, "暂停时保持屏幕常亮", "视频暂停时屏幕可自动熄屏",
+                    NeoSettingRow(Icons.Filled.WbSunny, L("暂停时保持屏幕常亮", "Keep screen on while paused"), L("视频暂停时屏幕可自动熄屏", "Allow the screen to turn off while paused"),
                         checked = keepScreenPaused) { scope.launch { uiPrefs.setKeepScreenOnWhilePaused(it) } }
-                    NeoSettingRow(Icons.Filled.LockOpen, "解锁后自动播放", "解锁后保持暂停状态",
+                    NeoSettingRow(Icons.Filled.LockOpen, L("解锁后自动播放", "Auto-play after unlock"), L("解锁后保持暂停状态", "Stay paused after unlock"),
                         checked = autoUnlock) { scope.launch { uiPrefs.setAutoPlayAfterUnlock(it) } }
 
-                    SectionLabel("显示")
+                    SectionLabel(L("显示", "Display"))
                     val statusBarMode by uiPrefs.statusInfoBarMode.collectAsState(initial = "无")
                     val badgesOn by uiPrefs.mediaInfoBadges.collectAsState(initial = true)
                     val panelOpacity by uiPrefs.panelOpacityPercent.collectAsState(initial = 100)
                     val showStatusBar by uiPrefs.showSystemStatusBar.collectAsState(initial = false)
                     val showNavBar by uiPrefs.showNavBarWithControls.collectAsState(initial = false)
                     val safeArea by uiPrefs.safeAreaWindow.collectAsState(initial = false)
-                    ActionRow("常驻状态信息条", when (statusBarMode) {
-                        "精简" -> "精简"
-                        "详细" -> "详细"
-                        else -> "无（隐藏）"
+                    ActionRow(L("常驻状态信息条", "Persistent status bar"), when (statusBarMode) {
+                        "精简" -> L("精简", "Compact")
+                        "详细" -> L("详细", "Detailed")
+                        else -> L("无（隐藏）", "None (hidden)")
                     }) {
                         scope.launch {
                             uiPrefs.setStatusInfoBarMode(
@@ -1162,40 +1179,40 @@ private fun SettingsSub(
                             )
                         }
                     }
-                    SwitchRow("媒体信息徽章", "已开启 · 配置显示位置与外部徽章包", badgesOn) { scope.launch { uiPrefs.setMediaInfoBadges(it) } }
-                    ActionRow("面板不透明度", "$panelOpacity%") {
+                    SwitchRow(L("媒体信息徽章", "Media info badges"), L("已开启 · 配置显示位置与外部徽章包", "On · configure position and external badge packs"), badgesOn) { scope.launch { uiPrefs.setMediaInfoBadges(it) } }
+                    ActionRow(L("面板不透明度", "Panel opacity"), "$panelOpacity%") {
                         val options = listOf(50, 65, 70, 85, 100)
                         val next = options[(options.indexOf(panelOpacity).coerceAtLeast(0) + 1).mod(options.size)]
                         scope.launch { uiPrefs.setPanelOpacityPercent(next) }
                     }
-                    SwitchRow("显示系统状态栏", "在沉浸播放时保留系统状态栏", showStatusBar) { scope.launch { uiPrefs.setShowSystemStatusBar(it) } }
-                    SwitchRow("显示带控件的导航栏", "控件显示时同时显示系统导航栏", showNavBar) { scope.launch { uiPrefs.setShowNavBarWithControls(it) } }
-                    SwitchRow("安全区域窗口", "将播放器控件和统计信息内嵌至摄像头挖孔周围", safeArea) { scope.launch { uiPrefs.setSafeAreaWindow(it) } }
+                    SwitchRow(L("显示系统状态栏", "Show system status bar"), L("在沉浸播放时保留系统状态栏", "Keep the system status bar during immersive playback"), showStatusBar) { scope.launch { uiPrefs.setShowSystemStatusBar(it) } }
+                    SwitchRow(L("显示带控件的导航栏", "Show navigation bar with controls"), L("控件显示时同时显示系统导航栏", "Show the system navigation bar while controls are visible"), showNavBar) { scope.launch { uiPrefs.setShowNavBarWithControls(it) } }
+                    SwitchRow(L("安全区域窗口", "Safe-area window"), L("将播放器控件和统计信息内嵌至摄像头挖孔周围", "Inset player controls and stats around the camera cutout"), safeArea) { scope.launch { uiPrefs.setSafeAreaWindow(it) } }
 
-                    SectionLabel("控制与寻道")
-                    SwitchRow("显示快进/快退时间", "拖动时显示目标时间", showSeekTime) { scope.launch { uiPrefs.setShowSeekTime(it) } }
-                    SwitchRow("水平滑动时显示时间", "滑动寻道时显示进度时间", showTimeSwipe) { scope.launch { uiPrefs.setShowTimeOnHorizontalSwipe(it) } }
-                    SwitchRow("使用精确搜索", "hr-seek 精确定位", hrSeek) { scope.launch { uiPrefs.setUseHrSeek(it) } }
-                    ActionRow("自定义快进时长", "单次向前跳过的时长 ($seekStep s)") {
+                    SectionLabel(L("控制与寻道", "Controls & seeking"))
+                    SwitchRow(L("显示快进/快退时间", "Show seek time"), L("拖动时显示目标时间", "Show target time while dragging"), showSeekTime) { scope.launch { uiPrefs.setShowSeekTime(it) } }
+                    SwitchRow(L("水平滑动时显示时间", "Show time on horizontal swipe"), L("滑动寻道时显示进度时间", "Show progress time while swiping to seek"), showTimeSwipe) { scope.launch { uiPrefs.setShowTimeOnHorizontalSwipe(it) } }
+                    SwitchRow(L("使用精确搜索", "Use exact seek"), "hr-seek", hrSeek) { scope.launch { uiPrefs.setUseHrSeek(it) } }
+                    ActionRow(L("自定义快进时长", "Custom seek step"), L("单次向前跳过的时长 ($seekStep s)", "Seconds skipped per forward seek ($seekStep s)")) {
                         scope.launch { uiPrefs.setSeekStepSeconds(if (seekStep >= 300) 10 else seekStep + 10) }
                     }
                     val dblRipple by uiPrefs.doubleTapRipple.collectAsState(initial = true)
-                    SwitchRow("双击快进/快退显示涟漪", "双击左右侧快进/快退时显示反馈", dblRipple) { scope.launch { uiPrefs.setDoubleTapRipple(it) } }
-                    SectionLabel("缓存")
-                    SwitchRow("启用缓存配置", "使用 demuxer 缓存", cacheEnabled) { scope.launch { uiPrefs.setEnableCacheConfig(it) } }
-                    SwitchRow("使用默认缓存策略", if (defaultCache) "默认" else "自定义", defaultCache) { scope.launch { uiPrefs.setUseDefaultCachePolicy(it) } }
-                    SectionLabel("片头片尾设置")
-                    ActionRow("跳过片头", "当前：$skipIntro 秒") {
+                    SwitchRow(L("双击快进/快退显示涟漪", "Show double-tap ripple"), L("双击左右侧快进/快退时显示反馈", "Show feedback on double-tap seek"), dblRipple) { scope.launch { uiPrefs.setDoubleTapRipple(it) } }
+                    SectionLabel(L("缓存", "Cache"))
+                    SwitchRow(L("启用缓存配置", "Enable cache configuration"), L("使用 demuxer 缓存", "Use demuxer cache"), cacheEnabled) { scope.launch { uiPrefs.setEnableCacheConfig(it) } }
+                    SwitchRow(L("使用默认缓存策略", "Use default cache policy"), if (defaultCache) L("默认", "Default") else L("自定义", "Custom"), defaultCache) { scope.launch { uiPrefs.setUseDefaultCachePolicy(it) } }
+                    SectionLabel(L("片头片尾设置", "Intro & outro"))
+                    ActionRow(L("跳过片头", "Skip intro"), L("当前：$skipIntro 秒", "Current: $skipIntro s")) {
                         scope.launch { uiPrefs.setSkipIntroSeconds(if (skipIntro >= 60) 0 else skipIntro + 5) }
                     }
-                    ActionRow("跳过片尾", "当前：$skipOutro 秒") {
+                    ActionRow(L("跳过片尾", "Skip outro"), L("当前：$skipOutro 秒", "Current: $skipOutro s")) {
                         scope.launch { uiPrefs.setSkipOutroSeconds(if (skipOutro >= 60) 0 else skipOutro + 5) }
                     }
-                    ActionRow("播放器控件大小", "$controlSize%（75%–150%）") {
+                    ActionRow(L("播放器控件大小", "Player control size"), L("$controlSize%（75%–150%）", "$controlSize% (75%–150%)")) {
                         scope.launch { uiPrefs.setPlayerControlSize(if (controlSize >= 150) 75 else controlSize + 25) }
                     }
-                    SectionLabel("解码与画质（复刻版）")
-                    ActionRow("视频输出 vo", vo) {
+                    SectionLabel(L("解码与画质（复刻版）", "Decoding & quality (replica)"))
+                    ActionRow(L("视频输出 vo", "Video output vo"), vo) {
                         val next = when (vo) {
                             "gpu" -> "gpu-next"
                             "gpu-next" -> "mediacodec_embed"
@@ -1203,7 +1220,7 @@ private fun SettingsSub(
                         }
                         scope.launch { decoderPrefs.setVo(next) }
                     }
-                    ActionRow("硬解 hwdec", hwdec) {
+                    ActionRow(L("硬解 hwdec", "Hardware decoding hwdec"), hwdec) {
                         scope.launch {
                             val next = when (hwdec) {
                                 "mediacodec" -> "mediacodec-copy"
@@ -1213,7 +1230,7 @@ private fun SettingsSub(
                             decoderPrefs.setHwdec(next)
                         }
                     }
-                    SwitchRow("HDR Toys", "HDR 色调映射 shader", hdrOn) { scope.launch { advanced.setEnableHdrToys(it) } }
+                    SwitchRow("HDR Toys", L("HDR 色调映射 shader", "HDR tone-mapping shaders"), hdrOn) { scope.launch { advanced.setEnableHdrToys(it) } }
                     val a4kMode by uiPrefs.anime4kMode.collectAsState(initial = "B_PLUS")
                     val a4kQuality by uiPrefs.anime4kQuality.collectAsState(initial = "BALANCED")
                     val hdrtTone by uiPrefs.hdrtTone.collectAsState(initial = "BT2390")
@@ -1221,26 +1238,26 @@ private fun SettingsSub(
                     if (hdrOn) {
                         val toneNow = com.example.alistmpv.domain.hdr.HdrToysManager.resolveTone(hdrtTone)
                         val gamutNow = com.example.alistmpv.domain.hdr.HdrToysManager.resolveGamut(hdrtGamut)
-                        ActionRow("HDR 色调映射", toneNow.name) {
+                        ActionRow(L("HDR 色调映射", "HDR tone mapping"), toneNow.name) {
                             val entries = com.example.alistmpv.domain.hdr.HdrToysManager.supportedTones()
                             val next = entries[(entries.indexOf(toneNow) + 1) % entries.size]
                             scope.launch { uiPrefs.setHdrtTone(next.name) }
                         }
-                        ActionRow("HDR 色域映射", gamutNow.name) {
+                        ActionRow(L("HDR 色域映射", "HDR gamut mapping"), gamutNow.name) {
                             val entries = com.example.alistmpv.domain.hdr.HdrToysManager.supportedGamuts()
                             val next = entries[(entries.indexOf(gamutNow) + 1) % entries.size]
                             scope.launch { uiPrefs.setHdrtGamut(next.name) }
                         }
                     }
-                    SwitchRow("Anime4K", "动画超分 shader", anime4kOn) { scope.launch { advanced.setEnableAnime4k(it) } }
+                    SwitchRow("Anime4K", L("动画超分 shader", "Anime upscaling shaders"), anime4kOn) { scope.launch { advanced.setEnableAnime4k(it) } }
                     if (anime4kOn) {
-                        ActionRow("Anime4K 模式", com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.entries
+                        ActionRow(L("Anime4K 模式", "Anime4K mode"), com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.entries
                             .firstOrNull { it.name == a4kMode }?.label ?: a4kMode) {
                             val entries = com.example.alistmpv.domain.anime4k.Anime4KManager.Mode.entries
                             val next = entries[(entries.indexOfFirst { it.name == a4kMode } + 1) % entries.size]
                             scope.launch { uiPrefs.setAnime4kMode(next.name) }
                         }
-                        ActionRow("Anime4K 画质", com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.entries
+                        ActionRow(L("Anime4K 画质", "Anime4K quality"), com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.entries
                             .firstOrNull { it.name == a4kQuality }?.label ?: a4kQuality) {
                             val entries = com.example.alistmpv.domain.anime4k.Anime4KManager.Quality.entries
                             val next = entries[(entries.indexOfFirst { it.name == a4kQuality } + 1) % entries.size]
@@ -1248,35 +1265,35 @@ private fun SettingsSub(
                         }
                     }
                     SwitchRow(
-                        "FRC 运动补帧",
-                        if (live.alist.mpv.ui.player.frc.FrcNativeBridge.isAvailable) "libmpvex_frc 已加载" else "libmpvex_frc 不可用（纯源码构建不含）",
+                        L("FRC 运动补帧", "FRC frame interpolation"),
+                        if (live.alist.mpv.ui.player.frc.FrcNativeBridge.isAvailable) L("libmpvex_frc 已加载", "libmpvex_frc loaded") else L("libmpvex_frc 不可用（纯源码构建不含）", "libmpvex_frc unavailable (not in source builds)"),
                         frcOn
                     ) { scope.launch { advanced.setEnableFrc(it) } }
                 }
                 "OpenList" -> {
-                    InfoText("地址: ${Openlistlib.DEFAULT_ADDRESS}  libgojni: ${if (Openlistlib.isAvailable) "已加载" else "未加载"}")
+                    InfoText(L("地址: ${Openlistlib.DEFAULT_ADDRESS}  libgojni: ${if (Openlistlib.isAvailable) "已加载" else "未加载"}", "Address: ${Openlistlib.DEFAULT_ADDRESS}  libgojni: ${if (Openlistlib.isAvailable) "loaded" else "not loaded"}"))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
                                 context.startForegroundService(Intent(context, AlistService::class.java).setAction(AlistService.ACTION_STARTUP))
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NeoColors.tile, contentColor = NeoColors.textDark)
-                        ) { Text("启动服务") }
+                        ) { Text(L("启动服务", "Start service")) }
                         OutlinedButton(onClick = {
                             context.startService(Intent(context, AlistService::class.java).setAction(AlistService.ACTION_SHUTDOWN))
-                        }) { Text("停止服务") }
+                        }) { Text(L("停止服务", "Stop service")) }
                     }
                 }
                 "DLNA" -> {
                     val dlnaOn by advanced.enableDlnaReceiver.collectAsState(initial = false)
-                    InfoText("接收端状态: ${DlnaReceiverService.lastStatus}")
-                    SwitchRow("DLNA 接收端", "端口 45123", dlnaOn) { v ->
+                    InfoText(L("接收端状态: ${DlnaReceiverService.lastStatus}", "Receiver status: ${DlnaReceiverService.lastStatus}"))
+                    SwitchRow(L("DLNA 接收端", "DLNA receiver"), L("端口 45123", "Port 45123"), dlnaOn) { v ->
                         scope.launch {
                             advanced.setEnableDlnaReceiver(v)
                             if (v) DlnaReceiverService.start(context) else DlnaReceiverService.stop(context)
                         }
                     }
-                    ActionRow("打开 DLNA 投屏", "搜索设备并投屏") { DlnaCastActivity.start(context) }
+                    ActionRow(L("打开 DLNA 投屏", "Open DLNA casting"), L("搜索设备并投屏", "Search devices and cast")) { DlnaCastActivity.start(context) }
                 }
                 "dandanplay 凭据" -> {
                     var appId by remember { mutableStateOf("") }
@@ -1287,7 +1304,7 @@ private fun SettingsSub(
                         appId = idFlow
                         appSecret = secFlow
                     }
-                    InfoText("自申请凭据，仅保存在本机 DataStore；也可用 -PdandanplayAppId=... 注入构建。")
+                    InfoText(L("自申请凭据，仅保存在本机 DataStore；也可用 -PdandanplayAppId=... 注入构建。", "Use your own credentials; stored locally in DataStore only. You can also inject them via -PdandanplayAppId=... at build time."))
                     OutlinedTextField(
                         value = appId, onValueChange = { appId = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -1301,11 +1318,11 @@ private fun SettingsSub(
                     Button(onClick = {
                         scope.launch {
                             advanced.setDandanplayCredentials(appId.trim(), appSecret.trim())
-                            onMessage("已保存 dandanplay 凭据")
+                            onMessage(NeoL10n.t(context, "已保存 dandanplay 凭据", "dandanplay credentials saved"))
                         }
-                    }) { Text("保存凭据") }
+                    }) { Text(L("保存凭据", "Save credentials")) }
                 }
-                else -> InfoText("未实现")
+                else -> InfoText(L("未实现", "Not implemented"))
             }
         }
     }
@@ -1372,6 +1389,7 @@ private fun MpvConfigEditorDialog(
     onSave: (String) -> Boolean,
     onMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var draft by remember { mutableStateOf(initialContent) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -1379,7 +1397,7 @@ private fun MpvConfigEditorDialog(
         text = {
             Column {
                 Text(
-                    "保存到 $filePath，下次打开播放器生效；清空后保存可恢复默认。",
+                    L("保存到 $filePath，下次打开播放器生效；清空后保存可恢复默认。", "Saved to $filePath; takes effect next time the player opens. Save empty to restore defaults."),
                     fontSize = 11.sp,
                     color = NeoColors.textSecondary
                 )
@@ -1395,12 +1413,15 @@ private fun MpvConfigEditorDialog(
         confirmButton = {
             Button(onClick = {
                 val ok = onSave(draft)
-                onMessage(if (ok) "$title 已保存，下次打开播放器生效" else "$title 保存失败")
+                onMessage(
+                    if (ok) NeoL10n.t(context, "$title 已保存，下次打开播放器生效", "$title saved; takes effect next time the player opens")
+                    else NeoL10n.t(context, "$title 保存失败", "$title save failed")
+                )
                 if (ok) onDismiss()
-            }) { Text("保存") }
+            }) { Text(L("保存", "Save")) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("取消") }
+            OutlinedButton(onClick = onDismiss) { Text(L("取消", "Cancel")) }
         }
     )
 }
@@ -1456,9 +1477,9 @@ private fun PlayerLayoutEditor() {
 
     Column {
         // 实景布局沙盘
-        SectionLabel("实景布局沙盘")
+        SectionLabel(L("实景布局沙盘", "Live layout sandbox"))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-            listOf("横屏态", "竖屏态").forEach { label ->
+            listOf("横屏态" to L("横屏态", "Landscape"), "竖屏态" to L("竖屏态", "Portrait")).forEach { (label, text) ->
                 val sel = sandboxOrientation == label
                 Box(
                     modifier = Modifier
@@ -1466,7 +1487,7 @@ private fun PlayerLayoutEditor() {
                         .background(if (sel) NeoColors.navSelected else NeoColors.badge)
                         .clickable { sandboxOrientation = label }
                         .padding(horizontal = 22.dp, vertical = 10.dp)
-                ) { Text(label, fontSize = 14.sp, color = if (sel) NeoColors.title else NeoColors.textDark) }
+                ) { Text(text, fontSize = 14.sp, color = if (sel) NeoColors.title else NeoColors.textDark) }
             }
         }
         Box(
@@ -1495,28 +1516,28 @@ private fun PlayerLayoutEditor() {
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("底部工具栏 · $enabledCount 项 · ${controlSize}%", color = Color.White, fontSize = 12.sp)
+                Text(L("底部工具栏 · $enabledCount 项 · ${controlSize}%", "Bottom toolbar · $enabledCount items · ${controlSize}%"), color = Color.White, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
 
         val zoneCounts = if (sandboxOrientation == "横屏态") {
-            listOf("右上角控件" to 10, "右下角控件" to 6, "左下角控件" to 8)
+            listOf(L("右上角控件", "Top-right controls") to 10, L("右下角控件", "Bottom-right controls") to 6, L("左下角控件", "Bottom-left controls") to 8)
         } else {
-            listOf("竖屏底部控件" to 22)
+            listOf(L("竖屏底部控件", "Portrait bottom controls") to 22)
         }
         zoneCounts.forEach { (label, count) ->
-            NeoSettingRow(Icons.Filled.GridView, label, "已配置 $count 项控件", onClick = {})
+            NeoSettingRow(Icons.Filled.GridView, label, L("已配置 $count 项控件", "$count controls configured"), onClick = {})
         }
 
-        SectionLabel("控件大小")
-        ActionRow("播放器控件大小", "调整播放器中按钮与控件的显示大小（$controlSize%）") {
+        SectionLabel(L("控件大小", "Control size"))
+        ActionRow(L("播放器控件大小", "Player control size"), L("调整播放器中按钮与控件的显示大小（$controlSize%）", "Adjust display size of player buttons and controls ($controlSize%)")) {
             scope.launch { uiPrefs.setPlayerControlSize(if (controlSize >= 150) 75 else controlSize + 25) }
         }
         Spacer(Modifier.height(8.dp))
 
-        SectionLabel("底部工具栏顺序与显隐")
-        InfoText("上下箭头调整顺序，右侧开关控制是否显示，共 ${order.size} 项。")
+        SectionLabel(L("底部工具栏顺序与显隐", "Bottom toolbar order & visibility"))
+        InfoText(L("上下箭头调整顺序，右侧开关控制是否显示，共 ${order.size} 项。", "Use arrows to reorder and switches to show/hide; ${order.size} items total."))
         Spacer(Modifier.height(8.dp))
         order.forEachIndexed { index, id ->
             val meta = PlayerToolId.byId(id) ?: return@forEachIndexed
@@ -1527,7 +1548,7 @@ private fun PlayerLayoutEditor() {
                 Column(Modifier.weight(1f)) {
                     Text(meta.label, fontSize = 14.sp, color = NeoColors.textDark)
                     Text(
-                        if (id in disabled) "已隐藏" else "显示在工具栏",
+                        if (id in disabled) L("已隐藏", "Hidden") else L("显示在工具栏", "Shown in toolbar"),
                         fontSize = 11.sp,
                         color = NeoColors.textSecondary
                     )
@@ -1541,7 +1562,7 @@ private fun PlayerLayoutEditor() {
                     },
                     enabled = index > 0
                 ) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "上移 ${meta.label}", tint = NeoColors.title)
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = L("上移 ${meta.label}", "Move up ${meta.label}"), tint = NeoColors.title)
                 }
                 IconButton(
                     onClick = {
@@ -1552,7 +1573,7 @@ private fun PlayerLayoutEditor() {
                     },
                     enabled = index < order.lastIndex
                 ) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "下移 ${meta.label}", tint = NeoColors.title)
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = L("下移 ${meta.label}", "Move down ${meta.label}"), tint = NeoColors.title)
                 }
                 Switch(
                     checked = id !in disabled,
@@ -1571,7 +1592,7 @@ private fun PlayerLayoutEditor() {
             onClick = { scope.launch { uiPrefs.resetPlayerLayout() } },
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("恢复默认布局", color = NeoColors.title)
+            Text(L("恢复默认布局", "Restore default layout"), color = NeoColors.title)
         }
     }
 }

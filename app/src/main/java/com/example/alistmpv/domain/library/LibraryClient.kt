@@ -25,10 +25,12 @@ fun parsePlexPin(body: String): PlexPinResponse =
 
 fun plexPinLink(code: String): String = "https://plex.tv/link?pin=$code"
 
-enum class LibraryKind(val label: String, val pref: String) {
-    JELLYFIN("Jellyfin / Emby", "jellyfin"),
-    PLEX("Plex", "plex"),
-    FEINIU("飞牛影视", "feiniu");
+enum class LibraryKind(val labelZh: String, val labelEn: String, val pref: String) {
+    JELLYFIN("Jellyfin / Emby", "Jellyfin / Emby", "jellyfin"),
+    PLEX("Plex", "Plex", "plex"),
+    FEINIU("飞牛影视", "Feiniu", "feiniu");
+
+    val label: String get() = com.example.alistmpv.prefs.AppText.t(labelZh, labelEn)
 
     companion object {
         fun fromPref(pref: String): LibraryKind = entries.firstOrNull { it.pref == pref } ?: JELLYFIN
@@ -253,7 +255,7 @@ class LibraryClient(private val http: OkHttpClient) {
                 .build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
-                check(resp.isSuccessful) { "登录失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("登录失败 HTTP ${resp.code}: ${text.take(200)}", "Login failed HTTP ${resp.code}: ${text.take(200)}") }
                 parseJellyfinAuth(text)
             }
         }
@@ -268,7 +270,7 @@ class LibraryClient(private val http: OkHttpClient) {
                 .build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
-                check(resp.isSuccessful) { "读取媒体库失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取媒体库失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read libraries HTTP ${resp.code}: ${text.take(200)}") }
                 parseJellyfinViews(text).filter { it.id.isNotBlank() }
             }
         }
@@ -286,7 +288,7 @@ class LibraryClient(private val http: OkHttpClient) {
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            check(resp.isSuccessful) { "读取列表失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取列表失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read items HTTP ${resp.code}: ${text.take(200)}") }
             parseJellyfinItems(text, base, token)
         }
     }
@@ -299,7 +301,7 @@ class LibraryClient(private val http: OkHttpClient) {
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            check(resp.isSuccessful) { "读取 Plex 媒体库失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取 Plex 媒体库失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read Plex libraries HTTP ${resp.code}: ${text.take(200)}") }
             parsePlexSections(text)
         }
     }
@@ -313,7 +315,7 @@ class LibraryClient(private val http: OkHttpClient) {
                 .build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
-                check(resp.isSuccessful) { "读取列表失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取列表失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read items HTTP ${resp.code}: ${text.take(200)}") }
                 parsePlexItems(text, base, token)
             }
         }
@@ -337,7 +339,7 @@ class LibraryClient(private val http: OkHttpClient) {
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            check(resp.isSuccessful) { "获取 PIN 失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("获取 PIN 失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to get PIN HTTP ${resp.code}: ${text.take(200)}") }
             parsePlexPin(text)
         }
     }

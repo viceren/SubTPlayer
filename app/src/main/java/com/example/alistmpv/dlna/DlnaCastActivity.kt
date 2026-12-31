@@ -44,6 +44,9 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import com.example.alistmpv.prefs.AppText
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 
 data class DlnaDevice(
     val name: String,
@@ -81,30 +84,31 @@ private fun CastScreen() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("DLNA 投屏", style = MaterialTheme.typography.titleLarge)
-        Text("接收端: ${DlnaReceiverService.lastStatus}", style = MaterialTheme.typography.bodySmall)
+        Text(L("DLNA 投屏", "DLNA casting"), style = MaterialTheme.typography.titleLarge)
+        Text(L("接收端: ${DlnaReceiverService.lastStatus}", "Receiver: ${DlnaReceiverService.lastStatus}"), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = media,
             onValueChange = { media = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("媒体路径或 URL（本地文件将启动 8766 端口 HTTP 服务）") },
+            label = { Text(L("媒体路径或 URL（本地文件将启动 8766 端口 HTTP 服务）", "Media path or URL (local files start an HTTP server on port 8766)")) },
             singleLine = true
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = {
                 busy = true
-                status = "正在搜索 DLNA 设备（3s）…"
+                status = NeoL10n.t(context, "正在搜索 DLNA 设备（3s）…", "Searching DLNA devices (3s)…")
                 scope.launch {
                     val list = withContext(Dispatchers.IO) { DlnaDiscovery.discover(3000) }
                     devices = list
-                    status = if (list.isEmpty()) "未发现 MediaRenderer 设备（需同一局域网）" else "发现 ${list.size} 个设备"
+                    status = if (list.isEmpty()) NeoL10n.t(context, "未发现 MediaRenderer 设备（需同一局域网）", "No MediaRenderer devices found (same LAN required)")
+                    else NeoL10n.t(context, "发现 ${list.size} 个设备", "Found ${list.size} devices")
                     busy = false
                 }
-            }) { Text("搜索设备") }
+            }) { Text(L("搜索设备", "Search devices")) }
             Button(enabled = !busy, onClick = {
                 DlnaReceiverService.start(context)
-                status = "已请求启动 DLNA 接收端（45123 端口）"
-            }) { Text("启动接收端") }
+                status = NeoL10n.t(context, "已请求启动 DLNA 接收端（45123 端口）", "Requested DLNA receiver start (port 45123)")
+            }) { Text(L("启动接收端", "Start receiver")) }
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
         if (devices.isNotEmpty()) {
@@ -115,7 +119,7 @@ private fun CastScreen() {
                             "▶ ${d.name}\n${d.controlUrl}",
                             modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
                                 busy = true
-                                status = "正在投屏到 ${d.name}…"
+                                status = NeoL10n.t(context, "正在投屏到 ${d.name}…", "Casting to ${d.name}…")
                                 scope.launch {
                                     val url = withContext(Dispatchers.IO) {
                                         runCatching {
@@ -133,7 +137,7 @@ private fun CastScreen() {
                                         }.getOrDefault("")
                                     }
                                     if (url.isBlank()) {
-                                        status = "媒体文件不存在: $media"
+                                        status = NeoL10n.t(context, "媒体文件不存在: $media", "Media file not found: $media")
                                     } else {
                                         status = withContext(Dispatchers.IO) { DlnaDiscovery.cast(d, url, File(media).name) }
                                     }
@@ -202,7 +206,7 @@ object DlnaDiscovery {
         val xml = client.newCall(Request.Builder().url(location).build()).execute().use {
             it.body.string()
         }
-        val name = tag(xml, "friendlyName").ifBlank { "DLNA 设备" }
+        val name = tag(xml, "friendlyName").ifBlank { AppText.t("DLNA 设备", "DLNA device") }
         val udn = tag(xml, "UDN")
         val block = Regex(
             "<service>(?:(?!</service>).)*AVTransport(?:(?!</service>).)*</service>",
@@ -229,8 +233,8 @@ object DlnaDiscovery {
         postSoap(client, device.controlUrl, "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI", setUri)
         val play = soap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
         postSoap(client, device.controlUrl, "urn:schemas-upnp-org:service:AVTransport:1#Play", play)
-        "已投屏到 ${device.name}: $mediaUrl"
-    }.getOrElse { "投屏失败: ${it.message}" }
+        AppText.t("已投屏到 ${device.name}: $mediaUrl", "Casting to ${device.name}: $mediaUrl")
+    }.getOrElse { AppText.t("投屏失败: ${it.message}", "Cast failed: ${it.message}") }
 
     private fun soap(action: String, args: String): String =
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +

@@ -10,13 +10,17 @@ import java.io.File
  */
 class Anime4KManager(private val context: Context) {
 
-    enum class Mode(val label: String) {
-        OFF("关闭"), A("A"), B("B"), C("C"),
-        A_PLUS("A+"), B_PLUS("B+"), C_PLUS("C+"), ARTCNN("ArtCNN")
+    enum class Mode(val labelZh: String, val labelEn: String) {
+        OFF("关闭", "Off"), A("A", "A"), B("B", "B"), C("C", "C"),
+        A_PLUS("A+", "A+"), B_PLUS("B+", "B+"), C_PLUS("C+", "C+"), ARTCNN("ArtCNN", "ArtCNN");
+
+        val label: String get() = com.example.alistmpv.prefs.AppText.t(labelZh, labelEn)
     }
 
-    enum class Quality(val label: String) {
-        FAST("快速"), BALANCED("均衡"), HIGH("高质量")
+    enum class Quality(val labelZh: String, val labelEn: String) {
+        FAST("快速", "Fast"), BALANCED("均衡", "Balanced"), HIGH("高质量", "High quality");
+
+        val label: String get() = com.example.alistmpv.prefs.AppText.t(labelZh, labelEn)
     }
 
     private val assetDir = "shaders/anime4k"

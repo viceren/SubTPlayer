@@ -7,6 +7,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import com.example.alistmpv.prefs.AppText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -71,18 +72,21 @@ object SubtitleText {
 
 /** 翻译服务商预设（对齐原版多服务商设计，所有 key 由用户自填）。 */
 enum class TranslateProvider(
-    val label: String,
+    val labelZh: String,
+    val labelEn: String,
     val endpoint: String,
     val defaultModel: String,
     val needsKey: Boolean = true
 ) {
-    ML_KIT("ML Kit 离线（无需 Key）", "", "", needsKey = false),
-    OPENAI_COMPAT("OpenAI 兼容 / DeepSeek / 智谱 / SiliconFlow", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
-    DEEPSEEK("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
-    ZHIPU("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-4-flash"),
-    DEEPL("DeepL", "https://api-free.deepl.com/v2/translate", ""),
-    GOOGLE("Google Translate（v2）", "https://translation.googleapis.com/language/translate/v2", ""),
-    BING("Microsoft Bing", "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0", "")
+    ML_KIT("ML Kit 离线（无需 Key）", "ML Kit offline (no key)", "", "", needsKey = false),
+    OPENAI_COMPAT("OpenAI 兼容 / DeepSeek / 智谱 / SiliconFlow", "OpenAI-compatible / DeepSeek / Zhipu / SiliconFlow", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
+    DEEPSEEK("DeepSeek", "DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
+    ZHIPU("智谱 GLM", "Zhipu GLM", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-4-flash"),
+    DEEPL("DeepL", "DeepL", "https://api-free.deepl.com/v2/translate", ""),
+    GOOGLE("Google Translate（v2）", "Google Translate (v2)", "https://translation.googleapis.com/language/translate/v2", ""),
+    BING("Microsoft Bing", "Microsoft Bing", "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0", "");
+
+    val label: String get() = AppText.t(labelZh, labelEn)
 }
 
 /** 翻译结果：文本或错误。 */
@@ -129,16 +133,16 @@ object TranslationEngine {
     ): TranslationOutcome {
         return try {
             val (translator, err) = openOfflineTranslator(text, target, source)
-            if (translator == null) return TranslationOutcome.Err(err ?: "离线语言包下载失败，请检查网络后重试")
+        if (translator == null) return TranslationOutcome.Err(err ?: AppText.t("离线语言包下载失败，请检查网络后重试", "Offline language pack download failed; check network and retry"))
             try {
                 val translated = translateWith(translator, text)
-                if (translated.isNullOrBlank()) TranslationOutcome.Err("离线翻译失败")
+        if (translated.isNullOrBlank()) TranslationOutcome.Err(AppText.t("离线翻译失败", "Offline translation failed"))
                 else TranslationOutcome.Ok(translated)
             } finally {
                 closeQuietly(translator)
             }
         } catch (t: Throwable) {
-            TranslationOutcome.Err(t.message ?: "离线翻译失败")
+        TranslationOutcome.Err(t.message ?: AppText.t("离线翻译失败", "Offline translation failed"))
         }
     }
 
@@ -191,7 +195,7 @@ object TranslationEngine {
             translator.downloadModelIfNeeded()
                 .addOnSuccessListener { cont.resume(null) }
                 .addOnFailureListener { e ->
-                    cont.resume("离线语言包下载失败：${e.message ?: "请检查网络后重试"}")
+        cont.resume(AppText.t("离线语言包下载失败：${e.message ?: "请检查网络后重试"}", "Offline language pack download failed: ${e.message ?: "check network and retry"}"))
                 }
         }
         if (failure != null) {
@@ -225,12 +229,12 @@ object TranslationEngine {
         endpointOverride: String = "",
         modelOverride: String = ""
     ): TranslationOutcome = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) return@withContext TranslationOutcome.Err("未配置 ${provider.label} 的 API Key")
+        if (apiKey.isBlank()) return@withContext TranslationOutcome.Err(AppText.t("未配置 ${provider.label} 的 API Key", "API key for ${provider.label} is not configured"))
         val endpoint = endpointOverride.ifBlank { provider.endpoint }
         val model = modelOverride.ifBlank { provider.defaultModel }
         runCatching {
             when (provider) {
-                TranslateProvider.ML_KIT -> TranslationOutcome.Err("ML Kit 应走离线翻译")
+            TranslateProvider.ML_KIT -> TranslationOutcome.Err(AppText.t("ML Kit 应走离线翻译", "ML Kit should use offline translation"))
                 TranslateProvider.DEEPL -> {
                     val form = "text=${URLEncoder.encode(text, "UTF-8")}&target_lang=${languageCode(target).uppercase()}"
                     val (code, resp) = httpPost(endpoint, form, mapOf(
@@ -239,7 +243,7 @@ object TranslationEngine {
                     ))
                     if (code !in 200..299) error("HTTP $code: ${resp.take(160)}")
                     val out = JSONObject(resp).optJSONArray("translations")?.optJSONObject(0)?.optString("text", "").orEmpty()
-                    if (out.isBlank()) error("DeepL 返回空译文")
+            if (out.isBlank()) error(AppText.t("DeepL 返回空译文", "DeepL returned an empty translation"))
                     else TranslationOutcome.Ok(out)
                 }
                 TranslateProvider.GOOGLE -> {
@@ -252,7 +256,7 @@ object TranslationEngine {
                     if (code !in 200..299) error("HTTP $code: ${resp.take(160)}")
                     val out = JSONObject(resp).optJSONObject("data")?.optJSONArray("translations")
                         ?.optJSONObject(0)?.optString("translatedText", "").orEmpty()
-                    if (out.isBlank()) error("Google 返回空译文")
+            if (out.isBlank()) error(AppText.t("Google 返回空译文", "Google returned an empty translation"))
                     else TranslationOutcome.Ok(out)
                 }
                 TranslateProvider.BING -> {
@@ -264,7 +268,7 @@ object TranslationEngine {
                     if (code !in 200..299) error("HTTP $code: ${resp.take(160)}")
                     val out = JSONObject(resp).optJSONArray("translations")
                         ?.optJSONObject(0)?.optString("text", "").orEmpty()
-                    if (out.isBlank()) error("Bing 返回空译文")
+            if (out.isBlank()) error(AppText.t("Bing 返回空译文", "Bing returned an empty translation"))
                     else TranslationOutcome.Ok(out)
                 }
                 else -> {
@@ -285,11 +289,11 @@ object TranslationEngine {
                     if (code !in 200..299) error("HTTP $code: ${resp.take(160)}")
                     val out = JSONObject(resp).optJSONArray("choices")
                         ?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "").orEmpty()
-                    if (out.isBlank()) error("模型返回空译文")
+            if (out.isBlank()) error(AppText.t("模型返回空译文", "Model returned an empty translation"))
                     else TranslationOutcome.Ok(out.trim())
                 }
             }
-        }.getOrElse { TranslationOutcome.Err(it.message ?: "翻译失败") }
+        }.getOrElse { TranslationOutcome.Err(it.message ?: AppText.t("翻译失败", "Translation failed")) }
     }
 
     private fun httpPost(url: String, body: String, headers: Map<String, String>): Pair<Int, String> {
@@ -318,7 +322,7 @@ object TranslationEngine {
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): TranslationOutcome {
         val cues = SubtitleText.parseSrt(input)
-        if (cues.isEmpty()) return TranslationOutcome.Err("未解析到有效字幕条目（支持 .srt / .vtt）")
+        if (cues.isEmpty()) return TranslationOutcome.Err(AppText.t("未解析到有效字幕条目（支持 .srt / .vtt）", "No valid subtitle cues parsed (.srt / .vtt supported)"))
         if (provider == TranslateProvider.ML_KIT) {
             // 逐条识别源语言，并按源语言缓存翻译器，避免每条字幕重复加载模型且支持混合语言字幕
             val targetCode = offlineLanguages[target] ?: TranslateLanguage.CHINESE
@@ -329,12 +333,12 @@ object TranslationEngine {
                     val sourceCode = resolveOfflineSource("auto", targetCode, identifyLanguage(cue.text))
                     val translator = translators[sourceCode] ?: run {
                         val (t, err) = createTranslator(sourceCode, targetCode)
-                        if (t == null) return TranslationOutcome.Err(err ?: "离线语言包下载失败，请检查网络后重试")
+            if (t == null) return TranslationOutcome.Err(err ?: AppText.t("离线语言包下载失败，请检查网络后重试", "Offline language pack download failed; check network and retry"))
                         translators[sourceCode] = t
                         t
                     }
                     val translated = translateWith(translator, cue.text)
-                    if (translated.isNullOrBlank()) return TranslationOutcome.Err("离线翻译失败")
+            if (translated.isNullOrBlank()) return TranslationOutcome.Err(AppText.t("离线翻译失败", "Offline translation failed"))
                     out.add(cue.copy(text = translated))
                     onProgress(i + 1, cues.size)
                 }

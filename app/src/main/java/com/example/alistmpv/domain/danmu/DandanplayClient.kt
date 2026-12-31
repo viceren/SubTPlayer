@@ -46,7 +46,7 @@ class DandanplayClient(
 
     private suspend fun executeJson(url: String): String = withContext(Dispatchers.IO) {
         if (appId.isBlank() || appSecret.isBlank()) {
-            error("未配置 dandanplay 凭据（-PdandanplayAppId / -PdandanplayAppSecret）")
+            error(com.example.alistmpv.prefs.AppText.t("未配置 dandanplay 凭据（-PdandanplayAppId / -PdandanplayAppSecret）", "dandanplay credentials not configured (-PdandanplayAppId / -PdandanplayAppSecret)"))
         }
         val response = client.newCall(requestBuilder(url).build()).execute()
         response.use {

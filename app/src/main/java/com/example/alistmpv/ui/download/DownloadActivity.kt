@@ -37,6 +37,7 @@ import com.example.alistmpv.database.DownloadTaskDao
 import com.example.alistmpv.database.DownloadTaskEntity
 import com.example.alistmpv.domain.download.DirectDownloadService
 import com.example.alistmpv.ui.neoplayer.NeoColors
+import com.example.alistmpv.ui.neoplayer.L
 import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -68,7 +69,7 @@ class DownloadActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                         val id = dao.upsert(
                             DownloadTaskEntity(
                                 url = url.trim(), filePath = target.absolutePath, mode = mode,
-                                status = "QUEUED", totalBytes = 0, message = "排队中"
+                                status = "QUEUED", totalBytes = 0, message = com.example.alistmpv.ui.neoplayer.NeoL10n.t(context, "排队中", "Queued")
                             )
                         )
                         DirectDownloadService.startTask(context, id)
@@ -77,20 +78,20 @@ class DownloadActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                 }
 
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("下载管理", fontSize = 26.sp, color = NeoColors.title)
+                    Text(L("下载管理", "Downloads"), fontSize = 26.sp, color = NeoColors.title)
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = NeoColors.card)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(url, { url = it }, label = { Text("下载 URL（直链或 .m3u8）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(url, { url = it }, label = { Text(L("下载 URL（直链或 .m3u8）", "Download URL (direct link or .m3u8)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { mode = "direct" }, colors = ButtonDefaults.buttonColors(containerColor = if (mode == "direct") NeoColors.title else NeoColors.tonal, contentColor = if (mode == "direct") Color.White else NeoColors.textDark)) { Text("直链分片") }
+                                Button(onClick = { mode = "direct" }, colors = ButtonDefaults.buttonColors(containerColor = if (mode == "direct") NeoColors.title else NeoColors.tonal, contentColor = if (mode == "direct") Color.White else NeoColors.textDark)) { Text(L("直链分片", "Direct chunks")) }
                                 Button(onClick = { mode = "hls" }, colors = ButtonDefaults.buttonColors(containerColor = if (mode == "hls") NeoColors.title else NeoColors.tonal, contentColor = if (mode == "hls") Color.White else NeoColors.textDark)) { Text("HLS m3u8") }
                             }
-                            Button(onClick = { startNew() }, enabled = url.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("添加到下载") }
+                            Button(onClick = { startNew() }, enabled = url.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(L("添加到下载", "Add to downloads")) }
                         }
                     }
 
                     if (tasks.isEmpty()) {
-                        Text("暂无下载任务。任务保存在数据库中，支持后台下载与断点续传。", fontSize = 13.sp, color = NeoColors.textSecondary)
+                        Text(L("暂无下载任务。任务保存在数据库中，支持后台下载与断点续传。", "No download tasks. Tasks are saved in the database with background download and resume support."), fontSize = 13.sp, color = NeoColors.textSecondary)
                     } else {
                         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(tasks, key = { it.id }) { t ->
@@ -103,16 +104,16 @@ class DownloadActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity() {
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             when (t.status) {
-                                                "RUNNING", "QUEUED" -> OutlinedButton(onClick = { DirectDownloadService.pauseTask(context, t.id) }) { Text("暂停", fontSize = 12.sp) }
-                                                "PAUSED", "ERROR" -> OutlinedButton(onClick = { DirectDownloadService.resumeTask(context, t.id) }) { Text("继续", fontSize = 12.sp) }
-                                                "DONE" -> Button(onClick = { PlayerActivity.start(context, t.filePath) }) { Text("播放", fontSize = 12.sp) }
+                                                "RUNNING", "QUEUED" -> OutlinedButton(onClick = { DirectDownloadService.pauseTask(context, t.id) }) { Text(L("暂停", "Pause"), fontSize = 12.sp) }
+                                                "PAUSED", "ERROR" -> OutlinedButton(onClick = { DirectDownloadService.resumeTask(context, t.id) }) { Text(L("继续", "Resume"), fontSize = 12.sp) }
+                                                "DONE" -> Button(onClick = { PlayerActivity.start(context, t.filePath) }) { Text(L("播放", "Play"), fontSize = 12.sp) }
                                             }
                                             OutlinedButton(onClick = {
                                                 scope.launch {
                                                     runCatching { File(t.filePath).delete() }
                                                     dao.deleteById(t.id)
                                                 }
-                                            }) { Text("删除", fontSize = 12.sp) }
+                                            }) { Text(L("删除", "Delete"), fontSize = 12.sp) }
                                         }
                                     }
                                 }

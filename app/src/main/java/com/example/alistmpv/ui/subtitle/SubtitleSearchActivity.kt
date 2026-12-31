@@ -38,6 +38,8 @@ import com.example.alistmpv.domain.subtitle.SubtitleSearchResult
 import com.example.alistmpv.prefs.AdvancedPreferences
 import com.example.alistmpv.prefs.SubtitlePreferences
 import com.example.alistmpv.ui.player.PlayerActivity
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -118,7 +120,7 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                         val p = treeUriToPath(uri) ?: uri.toString()
                         fontsDir = p
                         scope.launch { subPrefs.setFontsDir(p) }
-                        status = "已设置字体目录"
+                        status = NeoL10n.t(context, "已设置字体目录", "Font folder set")
                     }
                 }
                 val pickSaveTree = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -129,7 +131,7 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                         val p = treeUriToPath(uri) ?: uri.toString()
                         saveDir = p
                         scope.launch { subPrefs.setSaveDir(p) }
-                        status = "已设置字幕保存位置"
+                        status = NeoL10n.t(context, "已设置字幕保存位置", "Subtitle save location set")
                     }
                 }
                 fun resolveSaveDir(): java.io.File {
@@ -157,10 +159,10 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("在线字幕搜索", style = MaterialTheme.typography.titleLarge)
+                    Text(L("在线字幕搜索", "Online subtitle search"), style = MaterialTheme.typography.titleLarge)
 
-                    OutlinedTextField(query, { query = it }, label = { Text("影片名 / 关键字") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(lang, { lang = it }, label = { Text("语言代码（zh / en / ja…）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(query, { query = it }, label = { Text(L("影片名 / 关键字", "Movie name / keyword")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(lang, { lang = it }, label = { Text(L("语言代码（zh / en / ja…）", "Language code (zh / en / ja…)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
@@ -177,7 +179,7 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
 
                     Button(onClick = {
                         scope.launch {
-                            status = "搜索中…"
+                            status = NeoL10n.t(context, "搜索中…", "Searching…")
                             val all = repo.search(source, query, lang)
                             val tokens = sourcesFilter.split(',', '，').map { it.trim() }.filter { it.isNotBlank() }
                             results = if (tokens.isEmpty()) all else all.filter { r ->
@@ -185,16 +187,16 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                     r.source.contains(tok, ignoreCase = true) || r.language.contains(tok, ignoreCase = true) || r.name.contains(tok, ignoreCase = true)
                                 }
                             }
-                            status = "找到 ${results.size} 条（${source.label}）"
+                            status = NeoL10n.t(context, "找到 ${results.size} 条（${source.label}）", "Found ${results.size} results (${source.label})")
                         }
-                    }) { Text("搜索") }
+                    }) { Text(L("搜索", "Search")) }
 
                     // 结果列表
                     results.forEach { r ->
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("${r.name}  [${r.language}]", style = MaterialTheme.typography.bodyMedium)
-                                Text("来源: ${r.source} · id=${r.id}", style = MaterialTheme.typography.bodySmall)
+                                Text(L("来源: ${r.source} · id=${r.id}", "Source: ${r.source} · id=${r.id}"), style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
                                         val target = resolveSaveDir()
@@ -202,11 +204,11 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                         status = if (file != null) {
                                             if (mediaPath.isNotBlank()) {
                                                 PlayerActivity.start(context, mediaPath)
-                                                "已下载并打开播放器: ${file.name}"
-                                            } else "已下载到 ${file.absolutePath}"
-                                        } else "下载失败，请检查 API key 或网络"
+                                                NeoL10n.t(context, "已下载并打开播放器: ${file.name}", "Downloaded and opened player: ${file.name}")
+                                            } else NeoL10n.t(context, "已下载到 ${file.absolutePath}", "Downloaded to ${file.absolutePath}")
+                                        } else NeoL10n.t(context, "下载失败，请检查 API key 或网络", "Download failed; check API key or network")
                                     }
-                                }) { Text("下载并加载") }
+                                }) { Text(L("下载并加载", "Download & load")) }
                             }
                         }
                     }
@@ -214,14 +216,14 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     // 字幕设置（对齐原版字幕搜索设置页）
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("字幕设置", style = MaterialTheme.typography.titleMedium)
+                            Text(L("字幕设置", "Subtitle settings"), style = MaterialTheme.typography.titleMedium)
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable { pickFontsTree.launch(null) }.padding(vertical = 8.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("字体目录", style = MaterialTheme.typography.bodyMedium)
-                                    Text(fontsDir.ifBlank { "未设置（使用系统字体）" }, style = MaterialTheme.typography.bodySmall)
+                                    Text(L("字体目录", "Font folder"), style = MaterialTheme.typography.bodyMedium)
+                                    Text(fontsDir.ifBlank { L("未设置（使用系统字体）", "Not set (use system fonts)") }, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             Row(
@@ -229,15 +231,15 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("字幕保存位置", style = MaterialTheme.typography.bodyMedium)
-                                    Text(saveDir.ifBlank { "未设置（将使用视频默认）" }, style = MaterialTheme.typography.bodySmall)
+                                    Text(L("字幕保存位置", "Subtitle save location"), style = MaterialTheme.typography.bodyMedium)
+                                    Text(saveDir.ifBlank { L("未设置（将使用视频默认）", "Not set (use video default)") }, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("保存字幕到视频所在目录", style = MaterialTheme.typography.bodyMedium)
+                                    Text(L("保存字幕到视频所在目录", "Save subtitles next to the video"), style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "优先将下载的字幕保存到视频同目录（支持本地、SMB、WebDAV、FTP），无写入权限或不支持时自动回退至本机目录",
+                                        L("优先将下载的字幕保存到视频同目录（支持本地、SMB、WebDAV、FTP），无写入权限或不支持时自动回退至本机目录", "Prefer saving downloaded subtitles next to the video (local, SMB, WebDAV, FTP); fall back to the local folder when unavailable"),
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -249,40 +251,40 @@ class SubtitleSearchActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                     }
                                 )
                             }
-                            OutlinedTextField(sourcesFilter, { sourcesFilter = it }, label = { Text("字幕来源（空为全部语言，可选择过滤）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(sourcesFilter, { sourcesFilter = it }, label = { Text(L("字幕来源（空为全部语言，可选择过滤）", "Subtitle sources (empty = all languages, optional filter)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             androidx.compose.material3.TextButton(onClick = {
                                 scope.launch { subPrefs.setSources(sourcesFilter.trim()) }
-                                status = "已保存字幕来源设置"
-                            }) { Text("保存来源设置") }
+                                status = NeoL10n.t(context, "已保存字幕来源设置", "Subtitle source settings saved")
+                            }) { Text(L("保存来源设置", "Save source settings")) }
                             androidx.compose.material3.OutlinedButton(onClick = {
                                 scope.launch {
                                     val dir = resolveSaveDir()
                                     val n = dir.listFiles()?.count { it.isFile && runCatching { it.delete() }.getOrDefault(false) } ?: 0
-                                    status = "已清除 $n 个已下载字幕文件"
+                                    status = NeoL10n.t(context, "已清除 $n 个已下载字幕文件", "Cleared $n downloaded subtitle files")
                                 }
-                            }) { Text("清除字幕下载") }
+                            }) { Text(L("清除字幕下载", "Clear downloaded subtitles")) }
                         }
                     }
 
                     // API key 配置
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("字幕服务 API Key（自行申请）", style = MaterialTheme.typography.titleMedium)
+                            Text(L("字幕服务 API Key（自行申请）", "Subtitle service API keys (your own)"), style = MaterialTheme.typography.titleMedium)
                             OutlinedTextField(subdlKey, { subdlKey = it }, label = { Text("Subdl API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(osKey, { osKey = it }, label = { Text("OpenSubtitles API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(wyzieKey, { wyzieKey = it }, label = { Text("Wyzie API Key") }, supportingText = { Text("使用 sub.wyzie.io 字幕搜索需要此密钥。在 sub.wyzie.io/redeem 获取免费密钥。") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(wyzieKey, { wyzieKey = it }, label = { Text("Wyzie API Key") }, supportingText = { Text(L("使用 sub.wyzie.io 字幕搜索需要此密钥。在 sub.wyzie.io/redeem 获取免费密钥。", "Required for sub.wyzie.io search. Get a free key at sub.wyzie.io/redeem.")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Button(onClick = {
                                 scope.launch {
                                     prefs.setSubtitleApiKeys(subdlKey.trim(), osKey.trim(), wyzieKey.trim())
-                                    status = "已保存字幕 API Key"
+                                    status = NeoL10n.t(context, "已保存字幕 API Key", "Subtitle API keys saved")
                                 }
-                            }) { Text("保存 Key") }
+                            }) { Text(L("保存 Key", "Save keys")) }
                         }
                     }
 
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                     if (source == OnlineSubtitleRepository.Source.Wyzie) {
-                        Text("字幕搜索由 sub.wyzie.io 提供", style = MaterialTheme.typography.bodySmall)
+                        Text(L("字幕搜索由 sub.wyzie.io 提供", "Subtitle search provided by sub.wyzie.io"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

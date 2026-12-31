@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.alistmpv.player.MPVView
+import com.example.alistmpv.ui.neoplayer.L
 import java.util.Locale
 
 /** 音轨/字幕选择弹窗：音轨与字幕分开显示；字幕页可跳转在线字幕搜索。 */
@@ -30,17 +31,23 @@ fun TrackSelectionDialog(
     tracks: List<MPVView.TrackInfo>,
     onSelect: (MPVView.TrackInfo) -> Unit,
     onDismiss: () -> Unit,
-    title: String = "轨道选择",
+    title: String = "",
     onSearchSubtitle: (() -> Unit)? = null,
     onTranslateSubtitle: (() -> Unit)? = null
 ) {
+    val shownTitle = when (title) {
+        "", "轨道选择" -> L("轨道选择", "Track selection")
+        "音轨" -> L("音轨", "Audio tracks")
+        "字幕" -> L("字幕", "Subtitles")
+        else -> title
+    }
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(modifier = Modifier.padding(12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(shownTitle, style = MaterialTheme.typography.titleMedium)
                 if (tracks.isEmpty()) {
                     Text(
-                        "无可用${if (title == "音轨") "音轨" else "字幕轨道"}",
+                        if (title == "音轨") L("无可用音轨", "No audio tracks available") else L("无可用字幕轨道", "No subtitle tracks available"),
                         modifier = Modifier.padding(vertical = 16.dp),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -72,16 +79,16 @@ fun TrackSelectionDialog(
                     if (onSearchSubtitle != null || onTranslateSubtitle != null) {
                         Row {
                             if (onSearchSubtitle != null) {
-                                TextButton(onClick = onSearchSubtitle) { Text("在线字幕") }
+                                TextButton(onClick = onSearchSubtitle) { Text(L("在线字幕", "Online subtitles")) }
                             }
                             if (onTranslateSubtitle != null) {
-                                TextButton(onClick = onTranslateSubtitle) { Text("翻译字幕") }
+                                TextButton(onClick = onTranslateSubtitle) { Text(L("翻译字幕", "Translate subtitles")) }
                             }
                         }
                     } else {
                         TextButton(onClick = {}) { Text("") }
                     }
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    TextButton(onClick = onDismiss) { Text(L("关闭", "Close")) }
                 }
             }
         }
@@ -105,9 +112,9 @@ fun SpeedPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("播放速度", style = MaterialTheme.typography.titleLarge)
+                Text(L("播放速度", "Playback speed"), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "当前 ${String.format(Locale.US, "%.2f", live)}x",
+                    L("当前 ${String.format(Locale.US, "%.2f", live)}x", "Current ${String.format(Locale.US, "%.2f", live)}x"),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                 )
@@ -133,14 +140,14 @@ fun SpeedPickerDialog(
                         }
                     }
                 }
-                Text("原速播放 · 1.00x", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
+                Text(L("原速播放 · 1.00x", "Normal speed · 1.00x"), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("启用音高校正", style = MaterialTheme.typography.bodyMedium)
-                        Text("在倍速播放时防止音调变尖或变低", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
+                        Text(L("启用音高校正", "Enable pitch correction"), style = MaterialTheme.typography.bodyMedium)
+                        Text(L("在倍速播放时防止音调变尖或变低", "Prevent pitch shifting at non-1x speeds"), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9CA6))
                     }
                     androidx.compose.material3.Switch(checked = pitchOn, onCheckedChange = onPitchChange)
                 }
@@ -153,16 +160,16 @@ fun SpeedPickerDialog(
                         live = (live + 0.1f).coerceAtMost(4.0f)
                         onAdjust(live)
                     }) { Text("+0.1x") }
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    TextButton(onClick = onDismiss) { Text(L("关闭", "Close")) }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (onSetDefault != null) {
-                        TextButton(onClick = onSetDefault) { Text("设为默认速度") }
+                        TextButton(onClick = onSetDefault) { Text(L("设为默认速度", "Set as default speed")) }
                     } else {
                         TextButton(onClick = {}) { Text("") }
                     }
                     if (onReset != null) {
-                        TextButton(onClick = { live = 1.0f; onReset() }) { Text("重置") }
+                        TextButton(onClick = { live = 1.0f; onReset() }) { Text(L("重置", "Reset")) }
                     }
                 }
             }

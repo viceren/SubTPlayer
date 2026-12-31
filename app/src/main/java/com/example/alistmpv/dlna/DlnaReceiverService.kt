@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.alistmpv.MainActivity
 import com.example.alistmpv.R
+import com.example.alistmpv.prefs.AppText
 import com.example.alistmpv.ui.player.PlayerActivity
 import fi.iki.elonen.NanoHTTPD
 import java.net.DatagramPacket
@@ -53,7 +54,7 @@ class DlnaReceiverService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager
         nm?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "DLNA 接收端", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL_ID, AppText.t("DLNA 接收端", "DLNA receiver"), NotificationManager.IMPORTANCE_LOW).apply {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setShowBadge(false)
             }
@@ -64,7 +65,7 @@ class DlnaReceiverService : Service() {
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("DLNA 接收端运行中")
+            .setContentTitle(AppText.t("DLNA 接收端运行中", "DLNA receiver running"))
             .setContentText("http://${ip()}:$HTTP_PORT/description.xml")
             .setContentIntent(pending)
             .setOngoing(true)
@@ -91,13 +92,13 @@ class DlnaReceiverService : Service() {
         }
         httpServer = HttpServer(HTTP_PORT).also {
             runCatching { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
-                .onFailure { Log.e(TAG, "DLNA HTTP 启动失败", it) }
+                .onFailure { Log.e(TAG, AppText.t("DLNA HTTP 启动失败", "DLNA HTTP start failed"), it) }
         }
         ssdpThread = Thread({ ssdpLoop() }, "dlna-ssdp").apply {
             isDaemon = true
             start()
         }
-        lastStatus = "DLNA 接收端已启动 ${ip()}:$HTTP_PORT"
+        lastStatus = AppText.t("DLNA 接收端已启动 ${ip()}:$HTTP_PORT", "DLNA receiver started ${ip()}:$HTTP_PORT")
     }
 
     private fun ssdpLoop() {
@@ -140,12 +141,12 @@ class DlnaReceiverService : Service() {
                         "USN: $usn\r\n\r\n"
                     val bytes = resp.toByteArray(Charsets.UTF_8)
                     runCatching { sock.send(DatagramPacket(bytes, bytes.size, p.address, p.port)) }
-                    lastStatus = "已响应 SSDP 搜索 ${p.address.hostAddress} ($st)"
+            lastStatus = AppText.t("已响应 SSDP 搜索 ${p.address.hostAddress} ($st)", "Responded to SSDP search ${p.address.hostAddress} ($st)")
                 }
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "SSDP 循环异常", t)
-            lastStatus = "SSDP 异常: ${t.message}"
+            Log.e(TAG, AppText.t("SSDP 循环异常", "SSDP loop error"), t)
+            lastStatus = AppText.t("SSDP 异常: ${t.message}", "SSDP error: ${t.message}")
         } finally {
             runCatching { sock?.close() }
         }
@@ -157,8 +158,8 @@ class DlnaReceiverService : Service() {
                 .putExtra(PlayerActivity.EXTRA_PATH, url)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             startActivity(intent)
-            lastStatus = "DLNA 播放: $url"
-        }.onFailure { lastStatus = "DLNA 启动播放器失败: ${it.message}" }
+        lastStatus = AppText.t("DLNA 播放: $url", "DLNA play: $url")
+    }.onFailure { lastStatus = AppText.t("DLNA 启动播放器失败: ${it.message}", "DLNA failed to launch player: ${it.message}") }
     }
 
     override fun onDestroy() {
@@ -207,7 +208,7 @@ class DlnaReceiverService : Service() {
                     val uri = unescapeXml(tag(body, "CurrentURI"))
                     if (uri.isNotBlank()) {
                         pendingUri.set(uri)
-                        lastStatus = "收到投屏 URI: $uri"
+        lastStatus = AppText.t("收到投屏 URI: $uri", "Received cast URI: $uri")
                     }
                     ""
                 }
@@ -273,18 +274,18 @@ class DlnaReceiverService : Service() {
         const val ACTION_STOP = "com.example.alistmpv.dlna.ACTION_STOP"
 
         @Volatile
-        var lastStatus: String = "未启动"
+    var lastStatus: String = AppText.t("未启动", "Not started")
             private set
 
         fun start(context: Context) {
             runCatching {
                 context.startForegroundService(Intent(context, DlnaReceiverService::class.java))
-            }.onFailure { Log.e(TAG, "启动 DlnaReceiverService 失败", it) }
+        }.onFailure { Log.e(TAG, AppText.t("启动 DlnaReceiverService 失败", "Failed to start DlnaReceiverService"), it) }
         }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, DlnaReceiverService::class.java))
-            lastStatus = "已停止"
+        lastStatus = AppText.t("已停止", "Stopped")
         }
     }
 }

@@ -21,15 +21,15 @@ class LuaScriptStoreTest {
     fun importListSummaryAndDeleteScript() {
         val dir = java.nio.file.Files.createTempDirectory("lua-store").toFile()
         val configDir = File(dir, "mpv")
-        assertEquals("未添加 Lua 脚本", LuaScriptStore.summary(configDir))
+        assertTrue(LuaScriptStore.summary(configDir) in listOf("未添加 Lua 脚本", "No Lua scripts"))
         val file = LuaScriptStore.import(configDir, "test", "local mp = require 'mp'")
         assertNotNull(file)
         assertEquals("test.lua", file!!.name)
         assertEquals(1, LuaScriptStore.list(configDir).size)
-        assertEquals("已启用 1 个 Lua 脚本", LuaScriptStore.summary(configDir))
+        assertTrue(LuaScriptStore.summary(configDir) in listOf("已启用 1 个 Lua 脚本", "1 Lua script enabled"))
         assertTrue(LuaScriptStore.delete(configDir, file))
         assertFalse(file.exists())
-        assertEquals("未添加 Lua 脚本", LuaScriptStore.summary(configDir))
+        assertTrue(LuaScriptStore.summary(configDir) in listOf("未添加 Lua 脚本", "No Lua scripts"))
         dir.deleteRecursively()
     }
 

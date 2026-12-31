@@ -145,6 +145,8 @@ import com.example.alistmpv.prefs.AppLocale
 import com.example.alistmpv.prefs.PlayerPreferences
 import com.example.alistmpv.prefs.SubtitlePreferences
 import com.example.alistmpv.prefs.UiPreferences
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -251,10 +253,10 @@ class PlayerActivity : ComponentActivity() {
     /** 创建 FRC 原生上下文、配置并启动渲染线程；返回状态描述。 */
     private fun startFrc(): String {
         val bridge = live.alist.mpv.ui.player.frc.FrcNativeBridge
-        if (!bridge.isAvailable) return "FRC 库不可用（libmpvex_frc.so 未加载）"
+            if (!bridge.isAvailable) return NeoL10n.t(this, "FRC 库不可用（libmpvex_frc.so 未加载）", "FRC library unavailable (libmpvex_frc.so not loaded)")
         return runCatching {
             val h = bridge.nativeCreate()
-            if (h == 0L) return "FRC nativeCreate 失败"
+            if (h == 0L) return NeoL10n.t(this, "FRC nativeCreate 失败", "FRC nativeCreate failed")
             frcHandle = h
             bridge.nativeUpdateConfig(
                 h,
@@ -263,8 +265,8 @@ class PlayerActivity : ComponentActivity() {
                 false, 10, false, 0
             )
             val rc = bridge.nativeStartRenderThread(h)
-            "FRC 已启用 (handle=$h, rc=$rc)"
-        }.getOrElse { "FRC 启用异常: ${it.message}" }
+            NeoL10n.t(this, "FRC 已启用 (handle=$h, rc=$rc)", "FRC enabled (handle=$h, rc=$rc)")
+        }.getOrElse { NeoL10n.t(this, "FRC 启用异常: ${it.message}", "FRC enable error: ${it.message}") }
     }
 
     private fun stopFrc() {
@@ -481,7 +483,7 @@ class PlayerActivity : ComponentActivity() {
                 LaunchedEffect(curPath, duration, skipOutroSec) {
                     if (skipOutroSec > 0 && duration > skipOutroSec + 1 && timePos >= duration - skipOutroSec) {
                         view?.seekTo(0.0)
-                        toast = "已跳过片尾 ${skipOutroSec}s"
+                                toast = NeoL10n.t(context, "已跳过片尾 ${skipOutroSec}s", "Skipped outro ${skipOutroSec}s")
                     }
                 }
                 LaunchedEffect(seekStepPref) { customSeekStepSec = seekStepPref }
@@ -494,7 +496,7 @@ class PlayerActivity : ComponentActivity() {
                 LaunchedEffect(curPath) {
                     if (skipIntroSec > 0 && duration > skipIntroSec) {
                         view?.seekTo(skipIntroSec.toDouble())
-                        toast = "已跳过片头 ${skipIntroSec}s"
+                                toast = NeoL10n.t(context, "已跳过片头 ${skipIntroSec}s", "Skipped intro ${skipIntroSec}s")
                     }
                 }
                 val initialBrightness = remember {
@@ -533,8 +535,8 @@ class PlayerActivity : ComponentActivity() {
                             if (f != null) {
                                 view?.addSubtitle(f.absolutePath)
                                 tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
-                                toast = "已添加外挂字幕"
-                            } else toast = "添加外挂字幕失败"
+                            toast = NeoL10n.t(context, "已添加外挂字幕", "External subtitle added")
+                        } else toast = NeoL10n.t(context, "添加外挂字幕失败", "Failed to add external subtitle")
                         }
                     }
                 }
@@ -547,8 +549,8 @@ class PlayerActivity : ComponentActivity() {
                             if (f != null) {
                                 view?.addAudio(f.absolutePath)
                                 tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
-                                toast = "已添加外挂音轨"
-                            } else toast = "添加外挂音轨失败"
+                            toast = NeoL10n.t(context, "已添加外挂音轨", "External audio track added")
+                        } else toast = NeoL10n.t(context, "添加外挂音轨失败", "Failed to add external audio track")
                         }
                     }
                 }
@@ -637,11 +639,11 @@ class PlayerActivity : ComponentActivity() {
                         val session = repo.loadLocalDanmakuFile(android.net.Uri.parse(localDanmakuUri), this@PlayerActivity)
                         if (session != null) {
                             danmakuItems = session.items
-                            toast = "本地弹幕 ${session.items.size} 条"
+                                toast = NeoL10n.t(context, "本地弹幕 ${session.items.size} 条", "Local danmaku: ${session.items.size}")
                         } else {
-                            toast = "弹幕文件解析失败（支持 xml/ass/srt）"
+                                toast = NeoL10n.t(context, "弹幕文件解析失败（支持 xml/ass/srt）", "Failed to parse danmaku file (xml/ass/srt supported)")
                         }
-                    }.onFailure { toast = "弹幕导入失败: ${it.message}" }
+                        }.onFailure { toast = NeoL10n.t(context, "弹幕导入失败: ${it.message}", "Danmaku import failed: ${it.message}") }
                 }
 
                 // 在线弹幕加载
@@ -660,13 +662,13 @@ class PlayerActivity : ComponentActivity() {
                         when (val r = repo.fetchDanmakuSession(title, episode, server)) {
                             is DanmakuSessionResult.Success -> {
                                 danmakuItems = r.session.items
-                                toast = "弹幕 ${r.session.items.size} 条"
+                                toast = NeoL10n.t(context, "弹幕 ${r.session.items.size} 条", "Danmaku: ${r.session.items.size}")
                             }
                             is DanmakuSessionResult.Error -> {
-                                toast = "弹幕加载失败: ${r.message}"
+                                toast = NeoL10n.t(context, "弹幕加载失败: ${r.message}", "Danmaku load failed: ${r.message}")
                             }
                         }
-                    }.onFailure { toast = "弹幕不可用: ${it.message}" }
+                        }.onFailure { toast = NeoL10n.t(context, "弹幕不可用: ${it.message}", "Danmaku unavailable: ${it.message}") }
                 }
 
                 fun switchTo(newIndex: Int) {
@@ -677,7 +679,7 @@ class PlayerActivity : ComponentActivity() {
                     curPath = playlist[idx]
                     resumeMs = null
                     view?.playFile(curPath)
-                    toast = "播放 ${idx + 1}/${playlist.size} · ${displayMediaName(curPath)}"
+                            toast = NeoL10n.t(context, "播放 ${idx + 1}/${playlist.size} · ${displayMediaName(curPath)}", "Playing ${idx + 1}/${playlist.size} · ${displayMediaName(curPath)}")
                 }
 
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -725,7 +727,7 @@ class PlayerActivity : ComponentActivity() {
                                     }
                                 }
                                 if (!MPVLib.isAvailable) {
-                                    toast = "原生库未加载：libplayer.so / libmpv.so 缺失或 ABI 不匹配"
+                                    toast = NeoL10n.t(context, "原生库未加载：libplayer.so / libmpv.so 缺失或 ABI 不匹配", "Native libraries not loaded: libplayer.so / libmpv.so missing or ABI mismatch")
                                 } else {
                                     // 字幕样式偏好工厂内同步读取（factory 只执行一次）
                                     val subBorderSizeNow = runBlocking { subtitlePreferences.borderSize.first() }
@@ -800,7 +802,7 @@ class PlayerActivity : ComponentActivity() {
                                     val frcNow = runBlocking { advancedPreferences.enableFrc.first() }
                                     val shadersAllowed = com.example.alistmpv.domain.hdr.HdrToysManager.supportsShaders(config.vo)
                                     if ((anime4kNow || hdrNow) && !shadersAllowed) {
-                                        toast = "着色器需要 vo=gpu（当前 ${config.vo}），已跳过"
+                                        toast = NeoL10n.t(context, "着色器需要 vo=gpu（当前 ${config.vo}），已跳过", "Shaders require vo=gpu (current ${config.vo}); skipped")
                                     } else if (anime4kNow) {
                                         val a4kMode = runBlocking { uiPreferences.anime4kMode.first() }
                                         val a4kQuality = runBlocking { uiPreferences.anime4kQuality.first() }
@@ -815,7 +817,7 @@ class PlayerActivity : ComponentActivity() {
                                         val chain = com.example.alistmpv.domain.hdr.HdrToysManager(ctx)
                                             .shaderChain(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
                                         if (chain.isNotBlank()) options["glsl-shaders"] = chain
-                                        else toast = "HDR Toys shader 不可用"
+                                        else toast = NeoL10n.t(context, "HDR Toys shader 不可用", "HDR Toys shader unavailable")
                                     }
                                     val ok = mpvView.initialize(
                                         path = curPath.ifBlank { null },
@@ -830,7 +832,7 @@ class PlayerActivity : ComponentActivity() {
                                             "gpu-context" to config.gpuContext
                                         )
                                     )
-                                    if (!ok) toast = mpvView.lastError ?: "mpv 初始化失败"
+                                    if (!ok) toast = mpvView.lastError ?: NeoL10n.t(context, "mpv 初始化失败", "mpv initialization failed")
                                     else {
                                         if (options.containsKey("glsl-shaders")) {
                                             mainHandler.postDelayed({
@@ -840,14 +842,14 @@ class PlayerActivity : ComponentActivity() {
                                         volumeNow = mpvView.getVolume()
                                         if (frcNow) {
                                             val r = startFrc()
-                                            frcActive = r.startsWith("FRC 已启用")
+                                            frcActive = r.startsWith("FRC 已启用") || r.startsWith("FRC enabled")
                                             toast = r
                                         }
                                         stateSaver.start(curPath)
                                         resumeMs?.let { ms ->
                                             if (ms > 0) {
                                                 mpvView.seekTo(ms / 1000.0)
-                                                toast = "已恢复进度 ${ms / 1000}s"
+                                                toast = NeoL10n.t(context, "已恢复进度 ${ms / 1000}s", "Resumed at ${ms / 1000}s")
                                             }
                                         }
                                         if (curPath.isNotBlank()) {
@@ -1088,7 +1090,7 @@ class PlayerActivity : ComponentActivity() {
                                 icon = Icons.Filled.PlaylistPlay,
                                 label = PlayerToolId.EPISODES.label
                             ) {
-                                if (playlist.size <= 1) toast = "当前仅一个视频"
+                                if (playlist.size <= 1) toast = NeoL10n.t(context, "当前仅一个视频", "Only one video in the playlist")
                                 else showEpisodes = true
                             },
                             PlayerToolId.ROTATE.id to PlayerTool(
@@ -1099,17 +1101,17 @@ class PlayerActivity : ComponentActivity() {
                                 requestedOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
                                     ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                                 else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                toast = "屏幕旋转"
+                                toast = NeoL10n.t(context, "屏幕旋转", "Screen rotated")
                             },
                             PlayerToolId.DECODER.id to PlayerTool(
                                 id = PlayerToolId.DECODER.id,
                                 text = if (hwdec == "no") "SW" else "HW+",
-                                label = "解码器: ${if (hwdec == "no") "SW" else "HW+"}"
+                                label = L("解码器: ${if (hwdec == "no") "SW" else "HW+"}", "Decoder: ${if (hwdec == "no") "SW" else "HW+"}")
                             ) {
                                 val next = if (hwdec == "no") "mediacodec" else "no"
                                 scope.launch { decoderPreferences.setHwdec(next) }
                                 view?.command("set", "hwdec", next)
-                                toast = "解码器: ${if (next == "no") "SW" else "HW+"}"
+                                toast = NeoL10n.t(context, "解码器: ${if (next == "no") "SW" else "HW+"}", "Decoder: ${if (next == "no") "SW" else "HW+"}")
                             },
                             PlayerToolId.CAST.id to PlayerTool(
                                 id = PlayerToolId.CAST.id,
@@ -1133,12 +1135,12 @@ class PlayerActivity : ComponentActivity() {
                                 val voNow = runBlocking { decoderPreferences.vo.first() }
                                 if (!next) {
                                     mgr.clear()
-                                    toast = "HDR Toys 色调映射已关闭"
+                                    toast = NeoL10n.t(context, "HDR Toys 色调映射已关闭", "HDR Toys tone mapping off")
                                 } else if (!com.example.alistmpv.domain.hdr.HdrToysManager.supportsShaders(voNow)) {
-                                    toast = "HDR Toys 着色器需要 vo=gpu（当前 $voNow）"
+                                    toast = NeoL10n.t(context, "HDR Toys 着色器需要 vo=gpu（当前 $voNow）", "HDR Toys shaders require vo=gpu (current $voNow)")
                                 } else {
                                     mgr.apply(com.example.alistmpv.domain.hdr.HdrToysManager.Profile(tone, gamut))
-                                    toast = "HDR Toys 色调映射已开启"
+                                    toast = NeoL10n.t(context, "HDR Toys 色调映射已开启", "HDR Toys tone mapping on")
                                 }
                             },
                             PlayerToolId.AUDIO.id to PlayerTool(
@@ -1190,8 +1192,8 @@ class PlayerActivity : ComponentActivity() {
                             ) {
                                 backgroundPlay = !backgroundPlay
                                 allowAutoPip = backgroundPlay
-                                toast = if (backgroundPlay) "后台播放已开启：按 Home 键进入画中画继续播放"
-                                else "后台播放已关闭"
+                                toast = if (backgroundPlay) NeoL10n.t(context, "后台播放已开启：按 Home 键进入画中画继续播放", "Background playback on: press Home to continue in picture-in-picture")
+                                else NeoL10n.t(context, "后台播放已关闭", "Background playback off")
                             },
                             PlayerToolId.REPEAT.id to PlayerTool(
                                 id = PlayerToolId.REPEAT.id,
@@ -1205,9 +1207,9 @@ class PlayerActivity : ComponentActivity() {
                                     if (repeatMode == 1) "inf" else "no"
                                 )
                                 toast = when (repeatMode) {
-                                    1 -> "重复模式：单文件循环"
-                                    2 -> "重复模式：列表循环"
-                                    else -> "重复模式：关闭"
+                                    1 -> NeoL10n.t(context, "重复模式：单文件循环", "Repeat: loop single file")
+                                    2 -> NeoL10n.t(context, "重复模式：列表循环", "Repeat: loop playlist")
+                                    else -> NeoL10n.t(context, "重复模式：关闭", "Repeat: off")
                                 }
                             },
                             PlayerToolId.SHUFFLE.id to PlayerTool(
@@ -1217,7 +1219,7 @@ class PlayerActivity : ComponentActivity() {
                                 active = shuffle
                             ) {
                                 shuffle = !shuffle
-                                toast = if (shuffle) "随机播放：开" else "随机播放：关"
+                                toast = if (shuffle) NeoL10n.t(context, "随机播放：开", "Shuffle: on") else NeoL10n.t(context, "随机播放：关", "Shuffle: off")
                             },
                             PlayerToolId.ZOOM.id to PlayerTool(
                                 id = PlayerToolId.ZOOM.id,
@@ -1232,9 +1234,9 @@ class PlayerActivity : ComponentActivity() {
                                 }
                                 view?.command("set", "panscan", panscan)
                                 toast = when (zoomIdx) {
-                                    0 -> "视频缩放：适应"
-                                    1 -> "视频缩放：填充"
-                                    else -> "视频缩放：裁剪"
+                                    0 -> NeoL10n.t(context, "视频缩放：适应", "Video zoom: fit")
+                                    1 -> NeoL10n.t(context, "视频缩放：填充", "Video zoom: fill")
+                                    else -> NeoL10n.t(context, "视频缩放：裁剪", "Video zoom: crop")
                                 }
                             },
                             PlayerToolId.CLIP.id to PlayerTool(
@@ -1261,10 +1263,10 @@ class PlayerActivity : ComponentActivity() {
                                     stopFrc()
                                     frcActive = false
                                     scope.launch { advancedPreferences.setEnableFrc(false) }
-                                    toast = "运动补帧已关闭"
+                                    toast = NeoL10n.t(context, "运动补帧已关闭", "Frame interpolation off")
                                 } else {
                                     val r = startFrc()
-                                    frcActive = r.startsWith("FRC 已启用")
+                                    frcActive = r.startsWith("FRC 已启用") || r.startsWith("FRC enabled")
                                     scope.launch { advancedPreferences.setEnableFrc(frcActive) }
                                     toast = r
                                 }
@@ -1276,7 +1278,7 @@ class PlayerActivity : ComponentActivity() {
                                 active = frameNavVisible
                             ) {
                                 frameNavVisible = !frameNavVisible
-                                toast = if (frameNavVisible) "帧导航已展开" else "帧导航已收起"
+                                toast = if (frameNavVisible) NeoL10n.t(context, "帧导航已展开", "Frame navigation expanded") else NeoL10n.t(context, "帧导航已收起", "Frame navigation collapsed")
                             },
                             PlayerToolId.ASPECT.id to PlayerTool(
                                 id = PlayerToolId.ASPECT.id,
@@ -1288,7 +1290,7 @@ class PlayerActivity : ComponentActivity() {
                                 val label = aspects[aspectIdx]
                                 val value = if (label == "自动") "-1" else label
                                 runCatching { MPVLib.setPropertyString("video-aspect", value) }
-                                toast = "宽高比：$label"
+                                toast = NeoL10n.t(context, "宽高比：$label", "Aspect ratio: ${if (label == "自动") "Auto" else label}")
                             },
                             PlayerToolId.PIP.id to PlayerTool(
                                 id = PlayerToolId.PIP.id,
@@ -1305,7 +1307,7 @@ class PlayerActivity : ComponentActivity() {
                             ) {
                                 lockedControls = true
                                 controlsVisible = false
-                                toast = "控制已锁定"
+                                toast = NeoL10n.t(context, "控制已锁定", "Controls locked")
                             },
                             PlayerToolId.MORE.id to PlayerTool(
                                 id = PlayerToolId.MORE.id,
@@ -1323,14 +1325,14 @@ class PlayerActivity : ComponentActivity() {
                         // 帧导航展开时在运动补帧后插入 上一帧/截取屏幕/下一帧（对齐原版）
                         val toolsWithFrame = if (frameNavVisible) {
                             val frameTools = listOf(
-                                PlayerTool(id = "frame_prev", icon = Icons.Filled.SkipPrevious, label = "上一帧") {
+                                PlayerTool(id = "frame_prev", icon = Icons.Filled.SkipPrevious, label = L("上一帧", "Previous frame")) {
                                     view?.command("frame-back-step")
                                 },
-                                PlayerTool(id = "frame_shot", icon = Icons.Filled.PhotoCamera, label = "截取屏幕") {
+                                PlayerTool(id = "frame_shot", icon = Icons.Filled.PhotoCamera, label = L("截取屏幕", "Screenshot")) {
                                     view?.command("screenshot")
-                                    toast = "已截取屏幕到相册目录"
+                                    toast = NeoL10n.t(context, "已截取屏幕到相册目录", "Screenshot saved to gallery folder")
                                 },
-                                PlayerTool(id = "frame_next", icon = Icons.Filled.SkipNext, label = "下一帧") {
+                                PlayerTool(id = "frame_next", icon = Icons.Filled.SkipNext, label = L("下一帧", "Next frame")) {
                                     view?.command("frame-step")
                                 }
                             )
@@ -1377,7 +1379,7 @@ class PlayerActivity : ComponentActivity() {
                         PlayerControlsOverlay(
                             index = curIndex,
                             total = playlist.size,
-                            title = if (curPath.isBlank()) "未指定媒体" else displayMediaName(curPath),
+                            title = if (curPath.isBlank()) L("未指定媒体", "No media specified") else displayMediaName(curPath),
                             timePos = timePos,
                             duration = duration,
                             paused = paused || eof,
@@ -1438,7 +1440,7 @@ class PlayerActivity : ComponentActivity() {
                                 .background(Color(0xCC1B1B1F))
                                 .size(56.dp)
                         ) {
-                            Icon(Icons.Filled.LockOpen, contentDescription = "解锁控制", tint = Color.White, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Filled.LockOpen, contentDescription = L("解锁控制", "Unlock controls"), tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                     }
 
@@ -1446,10 +1448,10 @@ class PlayerActivity : ComponentActivity() {
                         val (icon, text) = when (hint) {
                             is GestureHint.Seek -> (if (hint.deltaSeconds >= 0) Icons.Filled.FastForward else Icons.Filled.FastRewind) to
                                 "${if (hint.deltaSeconds >= 0) "+" else "-"}${"%.1f".format(Locale.US, abs(hint.deltaSeconds))}s  ${formatClock(hint.targetSeconds)}"
-                            is GestureHint.Brightness -> Icons.Filled.BrightnessHigh to "亮度 ${hint.percent}%"
-                            is GestureHint.Volume -> Icons.Filled.VolumeUp to "音量 ${hint.percent}%"
-                            is GestureHint.Speed -> Icons.Filled.Speed to "倍速 ${"%.1f".format(Locale.US, hint.speed)}x"
-                            is GestureHint.Zoom -> Icons.Filled.ZoomIn to "缩放 ${hint.percent}%"
+                            is GestureHint.Brightness -> Icons.Filled.BrightnessHigh to L("亮度 ${hint.percent}%", "Brightness ${hint.percent}%")
+                            is GestureHint.Volume -> Icons.Filled.VolumeUp to L("音量 ${hint.percent}%", "Volume ${hint.percent}%")
+                            is GestureHint.Speed -> Icons.Filled.Speed to L("倍速 ${"%.1f".format(Locale.US, hint.speed)}x", "Speed ${"%.1f".format(Locale.US, hint.speed)}x")
+                            is GestureHint.Zoom -> Icons.Filled.ZoomIn to L("缩放 ${hint.percent}%", "Zoom ${hint.percent}%")
                         }
                         Column(
                             modifier = Modifier
@@ -1485,7 +1487,7 @@ class PlayerActivity : ComponentActivity() {
                                 finish()
                             } else {
                                 lastBackPress = now
-                                toast = "再按一次返回键退出播放"
+                                toast = NeoL10n.t(context, "再按一次返回键退出播放", "Press Back again to exit playback")
                             }
                         } else {
                             finish()
@@ -1500,7 +1502,7 @@ class PlayerActivity : ComponentActivity() {
                                 view?.setSpeed(s)
                                 scope.launch { playerPreferences.setSpeed(s) }
                                 showSpeedDialog = false
-                                toast = "播放速度 ${"%.2f".format(Locale.US, s)}x"
+                                toast = NeoL10n.t(context, "播放速度 ${"%.2f".format(Locale.US, s)}x", "Playback speed ${"%.2f".format(Locale.US, s)}x")
                             },
                             onAdjust = { s ->
                                 speedNow = s
@@ -1514,7 +1516,7 @@ class PlayerActivity : ComponentActivity() {
                             },
                             onSetDefault = {
                                 scope.launch { playerPreferences.setSpeed(speedNow) }
-                                toast = "已设为默认速度 ${"%.2f".format(Locale.US, speedNow)}x"
+                                toast = NeoL10n.t(context, "已设为默认速度 ${"%.2f".format(Locale.US, speedNow)}x", "Set as default speed ${"%.2f".format(Locale.US, speedNow)}x")
                             },
                             onReset = {
                                 speedNow = 1.0f
@@ -1524,7 +1526,7 @@ class PlayerActivity : ComponentActivity() {
                                     playerPreferences.setSpeed(1.0f)
                                     audioPreferences.setPitchCorrection(true)
                                 }
-                                toast = "速度已重置"
+                                toast = NeoL10n.t(context, "速度已重置", "Speed reset")
                             },
                             onDismiss = { showSpeedDialog = false }
                         )
@@ -1561,7 +1563,7 @@ class PlayerActivity : ComponentActivity() {
                                 view?.setSubtitleTrack(-1)
                                 tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
                                 showSubtitleDialog = false
-                                toast = "字幕已关闭"
+                                toast = NeoL10n.t(context, "字幕已关闭", "Subtitles off")
                             },
                             onAddExternal = {
                                 runCatching {
@@ -1593,16 +1595,16 @@ class PlayerActivity : ComponentActivity() {
                                 val next = com.example.alistmpv.repository.ai.RealtimeSubtitle.nextMode(realtimeModeKey)
                                 scope.launch { subtitlePreferences.setRealtimeMode(next.key) }
                                 toast = when (next) {
-                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF -> "实时字幕已关闭"
-                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.TRANSLATION -> "实时字幕：仅译文"
-                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.BILINGUAL -> "实时字幕：原文 + 译文"
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF -> NeoL10n.t(context, "实时字幕已关闭", "Live subtitles off")
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.TRANSLATION -> NeoL10n.t(context, "实时字幕：仅译文", "Live subtitles: translation only")
+                                    com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.BILINGUAL -> NeoL10n.t(context, "实时字幕：原文 + 译文", "Live subtitles: original + translation")
                                 }
                             },
                             onCycleTarget = {
                                 val next = com.example.alistmpv.repository.ai.RealtimeSubtitle.nextTarget(realtimeTarget)
                                 scope.launch { subtitlePreferences.setRealtimeTarget(next) }
                                 liveTranslationCache.clear()
-                                toast = "实时字幕目标语言：$next"
+                                toast = NeoL10n.t(context, "实时字幕目标语言：$next", "Live subtitle target language: $next")
                             },
                             onDismiss = { showSubtitleDialog = false }
                         )
@@ -1638,7 +1640,7 @@ class PlayerActivity : ComponentActivity() {
                                     "反向立体声" to "reverse-stereo"
                                 )[mode] ?: "auto"
                                 runCatching { MPVLib.setPropertyString("audio-channels", value) }
-                                toast = "声道模式：$mode"
+                                toast = NeoL10n.t(context, "声道模式：$mode", "Channel mode: $mode")
                             },
                             onDismiss = { showAudioDialog = false }
                         )
@@ -1666,18 +1668,18 @@ class PlayerActivity : ComponentActivity() {
                     if (!pipMode && networkPickerFor != null) {
                         val isSub = networkPickerFor == "sub"
                         NetworkFilePickerDialog(
-                            title = if (isSub) "选择网络字幕" else "选择网络音频",
+                            title = if (isSub) L("选择网络字幕", "Choose network subtitle") else L("选择网络音频", "Choose network audio"),
                             extensions = if (isSub) setOf("srt", "ass", "ssa", "vtt", "ttml") else setOf("mp3", "aac", "flac", "wav", "ogg", "m4a", "opus"),
                             onPick = { url ->
                                 networkPickerFor = null
                                 if (isSub) {
                                     view?.addSubtitle(url)
                                     tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
-                                    toast = "已添加网络字幕"
+                                    toast = NeoL10n.t(context, "已添加网络字幕", "Network subtitle added")
                                 } else {
                                     view?.addAudio(url)
                                     tracks = view?.trackList().orEmpty().filter { it.type == "audio" }
-                                    toast = "已添加网络音频"
+                                    toast = NeoL10n.t(context, "已添加网络音频", "Network audio added")
                                 }
                             },
                             onDismiss = { networkPickerFor = null }
@@ -1716,18 +1718,18 @@ class PlayerActivity : ComponentActivity() {
                                 scope.launch {
                                     uiPreferences.addBookmark(curPath, (timePos * 1000).toLong(), note)
                                     bookmarks = uiPreferences.getBookmarks(curPath)
-                                    toast = "已添加书签 ${formatClock(timePos)}"
+                                    toast = NeoL10n.t(context, "已添加书签 ${formatClock(timePos)}", "Bookmark added ${formatClock(timePos)}")
                                 }
                             },
                             onSeek = { b ->
                                 view?.seekTo(b.positionMs / 1000.0)
                                 showBookmarks = false
-                                toast = "跳转到 ${formatClock(b.positionMs / 1000.0)}"
+                                toast = NeoL10n.t(context, "跳转到 ${formatClock(b.positionMs / 1000.0)}", "Jumped to ${formatClock(b.positionMs / 1000.0)}")
                             },
                             onSeekChapter = { sec ->
                                 view?.seekTo(sec)
                                 showBookmarks = false
-                                toast = "跳转到章节 ${formatClock(sec)}"
+                                toast = NeoL10n.t(context, "跳转到章节 ${formatClock(sec)}", "Jumped to chapter ${formatClock(sec)}")
                             },
                             onDelete = { b ->
                                 scope.launch {
@@ -1767,11 +1769,11 @@ class PlayerActivity : ComponentActivity() {
                                 if (on) {
                                     runCatching { MPVLib.setPropertyDouble("ab-loop-a", s / 1000.0) }
                                     runCatching { MPVLib.setPropertyDouble("ab-loop-b", e / 1000.0) }
-                                    toast = "A-B 循环试看已开启"
+                                    toast = NeoL10n.t(context, "A-B 循环试看已开启", "A-B loop preview on")
                                 } else {
                                     view?.command("set", "ab-loop-a", "no")
                                     view?.command("set", "ab-loop-b", "no")
-                                    toast = "A-B 循环已关闭"
+                                    toast = NeoL10n.t(context, "A-B 循环已关闭", "A-B loop off")
                                 }
                             },
                             onToast = { toast = it },
@@ -1793,7 +1795,7 @@ class PlayerActivity : ComponentActivity() {
                             },
                             onSavePreset = { name, gains ->
                                 scope.launch { uiPreferences.setEqCustom(name, gains) }
-                                toast = "已保存均衡器预设：$name"
+                                toast = NeoL10n.t(context, "已保存均衡器预设：$name", "Equalizer preset saved: $name")
                             },
                             onReset = { runCatching { MPVLib.setPropertyString("af", "") } },
                             onDismiss = { showEqualizer = false }
@@ -1858,7 +1860,7 @@ private fun EpisodePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择分集", color = Color.White) },
+        title = { Text(L("选择分集", "Choose episode"), color = Color.White) },
         text = {
             LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                 itemsIndexed(playlist) { idx, path ->
@@ -1891,7 +1893,7 @@ private fun EpisodePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFFBCCAFB)) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = Color(0xFFBCCAFB)) }
         },
         containerColor = Color(0xFF1E1E24)
     )
@@ -1914,7 +1916,7 @@ private fun BookmarkDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("章节 / 书签", color = Color.White)
+                Text(L("章节 / 书签", "Chapters / Bookmarks"), color = Color.White)
                 Spacer(Modifier.width(8.dp))
                 Text("${chapters.size + bookmarks.size}", color = Color(0xFF9A9CA6), fontSize = 14.sp)
             }
@@ -1922,7 +1924,7 @@ private fun BookmarkDialog(
         text = {
             Column {
                 if (chapters.isNotEmpty()) {
-                    Text("章节", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Text(L("章节", "Chapters"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
                         itemsIndexed(chapters, key = { i, c -> "ch$i" }) { i, c ->
@@ -1933,7 +1935,7 @@ private fun BookmarkDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    c.title.ifBlank { "章节 ${i + 1}" },
+                                    c.title.ifBlank { L("章节 ${i + 1}", "Chapter ${i + 1}") },
                                     color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1942,7 +1944,7 @@ private fun BookmarkDialog(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("书签", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Text(L("书签", "Bookmarks"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1950,18 +1952,18 @@ private fun BookmarkDialog(
                         value = note,
                         onValueChange = { note = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("备注（可选）", color = Color(0xFF9A9CA6), fontSize = 14.sp) },
+                        placeholder = { Text(L("备注（可选）", "Note (optional)"), color = Color(0xFF9A9CA6), fontSize = 14.sp) },
                         singleLine = true
                     )
                     Spacer(Modifier.width(8.dp))
                     Button(onClick = {
                         onAdd(note.trim())
                         note = ""
-                    }) { Text("添加 ${formatClock(positionMs / 1000.0)}") }
+                    }) { Text(L("添加 ${formatClock(positionMs / 1000.0)}", "Add ${formatClock(positionMs / 1000.0)}")) }
                 }
                 Spacer(Modifier.height(12.dp))
                 if (bookmarks.isEmpty()) {
-                    Text("暂无书签。点击上方按钮在当前进度添加。", color = Color(0xFF9A9CA6), fontSize = 14.sp)
+                    Text(L("暂无书签。点击上方按钮在当前进度添加。", "No bookmarks. Tap the button above to add one at the current position."), color = Color(0xFF9A9CA6), fontSize = 14.sp)
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
                         itemsIndexed(bookmarks, key = { _, b -> b.createdAt }) { _, b ->
@@ -2003,7 +2005,7 @@ private fun BookmarkDialog(
                                     }
                                 }
                                 IconButton(onClick = { onDelete(b) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "删除书签", tint = Color(0xFF9A9CA6))
+                                    Icon(Icons.Filled.Delete, contentDescription = L("删除书签", "Delete bookmark"), tint = Color(0xFF9A9CA6))
                                 }
                             }
                         }
@@ -2012,7 +2014,7 @@ private fun BookmarkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFFBCCAFB)) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = Color(0xFFBCCAFB)) }
         },
         containerColor = Color(0xFF1E1E24)
     )
@@ -2047,6 +2049,7 @@ private fun ClipDialog(
     onToast: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var startText by remember(initialStartText) { mutableStateOf(initialStartText) }
     var endText by remember(initialEndText) { mutableStateOf(initialEndText) }
     var fileName by remember { mutableStateOf("") }
@@ -2070,9 +2073,9 @@ private fun ClipDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("视频剪辑", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(L("视频剪辑", "Video clip"), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismiss, enabled = !running) {
-                    Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White)
+                    Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White)
                 }
             }
         },
@@ -2081,24 +2084,24 @@ private fun ClipDialog(
                 OutlinedTextField(
                     value = fileName,
                     onValueChange = { fileName = it },
-                    label = { Text("自定义文件名") },
+                    label = { Text(L("自定义文件名", "Custom file name")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
                         if (fileName.isNotEmpty()) {
-                            TextButton(onClick = { fileName = "" }) { Text("清除") }
+                            TextButton(onClick = { fileName = "" }) { Text(L("清除", "Clear")) }
                         }
                     }
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("无损 MP4" to 0, "画面裁切" to 1, "纯音频" to 2).forEach { (label, m) ->
+                    listOf(L("无损 MP4", "Lossless MP4") to 0, L("画面裁切", "Crop video") to 1, L("纯音频", "Audio only") to 2).forEach { (label, m) ->
                         val selected = mode == m
                         Box(
                             modifier = Modifier.clip(RoundedCornerShape(11.dp))
                                 .background(if (selected) Color(0xFF2A3A66) else if (m == 1) Color(0xFF23232B) else Color(0xFF2A2A33))
                                 .clickable {
-                                    if (m == 1) onToast("画面裁切需要重新编码，暂未支持")
+                                    if (m == 1) onToast(NeoL10n.t(context, "画面裁切需要重新编码，暂未支持", "Video cropping requires re-encoding and is not supported yet"))
                                     else mode = m
                                 }
                                 .padding(horizontal = 14.dp, vertical = 9.dp)
@@ -2109,68 +2112,70 @@ private fun ClipDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("帧级精准：从起点后关键帧导出（不含起点前画面）", color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(L("帧级精准：从起点后关键帧导出（不含起点前画面）", "Frame accurate: export from the keyframe after the start (excludes earlier frames)"), color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Switch(checked = frameAccurate, onCheckedChange = { frameAccurate = it }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2A3A66)))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("烧录字幕（需重编码，暂不支持）", color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Switch(checked = burnSub, onCheckedChange = { onToast("烧录字幕需要重新编码，暂未支持") }, enabled = false)
+                    Text(L("烧录字幕（需重编码，暂不支持）", "Burn subtitles (requires re-encoding, not supported yet)"), color = Color(0xFF9A9CA6), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = burnSub, onCheckedChange = { onToast(NeoL10n.t(context, "烧录字幕需要重新编码，暂未支持", "Burning subtitles requires re-encoding and is not supported yet")) }, enabled = false)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
-                        Text("起", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                        Text(L("起", "Start"), color = Color(0xFF9A9CA6), fontSize = 12.sp)
                         OutlinedTextField(value = startText, onValueChange = { startText = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        TextButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text("开始") }
+                        TextButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text(L("开始", "Set start")) }
                     }
                     Text(
-                        "时长：${segMs?.let { formatTenths(it / 1000.0) } ?: "--:--.-"}",
+                        L("时长：${segMs?.let { formatTenths(it / 1000.0) } ?: "--:--.-"}", "Duration: ${segMs?.let { formatTenths(it / 1000.0) } ?: "--:--.-"}"),
                         color = Color(0xFFD0D6E8), fontSize = 13.sp,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     Column(Modifier.weight(1f)) {
-                        Text("止", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                        Text(L("止", "End"), color = Color(0xFF9A9CA6), fontSize = 12.sp)
                         OutlinedTextField(value = endText, onValueChange = { endText = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        TextButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text("结束") }
+                        TextButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text(L("结束", "Set end")) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text("范围起点") }
-                    OutlinedButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text("范围终点") }
+                    OutlinedButton(onClick = { setStartMs((curPosSec * 1000).toLong()) }) { Text(L("范围起点", "Range start")) }
+                    OutlinedButton(onClick = { setEndMs((curPosSec * 1000).toLong()) }) { Text(L("范围终点", "Range end")) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { setStartMs(((startMs ?: 0) - 33).coerceAtLeast(0)) }) { Text("-1 帧") }
-                    TextButton(onClick = { setStartMs((startMs ?: 0) + 33) }) { Text("+1 帧") }
+                    TextButton(onClick = { setStartMs(((startMs ?: 0) - 33).coerceAtLeast(0)) }) { Text(L("-1 帧", "-1 frame")) }
+                    TextButton(onClick = { setStartMs((startMs ?: 0) + 33) }) { Text(L("+1 帧", "+1 frame")) }
                     TextButton(onClick = {
                         val s = startMs; val e = endMs
                         if (s == null || e == null || e <= s) {
-                            onToast("时间无效，无法试看")
+                            onToast(NeoL10n.t(context, "时间无效，无法试看", "Invalid time range; cannot preview"))
                         } else {
                             loopOn = !loopOn
                             onLoopPreview(s, e, loopOn)
                         }
-                    }) { Text(if (loopOn) "停止 A-B 循环" else "A-B 循环试看") }
-                    TextButton(onClick = { setEndMs(((endMs ?: 0) - 33).coerceAtLeast(0)) }) { Text("-1 帧") }
-                    TextButton(onClick = { setEndMs((endMs ?: 0) + 33) }) { Text("+1 帧") }
+                    }) { Text(if (loopOn) L("停止 A-B 循环", "Stop A-B loop") else L("A-B 循环试看", "Preview A-B loop")) }
+                    TextButton(onClick = { setEndMs(((endMs ?: 0) - 33).coerceAtLeast(0)) }) { Text(L("-1 帧", "-1 frame")) }
+                    TextButton(onClick = { setEndMs((endMs ?: 0) + 33) }) { Text(L("+1 帧", "+1 frame")) }
                 }
                 if (resText.isNotBlank() || estBytes > 0) {
                     Text(
                         buildString {
-                            if (resText.isNotBlank()) append("尺寸：$resText")
-                            if (estBytes > 0) append(if (isNotEmpty()) "   ·   " else "").append("预估大小：约 ${com.example.alistmpv.ui.neoplayer.formatBytes(estBytes)}")
+                            if (resText.isNotBlank()) append(NeoL10n.t(context, "尺寸：$resText", "Size: $resText"))
+                            if (estBytes > 0) append(if (isNotEmpty()) "   ·   " else "").append(
+                                NeoL10n.t(context, "预估大小：约 ${com.example.alistmpv.ui.neoplayer.formatBytes(estBytes)}", "Estimated size: ~${com.example.alistmpv.ui.neoplayer.formatBytes(estBytes)}")
+                            )
                         },
                         color = Color(0xFF9A9CA6), fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Text("静音导出", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(L("静音导出", "Mute export"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Switch(checked = muteExport || mode == 2, onCheckedChange = { muteExport = it }, enabled = mode != 2, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2A3A66)))
                 }
                 if (running) {
                     Spacer(Modifier.height(8.dp))
-                    Text("正在导出片段…", color = Color(0xFFBCCAFB), fontSize = 14.sp)
+                    Text(L("正在导出片段…", "Exporting clip…"), color = Color(0xFFBCCAFB), fontSize = 14.sp)
                 }
             }
         },
@@ -2178,16 +2183,16 @@ private fun ClipDialog(
             Button(onClick = {
                 val s = msOf(startText); val e = msOf(endText)
                 when {
-                    s == null || e == null -> onToast("时间格式无效（示例：00:05.0）")
-                    e <= s -> onToast("结束时间需大于开始时间")
+                    s == null || e == null -> onToast(NeoL10n.t(context, "时间格式无效（示例：00:05.0）", "Invalid time format (e.g. 00:05.0)"))
+                    e <= s -> onToast(NeoL10n.t(context, "结束时间需大于开始时间", "End time must be greater than start time"))
                     else -> onExport(s, e, ClipUiOptions(audioOnly = mode == 2, muteAudio = muteExport, frameAccurate = frameAccurate, outputName = fileName.trim().ifBlank { null }))
                 }
             }, enabled = !running) {
-                Text(if (running) "导出中…" else "保存片段")
+                Text(if (running) L("导出中…", "Exporting…") else L("保存片段", "Save clip"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !running) { Text("取消", color = Color(0xFFBCCAFB)) }
+            TextButton(onClick = onDismiss, enabled = !running) { Text(L("取消", "Cancel"), color = Color(0xFFBCCAFB)) }
         },
         containerColor = Color(0xFF1E1E24)
     )
@@ -2231,7 +2236,7 @@ private fun PlayerControlsOverlay(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回箭头", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回箭头", "Back"), tint = Color.White, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(8.dp))
             Text(
@@ -2247,7 +2252,7 @@ private fun PlayerControlsOverlay(
             }) {
                 Icon(
                     androidx.compose.material.icons.Icons.Filled.Info,
-                    contentDescription = "媒体信息",
+                    contentDescription = L("媒体信息", "Media info"),
                     tint = Color.White,
                     modifier = Modifier.size(25.dp)
                 )
@@ -2287,14 +2292,14 @@ private fun PlayerControlsOverlay(
         ) {
             if (showPrevNext) {
                 IconButton(onClick = onPrev, modifier = Modifier.size((64 * controlScale).dp)) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = "上一首", tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = L("上一首", "Previous"), tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
                 }
                 Spacer(Modifier.width((22 * controlScale).dp))
             }
             IconButton(onClick = onPlayPause, modifier = Modifier.size((76 * controlScale).dp)) {
                 Icon(
                     if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    contentDescription = if (paused) "播放" else "暂停",
+                    contentDescription = if (paused) L("播放", "Play") else L("暂停", "Pause"),
                     tint = Color.White,
                     modifier = Modifier.size((52 * controlScale).dp)
                 )
@@ -2302,7 +2307,7 @@ private fun PlayerControlsOverlay(
             if (showPrevNext) {
                 Spacer(Modifier.width((22 * controlScale).dp))
                 IconButton(onClick = onNext, modifier = Modifier.size((64 * controlScale).dp)) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
+                    Icon(Icons.Filled.SkipNext, contentDescription = L("下一首", "Next"), tint = Color.White, modifier = Modifier.size((38 * controlScale).dp))
                 }
             }
         }
@@ -2454,15 +2459,15 @@ private fun EqualizerDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("音频均衡器", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(L("音频均衡器", "Audio equalizer"), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = {
                     gains.indices.forEach { gains[it] = 0f }
                     onReset()
-                }) { Icon(Icons.Filled.RestartAlt, contentDescription = "重置", tint = Color.White) }
+                }) { Icon(Icons.Filled.RestartAlt, contentDescription = L("重置", "Reset"), tint = Color.White) }
                 IconButton(onClick = { showSavePrompt = true }) {
-                    Icon(Icons.Filled.Save, contentDescription = "保存预设", tint = Color.White)
+                    Icon(Icons.Filled.Save, contentDescription = L("保存预设", "Save preset"), tint = Color.White)
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White) }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White) }
             }
         },
         text = {
@@ -2481,7 +2486,20 @@ private fun EqualizerDialog(
                                     applyGains()
                                 }
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text(name, color = Color.White, fontSize = 13.sp) }
+                        ) {
+                            val displayName = when (name) {
+                                "平直" -> L("平直", "Flat")
+                                "对白" -> L("对白", "Dialogue")
+                                "影院" -> L("影院", "Cinema")
+                                "夜间" -> L("夜间", "Night")
+                                "低音增强" -> L("低音增强", "Bass boost")
+                                "清晰人声" -> L("清晰人声", "Vocal clarity")
+                                "耳机" -> L("耳机", "Headphones")
+                                "体育" -> L("体育", "Sports")
+                                else -> name
+                            }
+                            Text(displayName, color = Color.White, fontSize = 13.sp)
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -2503,7 +2521,7 @@ private fun EqualizerDialog(
                     OutlinedTextField(
                         value = presetName,
                         onValueChange = { presetName = it },
-                        label = { Text("预设名称") },
+                        label = { Text(L("预设名称", "Preset name")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2513,12 +2531,12 @@ private fun EqualizerDialog(
                             onSavePreset(presetName.trim(), gains.toList())
                             showSavePrompt = false
                         }
-                    }) { Text("保存预设") }
+                    }) { Text(L("保存预设", "Save preset")) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFFBCCAFB)) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = Color(0xFFBCCAFB)) }
         },
         containerColor = Color(0xFF1E1E24)
     )

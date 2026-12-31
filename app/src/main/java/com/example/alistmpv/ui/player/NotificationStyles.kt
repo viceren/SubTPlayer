@@ -30,7 +30,7 @@ object NotificationStyleHelper {
         val progress = if (dur > 0) "${formatClock(pos)} / ${formatClock(dur)}" else formatClock(pos)
         val chapter = if (chapterCount > 0 && dur > 0) {
             val current = (pos * chapterCount / dur).coerceIn(0, chapterCount - 1) + 1
-            " · 章节 $current/$chapterCount"
+            com.example.alistmpv.prefs.AppText.t(" · 章节 $current/$chapterCount", " · Chapter $current/$chapterCount")
         } else ""
         return progress + chapter
     }
@@ -67,7 +67,7 @@ class StyledMediaNotificationProvider(
             player.currentPosition,
             player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0L
         )
-        val title = player.mediaMetadata.title?.toString() ?: "AlistMpv 复刻"
+        val title = player.mediaMetadata.title?.toString() ?: com.example.alistmpv.prefs.AppText.t("AlistMpv 复刻", "AlistMpv Replica")
         val base = mediaNotification.notification
         val builder = androidx.core.app.NotificationCompat.Builder(
             context, base.channelId ?: DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID

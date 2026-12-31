@@ -31,6 +31,6 @@ object InputConfStore {
 
     fun summary(configDir: File): String {
         val f = fileFor(configDir)
-        return if (f.exists() && f.length() > 0) "已配置 ${f.length()} 字节" else "未配置"
+        return if (f.exists() && f.length() > 0) com.example.alistmpv.prefs.AppText.t("已配置 ${f.length()} 字节", "Configured (${f.length()} bytes)") else com.example.alistmpv.prefs.AppText.t("未配置", "Not configured")
     }
 }

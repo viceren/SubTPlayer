@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.alistmpv.MainActivity
 import com.example.alistmpv.R
+import com.example.alistmpv.prefs.AppText
 import com.example.alistmpv.database.DownloadTaskDao
 import com.example.alistmpv.database.DownloadTaskEntity
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +50,7 @@ class DirectDownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         (getSystemService(NOTIFICATION_SERVICE) as? NotificationManager)?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "下载管理", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL_ID, AppText.t("下载管理", "Downloads"), NotificationManager.IMPORTANCE_LOW).apply {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setShowBadge(false)
             }
@@ -79,7 +80,7 @@ class DirectDownloadService : Service() {
             }
         }
         val activeCount = jobs.count { it.value.isActive }
-        startForeground(NOTIFICATION_ID, buildNotification("下载任务运行中（$activeCount）", 0))
+        startForeground(NOTIFICATION_ID, buildNotification(AppText.t("下载任务运行中（$activeCount）", "Downloads running ($activeCount)"), 0))
         return START_STICKY
     }
 
@@ -90,7 +91,7 @@ class DirectDownloadService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("AlistMpv 下载")
+            .setContentTitle(AppText.t("AlistMpv 下载", "AlistMpv downloads"))
             .setContentText(title)
             .setProgress(100, progress, progress <= 0)
             .setContentIntent(pending)
@@ -108,18 +109,18 @@ class DirectDownloadService : Service() {
                 val self = coroutineContext[Job]
                 try {
                     val task = dao.byId(taskId) ?: return@launch
-                    update(task.copy(status = "RUNNING", message = "开始下载"), notifyProgress = true)
+        update(task.copy(status = "RUNNING", message = AppText.t("开始下载", "Download started")), notifyProgress = true)
                     val ok = if (task.mode == "hls") runHls(task, flag) else runDirect(task, flag)
                     if (!ok && !flag.get() && coroutineContext.isActive) {
                         val cur = dao.byId(taskId)
                         if (cur != null && cur.status != "ERROR" && cur.status != "PAUSED") {
-                            update(cur.copy(status = "ERROR", message = "下载未完成"))
+        update(cur.copy(status = "ERROR", message = AppText.t("下载未完成", "Download incomplete")))
                         }
                     }
                 } catch (ce: kotlinx.coroutines.CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
-                    update(dao.byId(taskId)?.copy(status = "ERROR", message = t.message ?: "异常") ?: return@launch)
+        update(dao.byId(taskId)?.copy(status = "ERROR", message = t.message ?: AppText.t("异常", "Error")) ?: return@launch)
                 } finally {
                     jobs.remove(taskId, self)
                     if (jobs.none { it.value.isActive }) {
@@ -156,7 +157,7 @@ class DirectDownloadService : Service() {
             onProgress = { done, total, pct ->
                 val cur = dao.byId(task.id)
                 if (cur != null) {
-                    val msg = if (pct >= 100) "完成: ${target.absolutePath}" else "${formatBytes(done)} / ${if (total > 0) formatBytes(total) else "未知"}"
+        val msg = if (pct >= 100) AppText.t("完成: ${target.absolutePath}", "Done: ${target.absolutePath}") else "${formatBytes(done)} / ${if (total > 0) formatBytes(total) else AppText.t("未知", "Unknown")}"
                     update(cur.copy(
                         downloadedBytes = done,
                         totalBytes = if (total > 0) total else cur.totalBytes,
@@ -169,7 +170,7 @@ class DirectDownloadService : Service() {
         val cur = dao.byId(task.id) ?: return result.status == "DONE"
         return when (result.status) {
             "DONE" -> {
-                update(cur.copy(status = "DONE", progressPercent = 100, downloadedBytes = result.downloadedBytes, totalBytes = result.totalBytes, message = "完成: ${target.absolutePath}"), notifyProgress = true)
+        update(cur.copy(status = "DONE", progressPercent = 100, downloadedBytes = result.downloadedBytes, totalBytes = result.totalBytes, message = AppText.t("完成: ${target.absolutePath}", "Done: ${target.absolutePath}")), notifyProgress = true)
                 true
             }
             "PAUSED" -> {
@@ -186,7 +187,7 @@ class DirectDownloadService : Service() {
     private suspend fun runHls(task: DownloadTaskEntity, pause: AtomicBoolean): Boolean {
         val target = File(task.filePath).apply { parentFile?.mkdirs() }
         if (pause.get()) {
-            update(task.copy(status = "PAUSED", message = "已暂停"))
+        update(task.copy(status = "PAUSED", message = AppText.t("已暂停", "Paused")))
             return false
         }
         val ok = HlsM3u8Engine(client).download(task.url, target) { done, total ->
@@ -194,14 +195,14 @@ class DirectDownloadService : Service() {
                 val pct = ((done * 100) / total).coerceIn(0, 100)
                 serviceScope.launch {
                     dao.byId(task.id)?.let {
-                        update(it.copy(downloadedBytes = done.toLong(), totalBytes = total.toLong(), progressPercent = pct, message = "切片 $done/$total"), notifyProgress = pct % 10 == 0)
+        update(it.copy(downloadedBytes = done.toLong(), totalBytes = total.toLong(), progressPercent = pct, message = AppText.t("切片 $done/$total", "Segment $done/$total")), notifyProgress = pct % 10 == 0)
                     }
                 }
             }
         }
         if (ok) {
             val cur = dao.byId(task.id)
-            if (cur != null) update(cur.copy(status = "DONE", progressPercent = 100, message = "完成: ${target.absolutePath}"), notifyProgress = true)
+        if (cur != null) update(cur.copy(status = "DONE", progressPercent = 100, message = AppText.t("完成: ${target.absolutePath}", "Done: ${target.absolutePath}")), notifyProgress = true)
         }
         return ok
     }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import com.example.alistmpv.prefs.AppText
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -110,7 +111,7 @@ object AiSubtitleGenerator {
         onProgress: suspend (uploaded: Long, total: Long) -> Unit = { _, _ -> }
     ): Result = withContext(Dispatchers.IO) {
         if (config.apiKey.isBlank()) {
-            return@withContext Result.Error("未配置 AI 转写 API Key")
+            return@withContext Result.Error(AppText.t("未配置 AI 转写 API Key", "AI transcription API key is not configured"))
         }
         runCatching {
             val upload = queryUploadFile(context, audioUri)
@@ -140,7 +141,7 @@ object AiSubtitleGenerator {
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             conn.outputStream.use { out ->
                 out.write(prefix)
-                val input = context.contentResolver.openInputStream(audioUri) ?: error("无法读取音视频文件")
+                val input = context.contentResolver.openInputStream(audioUri) ?: error(AppText.t("无法读取音视频文件", "Unable to read audio/video file"))
                 var uploaded = 0L
                 input.use { stream ->
                     val buf = ByteArray(32 * 1024)
@@ -160,13 +161,13 @@ object AiSubtitleGenerator {
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) error("HTTP $code: ${resp.take(200)}")
             val (srt, text) = parseVerboseJson(resp)
-            if (srt.isBlank()) error("转写结果为空")
+            if (srt.isBlank()) error(AppText.t("转写结果为空", "Transcription result is empty"))
             outputDir.mkdirs()
             val file = File(outputDir, "$baseName.ai.srt").apply { writeText(srt) }
             Result.Success(file, text)
         }.getOrElse { t ->
             Log.e("AiSubtitle", "转写失败", t)
-            Result.Error(t.message ?: "转写失败")
+            Result.Error(t.message ?: AppText.t("转写失败", "Transcription failed"))
         }
     }
 
@@ -178,7 +179,7 @@ object AiSubtitleGenerator {
         apiKey: String = "",
         model: String = "gpt-4o-mini"
     ): Result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (apiKey.isBlank()) return@withContext Result.Error("未配置翻译 API Key")
+        if (apiKey.isBlank()) return@withContext Result.Error(AppText.t("未配置翻译 API Key", "Translation API key is not configured"))
         runCatching {
             val reqJson = JSONObject().apply {
                 put("model", model)
@@ -202,7 +203,7 @@ object AiSubtitleGenerator {
             val out = JSONObject(resp).optJSONArray("choices")
                 ?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "").orEmpty()
             Result.Success(File(""), out)
-        }.getOrElse { Result.Error(it.message ?: "翻译失败") }
+        }.getOrElse { Result.Error(it.message ?: AppText.t("翻译失败", "Translation failed")) }
     }
 
     /**
@@ -219,10 +220,10 @@ object AiSubtitleGenerator {
         onProgress: suspend (stage: String, done: Long, total: Long) -> Unit = { _, _, _ -> }
     ): Result = withContext(Dispatchers.IO) {
         val model = OfflineAsrCatalog.byId(modelId)
-            ?: return@withContext Result.Error("未知离线模型: $modelId")
+            ?: return@withContext Result.Error(AppText.t("未知离线模型: $modelId", "Unknown offline model: $modelId"))
         val store = OfflineAsrModelStore(context)
         if (!store.isDownloaded(model)) {
-            return@withContext Result.Error("离线模型未下载: ${model.displayName}")
+            return@withContext Result.Error(AppText.t("离线模型未下载: ${model.displayName}", "Offline model not downloaded: ${model.displayNameEn}"))
         }
         val modelDir = store.dirFor(model)
         val pcmFile = File(context.cacheDir, "asr_${System.currentTimeMillis()}.pcm")
@@ -230,10 +231,10 @@ object AiSubtitleGenerator {
         try {
             onProgress("extract", 0L, 1L)
             val info = AudioPcmExtractor.extractToPcmFile(context, audioUri, pcmFile)
-                ?: return@withContext Result.Error("无法解码音视频文件")
+                ?: return@withContext Result.Error(AppText.t("无法解码音视频文件", "Unable to decode audio/video file"))
             onProgress("extract", 1L, 1L)
             val chunks = ChunkPlanner.plan(info.durationMs, chunkMs)
-            if (chunks.isEmpty()) return@withContext Result.Error("音频时长为 0")
+            if (chunks.isEmpty()) return@withContext Result.Error(AppText.t("音频时长为 0", "Audio duration is 0"))
 
             val engine = OfflineAsrEngine.createRecognizer(model, modelDir)
             recognizer = engine
@@ -247,13 +248,13 @@ object AiSubtitleGenerator {
             onProgress("recognize", chunks.size.toLong(), chunks.size.toLong())
             val merged = ChunkMerger.merge(results)
             val srt = buildSrt(merged, merged.joinToString(" ") { it.text })
-            if (srt.isBlank()) return@withContext Result.Error("转写结果为空")
+            if (srt.isBlank()) return@withContext Result.Error(AppText.t("转写结果为空", "Transcription result is empty"))
             outputDir.mkdirs()
             val file = File(outputDir, "$baseName.ai.srt").apply { writeText(srt) }
             Result.Success(file, merged.joinToString("\n") { it.text })
         } catch (t: Throwable) {
             Log.e("AiSubtitle", "离线转写失败", t)
-            Result.Error(t.message ?: "离线转写失败")
+            Result.Error(t.message ?: AppText.t("离线转写失败", "Offline transcription failed"))
         } finally {
             runCatching { recognizer?.release() }
             runCatching { pcmFile.delete() }

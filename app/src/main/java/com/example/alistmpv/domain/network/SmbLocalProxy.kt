@@ -182,10 +182,10 @@ class SmbLocalProxy(
         /** 把 `/share/dir/file`（或 `share/dir/file`）拆成共享名与相对共享的路径（反斜杠分隔）。 */
         fun splitSharePath(remotePath: String): Pair<String, String> {
             val clean = remotePath.replace('\\', '/').trim('/')
-            require(clean.isNotBlank()) { "SMB 路径为空" }
+            require(clean.isNotBlank()) { com.example.alistmpv.prefs.AppText.t("SMB 路径为空", "SMB path is empty") }
             val share = clean.substringBefore('/')
             val sub = clean.substringAfter('/', "").replace('/', '\\')
-            require(share.isNotBlank() && sub.isNotBlank()) { "SMB 路径缺少共享名或文件子路径：$remotePath" }
+            require(share.isNotBlank() && sub.isNotBlank()) { com.example.alistmpv.prefs.AppText.t("SMB 路径缺少共享名或文件子路径：$remotePath", "SMB path is missing share or file subpath: $remotePath") }
             return share to sub
         }
 

@@ -56,15 +56,15 @@ fun PlaylistPanel(
         val list by dao.songs(openPlaylist.id).collectAsState(initial = emptyList())
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { selectedId = null }) { Text("← 返回", maxLines = 1, softWrap = false) }
+                    TextButton(onClick = { selectedId = null }) { Text(L("← 返回", "← Back"), maxLines = 1, softWrap = false) }
                 Text(openPlaylist.name, fontSize = 20.sp, modifier = Modifier.weight(1f), color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TextButton(onClick = { scope.launch { dao.deletePlaylist(openPlaylist.id); dao.deleteSongsOf(openPlaylist.id); selectedId = null } }) { Text("删除歌单", maxLines = 1, softWrap = false) }
+                        TextButton(onClick = { scope.launch { dao.deletePlaylist(openPlaylist.id); dao.deleteSongsOf(openPlaylist.id); selectedId = null } }) { Text(L("删除歌单", "Delete playlist"), maxLines = 1, softWrap = false) }
             }
-            Button(onClick = { showPicker = !showPicker }) { Text(if (showPicker) "收起添加歌曲" else "从曲库添加歌曲") }
+                    Button(onClick = { showPicker = !showPicker }) { Text(if (showPicker) L("收起添加歌曲", "Hide song picker") else L("从曲库添加歌曲", "Add songs from library")) }
             if (showPicker) {
                 if (allSongs.isEmpty()) {
                     Text(
-                        "曲库暂无歌曲，请先到音乐页完成本地音乐扫描",
+                        L("曲库暂无歌曲，请先到音乐页完成本地音乐扫描", "No songs in library; scan local music on the Music page first"),
                         fontSize = 13.sp,
                         color = NeoColors.textSecondary,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -89,7 +89,7 @@ fun PlaylistPanel(
                 }
             }
             if (list.isEmpty()) {
-                Text("歌单暂无歌曲，点击上方按钮添加", fontSize = 14.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 12.dp))
+                    Text(L("歌单暂无歌曲，点击上方按钮添加", "No songs in this playlist; tap the button above to add"), fontSize = 14.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 12.dp))
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                     itemsIndexed(list, key = { _, item -> item.id }) { index, item ->
@@ -104,7 +104,7 @@ fun PlaylistPanel(
                                 Text(item.title, fontSize = 17.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (item.artist.isNotBlank()) Text(item.artist, fontSize = 12.sp, color = NeoColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            TextButton(onClick = { scope.launch { dao.deleteSong(item.id) } }) { Text("移除", maxLines = 1, softWrap = false) }
+                            TextButton(onClick = { scope.launch { dao.deleteSong(item.id) } }) { Text(L("移除", "Remove"), maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -115,15 +115,15 @@ fun PlaylistPanel(
             Text(L("播放列表", "Playlists"), fontSize = 22.sp, color = NeoColors.title)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(newName, { newName = it }, placeholder = { Text("新歌单名称") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(newName, { newName = it }, placeholder = { Text(L("新歌单名称", "New playlist name")) }, modifier = Modifier.weight(1f), singleLine = true)
                 Button(enabled = newName.isNotBlank(), onClick = {
                     val name = newName.trim()
                     newName = ""
                     scope.launch { dao.upsertPlaylist(MusicPlaylistEntity(name = name)) }
-                }) { Text("创建", maxLines = 1, softWrap = false) }
+                }) { Text(L("创建", "Create"), maxLines = 1, softWrap = false) }
             }
             if (playlists.isEmpty()) {
-                Text("还没有播放列表，创建的播放列表会显示在这里", fontSize = 14.sp, color = NeoColors.textSecondary)
+                Text(L("还没有播放列表，创建的播放列表会显示在这里", "No playlists yet; playlists you create will appear here"), fontSize = 14.sp, color = NeoColors.textSecondary)
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(playlists, key = { it.id }) { p ->
@@ -133,7 +133,7 @@ fun PlaylistPanel(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("▶ ${p.name}", fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${p.songCount} 首歌曲", fontSize = 12.sp, color = NeoColors.textSecondary)
+                    Text(L("${p.songCount} 首歌曲", "${p.songCount} songs"), fontSize = 12.sp, color = NeoColors.textSecondary)
                         }
                         Text(">", fontSize = 18.sp, color = NeoColors.textSecondary)
                     }

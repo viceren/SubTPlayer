@@ -63,6 +63,8 @@ import com.example.alistmpv.domain.network.NetworkFile
 import com.example.alistmpv.domain.network.NetworkProtocol
 import com.example.alistmpv.domain.network.NetworkRepository
 import com.example.alistmpv.ui.neoplayer.NeoColors
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -81,6 +83,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
         super.onCreate(savedInstanceState)
         setContent {
             NeoContent {
+                val context = androidx.compose.ui.platform.LocalContext.current
                 val repo: NetworkRepository = GlobalContext.get().get()
                 val connections by repo.connections().collectAsState(initial = emptyList())
                 val scope = rememberCoroutineScope()
@@ -98,8 +101,8 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     scope.launch {
                         val r = repo.list(conn, dir)
                         loading = false
-                        r.onSuccess { files = it; status = "$dir · ${it.size} 项" }
-                            .onFailure { files = emptyList(); status = "加载失败: ${it.message}" }
+                r.onSuccess { files = it; status = NeoL10n.t(context, "$dir · ${it.size} 项", "$dir · ${it.size} items") }
+                    .onFailure { files = emptyList(); status = NeoL10n.t(context, "加载失败: ${it.message}", "Load failed: ${it.message}") }
                     }
                 }
 
@@ -131,12 +134,12 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                     files = emptyList()
                                     status = ""
                                 }) {
-                                    Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
                                 }
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    current?.name ?: "本地网络",
+                    current?.name ?: L("本地网络", "Local network"),
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = NeoColors.title,
@@ -154,7 +157,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("添加")
+                    Text(L("添加", "Add"))
                             }
                         }
 
@@ -176,14 +179,14 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                         Icon(Icons.Filled.Dns, contentDescription = null, tint = NeoColors.iconTint, modifier = Modifier.size(46.dp))
                                     }
                                     Spacer(Modifier.height(20.dp))
-                                    Text("未添加网络连接", fontSize = 23.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                    Text(L("未添加网络连接", "No network connections"), fontSize = 23.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                                     Spacer(Modifier.height(8.dp))
-                                    Text("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", fontSize = 15.sp, color = NeoColors.textSecondary)
+                    Text(L("添加 SMB、FTP 或 WebDAV 连接以浏览网络文件", "Add an SMB, FTP or WebDAV connection to browse network files"), fontSize = 15.sp, color = NeoColors.textSecondary)
                                     Spacer(Modifier.height(18.dp))
                                     OutlinedButton(onClick = { showForm = true }, shape = RoundedCornerShape(16.dp)) {
                                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("添加")
+                    Text(L("添加", "Add"))
                                     }
                                 }
                             } else {
@@ -220,7 +223,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                                 OutlinedButton(
                                                     onClick = { scope.launch { repo.delete(conn) } },
                                                     shape = RoundedCornerShape(14.dp)
-                                                ) { Text("删", fontSize = 13.sp) }
+                ) { Text(L("删", "Del"), fontSize = 13.sp) }
                                             }
                                         }
                                     }
@@ -234,7 +237,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 if (loading) {
-                                    item { Text("正在加载目录…", fontSize = 14.sp, color = NeoColors.textSecondary) }
+            item { Text(L("正在加载目录…", "Loading directory…"), fontSize = 14.sp, color = NeoColors.textSecondary) }
                                 }
                                 items(files, key = { it.path }) { f ->
                                     Row(
@@ -279,7 +282,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                     scope.launch {
                                         repo.save(entity)
                                         showForm = false
-                                        status = "已保存连接: ${entity.name}"
+                    status = NeoL10n.t(context, "已保存连接: ${entity.name}", "Connection saved: ${entity.name}")
                                     }
                                 },
                                 onDismiss = { showForm = false }
@@ -322,7 +325,7 @@ private fun NewConnectionDialog(onSave: (NetworkConnectionEntity) -> Unit, onDis
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("添加网络连接", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Text(L("添加网络连接", "Add network connection"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NetworkProtocol.entries.forEach { p ->
                     val sel = protocol == p
@@ -336,18 +339,18 @@ private fun NewConnectionDialog(onSave: (NetworkConnectionEntity) -> Unit, onDis
                     ) { Text(p.name, fontSize = 13.sp) }
                 }
             }
-            OutlinedTextField(name, { name = it }, label = { Text("名称") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(host, { host = it }, label = { Text("主机") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(portText, { portText = it }, label = { Text("端口（留空默认 ${protocol.defaultPort}）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(path, { path = it }, label = { Text("路径") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(user, { user = it }, label = { Text("用户名") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(password, { password = it }, label = { Text("密码") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(L("名称", "Name")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(host, { host = it }, label = { Text(L("主机", "Host")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(portText, { portText = it }, label = { Text(L("端口（留空默认 ${protocol.defaultPort}）", "Port (default ${protocol.defaultPort})")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(path, { path = it }, label = { Text(L("路径", "Path")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(user, { user = it }, label = { Text(L("用户名", "Username")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(password, { password = it }, label = { Text(L("密码", "Password")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("匿名访问", modifier = Modifier.weight(1f))
+                    Text(L("匿名访问", "Anonymous access"), modifier = Modifier.weight(1f))
                 Checkbox(checked = anonymous, onCheckedChange = { anonymous = it })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("取消") }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(L("取消", "Cancel")) }
                 Button(
                     onClick = {
                         onSave(
@@ -366,7 +369,7 @@ private fun NewConnectionDialog(onSave: (NetworkConnectionEntity) -> Unit, onDis
                     enabled = host.isNotBlank(),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = NeoColors.title)
-                ) { Text("保存") }
+                ) { Text(L("保存", "Save")) }
             }
         }
     }

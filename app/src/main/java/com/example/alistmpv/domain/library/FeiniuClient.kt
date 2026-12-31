@@ -152,7 +152,7 @@ class FeiniuClient(private val http: OkHttpClient) {
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            check(resp.isSuccessful) { "飞牛登录失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("飞牛登录失败 HTTP ${resp.code}: ${text.take(200)}", "Feiniu login failed HTTP ${resp.code}: ${text.take(200)}") }
             val code = runCatching {
                 feiniuJson.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull
             }.getOrNull()
@@ -161,7 +161,7 @@ class FeiniuClient(private val http: OkHttpClient) {
                 val msg = runCatching {
                     feiniuJson.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.contentOrNull
                 }.getOrNull()
-                "飞牛登录失败 code=$code msg=${msg ?: text.take(200)}"
+                com.example.alistmpv.prefs.AppText.t("飞牛登录失败 code=$code msg=${msg ?: text.take(200)}", "Feiniu login failed code=$code msg=${msg ?: text.take(200)}")
             }
             token!!
         }
@@ -172,7 +172,7 @@ class FeiniuClient(private val http: OkHttpClient) {
         val req = signedBuilder(url, token, null).get().build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            check(resp.isSuccessful) { "读取飞牛媒体库失败 HTTP ${resp.code}: ${text.take(200)}" }
+            check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取飞牛媒体库失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read Feiniu libraries HTTP ${resp.code}: ${text.take(200)}") }
             parseFeiniuLibraries(text)
         }
     }
@@ -186,7 +186,7 @@ class FeiniuClient(private val http: OkHttpClient) {
             val req = signedBuilder(url, token, body).post(body.toRequestBody(jsonType)).build()
             http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
-                check(resp.isSuccessful) { "读取飞牛列表失败 HTTP ${resp.code}: ${text.take(200)}" }
+                check(resp.isSuccessful) { com.example.alistmpv.prefs.AppText.t("读取飞牛列表失败 HTTP ${resp.code}: ${text.take(200)}", "Failed to read Feiniu items HTTP ${resp.code}: ${text.take(200)}") }
                 parseFeiniuItems(text, root)
             }
         }

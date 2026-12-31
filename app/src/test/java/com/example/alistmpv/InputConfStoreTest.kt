@@ -17,7 +17,7 @@ class InputConfStoreTest {
         assertTrue(file.exists())
         assertEquals("MBTN_RIGHT_DBL seek 10\n", InputConfStore.read(configDir))
         val summary = InputConfStore.summary(configDir)
-        assertTrue("summary=$summary", summary.startsWith("已配置 ") && summary.endsWith(" 字节"))
+        assertTrue("summary=$summary", (summary.startsWith("已配置 ") && summary.endsWith(" 字节")) || summary.startsWith("Configured ("))
         dir.deleteRecursively()
     }
 
@@ -25,10 +25,12 @@ class InputConfStoreTest {
     fun blankContentDeletesInputConf() {
         val dir = java.nio.file.Files.createTempDirectory("input-conf").toFile()
         InputConfStore.save(dir, "MBTN_MID_DBL cycle pause")
-        assertTrue(InputConfStore.summary(dir).startsWith("已配置 "))
+        val configured = InputConfStore.summary(dir)
+        assertTrue(configured.startsWith("已配置 ") || configured.startsWith("Configured ("))
         assertTrue(InputConfStore.save(dir, "   "))
         assertFalse(InputConfStore.fileFor(dir).exists())
-        assertEquals("未配置", InputConfStore.summary(dir))
+        val empty = InputConfStore.summary(dir)
+        assertTrue(empty == "未配置" || empty == "Not configured")
         dir.deleteRecursively()
     }
 }

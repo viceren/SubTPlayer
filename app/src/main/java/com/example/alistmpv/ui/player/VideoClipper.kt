@@ -46,12 +46,12 @@ object VideoClipper {
         outputName: String? = null
     ): Result =
         withContext(Dispatchers.IO) {
-            if (startMs < 0) return@withContext Result(false, message = "开始时间不能为负")
-            if (endMs <= startMs) return@withContext Result(false, message = "结束时间需大于开始时间")
+            if (startMs < 0) return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("开始时间不能为负", "Start time cannot be negative"))
+            if (endMs <= startMs) return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("结束时间需大于开始时间", "End time must be greater than start time"))
 
             val uri = Uri.parse(source)
             if (uri.scheme != null && uri.scheme != "file" && uri.scheme != "content") {
-                return@withContext Result(false, message = "仅支持本地文件剪辑（当前为 ${uri.scheme} 流）")
+                return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("仅支持本地文件剪辑（当前为 ${uri.scheme} 流）", "Only local files can be clipped (current stream: ${uri.scheme})"))
             }
             val extractor = MediaExtractor()
             var muxer: MediaMuxer? = null
@@ -61,7 +61,7 @@ object VideoClipper {
                 } else {
                     val path = if (uri.scheme == "file") uri.path else source
                     val file = File(path ?: "")
-                    if (!file.exists()) return@withContext Result(false, message = "源文件不存在")
+            if (!file.exists()) return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("源文件不存在", "Source file not found"))
                     extractor.setDataSource(file.absolutePath)
                 }
 
@@ -80,7 +80,7 @@ object VideoClipper {
                         formatByTrack[i] = fmt
                     }
                 }
-                if (mimeByTrack.isEmpty()) return@withContext Result(false, message = "未找到音视频轨道")
+            if (mimeByTrack.isEmpty()) return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("未找到音视频轨道", "No audio/video tracks found"))
 
                 val outDir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "clips")
                 outDir.mkdirs()
@@ -153,13 +153,13 @@ object VideoClipper {
 
                 if (written == 0) {
                     runCatching { muxer.stop() }
-                    return@withContext Result(false, message = "时间段内没有可导出的样本")
+                return@withContext Result(false, message = com.example.alistmpv.prefs.AppText.t("时间段内没有可导出的样本", "No exportable samples in this time range"))
                 }
                 muxer.stop()
                 val kb = (outFile.length() / 1024).coerceAtLeast(1)
-                Result(true, outFile.absolutePath, "已导出片段: ${outFile.absolutePath} ($kb KB)")
+            Result(true, outFile.absolutePath, com.example.alistmpv.prefs.AppText.t("已导出片段: ${outFile.absolutePath} ($kb KB)", "Clip exported: ${outFile.absolutePath} ($kb KB)"))
             } catch (t: Throwable) {
-                Result(false, message = "剪辑失败: ${t.message ?: t.javaClass.simpleName}")
+            Result(false, message = com.example.alistmpv.prefs.AppText.t("剪辑失败: ${t.message ?: t.javaClass.simpleName}", "Clip failed: ${t.message ?: t.javaClass.simpleName}"))
             } finally {
                 runCatching { muxer?.release() }
                 runCatching { extractor.release() }

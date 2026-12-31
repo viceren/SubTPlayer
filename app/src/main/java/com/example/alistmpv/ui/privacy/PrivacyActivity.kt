@@ -74,6 +74,8 @@ import com.example.alistmpv.ui.neoplayer.NeoVideo
 import com.example.alistmpv.ui.neoplayer.formatDurationShort
 import com.example.alistmpv.ui.neoplayer.groupNeoVideos
 import com.example.alistmpv.ui.neoplayer.queryNeoVideos
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import com.example.alistmpv.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -140,9 +142,9 @@ private fun PrivacyScreen(prefs: UiPreferences, onExit: () -> Unit) {
                     onSubmit = {
                         if (hash.isEmpty()) {
                             if (pinInput.length !in 4..6) {
-                                error = "请输入 4-6 位数字 PIN"
+                                error = NeoL10n.t(context, "请输入 4-6 位数字 PIN", "Enter a 4-6 digit PIN")
                             } else if (pinInput != confirmInput) {
-                                error = "两次输入的 PIN 不一致"
+                                error = NeoL10n.t(context, "两次输入的 PIN 不一致", "PINs do not match")
                             } else {
                                 scope.launch {
                                     prefs.setPrivacyPin(pinInput)
@@ -159,7 +161,7 @@ private fun PrivacyScreen(prefs: UiPreferences, onExit: () -> Unit) {
                                 pinInput = ""
                                 error = ""
                             } else {
-                                error = "PIN 不正确"
+                                error = NeoL10n.t(context, "PIN 不正确", "Incorrect PIN")
                             }
                         }
                     }
@@ -196,10 +198,10 @@ private fun PinGate(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
-            Text("隐私文件夹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Text(L("隐私文件夹", "Private folders"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
         }
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 30.dp),
@@ -214,15 +216,15 @@ private fun PinGate(
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                if (settingUp) "设置隐私文件夹 PIN" else "输入 PIN 解锁",
+                if (settingUp) L("设置隐私文件夹 PIN", "Set private-folder PIN") else L("输入 PIN 解锁", "Enter PIN to unlock"),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Medium,
                 color = NeoColors.textDark
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                if (settingUp) "首次使用请设置 4-6 位数字 PIN；之后查看隐私文件夹需要输入该 PIN。"
-                else "隐私文件夹中的视频不会显示在「视频」首页。",
+                if (settingUp) L("首次使用请设置 4-6 位数字 PIN；之后查看隐私文件夹需要输入该 PIN。", "On first use, set a 4-6 digit PIN; you will need it to view private folders.")
+                else L("隐私文件夹中的视频不会显示在「视频」首页。", "Videos in private folders are hidden from the Videos home page."),
                 fontSize = 14.sp,
                 color = NeoColors.textSecondary
             )
@@ -231,7 +233,7 @@ private fun PinGate(
                 value = pinInput,
                 onValueChange = onPinChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (settingUp) "新 PIN" else "PIN") },
+                label = { Text(if (settingUp) L("新 PIN", "New PIN") else "PIN") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -243,7 +245,7 @@ private fun PinGate(
                     value = confirmInput,
                     onValueChange = onConfirmChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("确认 PIN") },
+                    label = { Text(L("确认 PIN", "Confirm PIN")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -261,7 +263,7 @@ private fun PinGate(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeoColors.title, contentColor = Color.White)
             ) {
-                Text(if (settingUp) "设置并进入" else "解锁", fontSize = 17.sp)
+                Text(if (settingUp) L("设置并进入", "Set & enter") else L("解锁", "Unlock"), fontSize = 17.sp)
             }
         }
     }
@@ -294,12 +296,12 @@ private fun PrivacyContent(prefs: UiPreferences, onLock: () -> Unit, onExit: () 
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onExit) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
-            Text("隐私文件夹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+            Text(L("隐私文件夹", "Private folders"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onLock) { Text("锁定", color = NeoColors.title) }
+            TextButton(onClick = onLock) { Text(L("锁定", "Lock"), color = NeoColors.title) }
         }
         if (!granted) {
             Column(
@@ -307,12 +309,12 @@ private fun PrivacyContent(prefs: UiPreferences, onLock: () -> Unit, onExit: () 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("需要「视频」读取权限才能管理隐私文件夹", color = NeoColors.textSecondary, fontSize = 15.sp)
+                Text(L("需要「视频」读取权限才能管理隐私文件夹", "Videos read permission is required to manage private folders"), color = NeoColors.textSecondary, fontSize = 15.sp)
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = { runCatching { launcher.launch(perm) } },
                     colors = ButtonDefaults.buttonColors(containerColor = NeoColors.title, contentColor = Color.White)
-                ) { Text("授予权限") }
+                ) { Text(L("授予权限", "Grant permission")) }
             }
         } else {
             LazyColumn(
@@ -327,7 +329,7 @@ private fun PrivacyContent(prefs: UiPreferences, onLock: () -> Unit, onExit: () 
                         Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = NeoColors.textMuted, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "开启开关后，该文件夹会从「视频」首页隐藏，仅在此页可见。",
+                            L("开启开关后，该文件夹会从「视频」首页隐藏，仅在此页可见。", "When enabled, this folder is hidden from the Videos home page and only visible here."),
                             fontSize = 13.sp,
                             color = NeoColors.textSecondary
                         )
@@ -335,7 +337,7 @@ private fun PrivacyContent(prefs: UiPreferences, onLock: () -> Unit, onExit: () 
                 }
                 if (folders.isEmpty()) {
                     item {
-                        Text("未发现本地视频文件夹", color = NeoColors.textMuted, fontSize = 15.sp, modifier = Modifier.padding(top = 30.dp))
+                        Text(L("未发现本地视频文件夹", "No local video folders found"), color = NeoColors.textMuted, fontSize = 15.sp, modifier = Modifier.padding(top = 30.dp))
                     }
                 }
                 items(folders, key = { it.bucketId }) { folder ->
@@ -393,7 +395,7 @@ private fun FolderPrivacyRow(
                 Column(Modifier.weight(1f)) {
                     Text(folder.name, fontSize = 18.sp, color = NeoColors.textDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${folder.videos.size} 个视频 · ${folder.path}",
+                        L("${folder.videos.size} 个视频 · ${folder.path}", "${folder.videos.size} videos · ${folder.path}"),
                         fontSize = 12.sp,
                         color = NeoColors.textSecondary,
                         maxLines = 1,

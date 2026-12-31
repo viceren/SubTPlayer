@@ -43,6 +43,8 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
@@ -145,16 +147,16 @@ private fun MusicScreen() {
         if (granted) {
             runCatching { withContext(Dispatchers.IO) { querySongs(context) } }
                 .onSuccess { songs = it; scanError = "" }
-                .onFailure { scanError = "扫描失败: ${it.message}" }
+                .onFailure { scanError = NeoL10n.t(context, "扫描失败: ${it.message}", "Scan failed: ${it.message}") }
         }
     }
 
     var controller by remember { mutableStateOf<MediaController?>(null) }
-    var nowTitle by remember { mutableStateOf("未播放") }
+    var nowTitle by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var posMs by remember { mutableLongStateOf(0L) }
     var durMs by remember { mutableLongStateOf(0L) }
-    var serviceStatus by remember { mutableStateOf("连接音乐服务…") }
+    var serviceStatus by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         val appContext = context.applicationContext
@@ -162,13 +164,13 @@ private fun MusicScreen() {
         val future = MediaController.Builder(appContext, token).buildAsync()
         val c = withContext(Dispatchers.IO) { runCatching { future.get() }.getOrNull() }
         if (c == null) {
-            serviceStatus = "无法连接 MusicService"
+            serviceStatus = NeoL10n.t(context, "无法连接 MusicService", "Unable to connect MusicService")
             return@LaunchedEffect
         }
         if (!isActive) { runCatching { c.release() }; return@LaunchedEffect }
         controller = c
         try {
-            serviceStatus = "MusicService 已连接"
+            serviceStatus = NeoL10n.t(context, "MusicService 已连接", "MusicService connected")
             c.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     playing = isPlaying
@@ -178,7 +180,7 @@ private fun MusicScreen() {
                 val item = c.currentMediaItem
                 nowTitle = item?.mediaMetadata?.title?.toString()
                     ?: item?.localConfiguration?.uri?.lastPathSegment
-                    ?: "未播放"
+                    ?: NeoL10n.t(context, "未播放", "Not playing")
                 playing = c.isPlaying
                 posMs = c.currentPosition.coerceAtLeast(0L)
                 durMs = c.duration.takeIf { it > 0 } ?: 0L
@@ -194,12 +196,12 @@ private fun MusicScreen() {
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("本地音乐", style = MaterialTheme.typography.titleLarge)
+        Text(L("本地音乐", "Local Music"), style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(nowTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(nowTitle.ifBlank { L("未播放", "Not playing") }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${fmtMs(posMs)} / ${fmtMs(durMs)}  ·  ${if (playing) "播放中" else "已暂停"}  ·  $serviceStatus  ·  曲目 ${songs.size}",
+                    L("${fmtMs(posMs)} / ${fmtMs(durMs)}  ·  ${if (playing) "播放中" else "已暂停"}  ·  $serviceStatus  ·  曲目 ${songs.size}", "${fmtMs(posMs)} / ${fmtMs(durMs)}  ·  ${if (playing) "Playing" else "Paused"}  ·  $serviceStatus  ·  ${songs.size} tracks"),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,19 +210,19 @@ private fun MusicScreen() {
                         if (c.isPlaying) c.pause() else if (c.mediaItemCount == 0 && songs.isNotEmpty()) {
                             c.setMediaItems(songs.toMediaItems(), 0, 0L); c.prepare(); c.play()
                         } else c.play()
-                    }) { Text(if (playing) "暂停" else "播放") }
-                    Button(onClick = { controller?.seekToPreviousMediaItem() }) { Text("上一首") }
-                    Button(onClick = { controller?.seekToNextMediaItem() }) { Text("下一首") }
-                    Button(onClick = { controller?.stop(); controller?.clearMediaItems() }) { Text("停止") }
+                    }) { Text(if (playing) L("暂停", "Pause") else L("播放", "Play")) }
+                    Button(onClick = { controller?.seekToPreviousMediaItem() }) { Text(L("上一首", "Previous")) }
+                    Button(onClick = { controller?.seekToNextMediaItem() }) { Text(L("下一首", "Next")) }
+                    Button(onClick = { controller?.stop(); controller?.clearMediaItems() }) { Text(L("停止", "Stop")) }
                 }
             }
         }
         if (!granted) {
-            Text("需要音频读取权限（READ_MEDIA_AUDIO）才能扫描本地音乐", style = MaterialTheme.typography.bodyMedium)
+            Text(L("需要音频读取权限（READ_MEDIA_AUDIO）才能扫描本地音乐", "READ_MEDIA_AUDIO permission is required to scan local music"), style = MaterialTheme.typography.bodyMedium)
         }
         if (scanError.isNotBlank()) Text(scanError, color = MaterialTheme.colorScheme.error)
         if (granted && songs.isEmpty()) {
-            Text("未发现本地音频文件（MediaStore 为空）", style = MaterialTheme.typography.bodySmall)
+            Text(L("未发现本地音频文件（MediaStore 为空）", "No local audio files found (MediaStore is empty)"), style = MaterialTheme.typography.bodySmall)
         }
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(songs, key = { _, s -> s.id }) { index, s ->

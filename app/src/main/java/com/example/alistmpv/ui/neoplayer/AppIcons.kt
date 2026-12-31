@@ -9,11 +9,11 @@ object AppIconManager {
     val variants = listOf("default", "ocean", "mint", "peach", "dark")
 
     fun labelOf(variant: String): String = when (variant) {
-        "ocean" -> "海洋蓝"
-        "mint" -> "薄荷绿"
-        "peach" -> "蜜桃橙"
-        "dark" -> "深灰"
-        else -> "默认（淡紫）"
+        "ocean" -> com.example.alistmpv.prefs.AppText.t("海洋蓝", "Ocean blue")
+        "mint" -> com.example.alistmpv.prefs.AppText.t("薄荷绿", "Mint green")
+        "peach" -> com.example.alistmpv.prefs.AppText.t("蜜桃橙", "Peach orange")
+        "dark" -> com.example.alistmpv.prefs.AppText.t("深灰", "Dark gray")
+        else -> com.example.alistmpv.prefs.AppText.t("默认（淡紫）", "Default (lavender)")
     }
 
     private fun component(context: Context, variant: String): ComponentName = when (variant) {

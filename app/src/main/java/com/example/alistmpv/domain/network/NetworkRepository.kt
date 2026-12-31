@@ -45,7 +45,10 @@ class NetworkRepository(
                     NetworkProtocol.SMB -> {
                         val full = (path ?: conn.path).trim('/')
                         require(full.isNotBlank()) {
-                            "SMB 路径需包含共享名（如 /共享名 或 /共享名/目录），当前为：${path ?: conn.path}"
+                            com.example.alistmpv.prefs.AppText.t(
+                                "SMB 路径需包含共享名（如 /共享名 或 /共享名/目录），当前为：${path ?: conn.path}",
+                                "SMB path must include a share name (e.g. /share or /share/dir); got: ${path ?: conn.path}"
+                            )
                         }
                         val share = full.substringBefore('/')
                         val sub = full.substringAfter('/', "")

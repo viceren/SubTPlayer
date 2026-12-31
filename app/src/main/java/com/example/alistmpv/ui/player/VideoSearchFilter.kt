@@ -2,8 +2,10 @@ package com.example.alistmpv.ui.player
 
 /** 首页视频搜索的纯过滤逻辑（对齐原版高级搜索过滤）。 */
 object VideoSearchFilter {
-    enum class Field(val label: String) {
-        ALL("全部"), NAME("文件名"), FOLDER("文件夹"), PATH("路径")
+    enum class Field(val labelZh: String, val labelEn: String) {
+        ALL("全部", "All"), NAME("文件名", "File name"), FOLDER("文件夹", "Folder"), PATH("路径", "Path");
+
+        val label: String get() = com.example.alistmpv.prefs.AppText.t(labelZh, labelEn)
     }
 
     data class VideoFields(val name: String, val folderName: String, val path: String)

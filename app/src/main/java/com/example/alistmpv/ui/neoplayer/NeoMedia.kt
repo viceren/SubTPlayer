@@ -25,13 +25,15 @@ data class NeoVideo(
 )
 
 /** 视频 Tab 文件夹排序方式（对应原版右上「排序」图标）。 */
-enum class NeoVideoSort(val label: String) {
-    NAME_ASC("标题 A → Z"),
-    NAME_DESC("标题 Z → A"),
-    DATE_DESC("日期（最新）"),
-    SIZE_DESC("大小（最大）"),
-    COUNT_DESC("视频数量最多"),
-    RECENT("最近添加")
+enum class NeoVideoSort(val labelZh: String, val labelEn: String) {
+    NAME_ASC("标题 A → Z", "Title A → Z"),
+    NAME_DESC("标题 Z → A", "Title Z → A"),
+    DATE_DESC("日期（最新）", "Date (newest)"),
+    SIZE_DESC("大小（最大）", "Size (largest)"),
+    COUNT_DESC("视频数量最多", "Most videos"),
+    RECENT("最近添加", "Recently added");
+
+    val label: String get() = com.example.alistmpv.prefs.AppText.t(labelZh, labelEn)
 }
 
 data class NeoFolder(
@@ -163,7 +165,7 @@ fun queryNeoSongs(context: Context): List<NeoSong> {
                         title = title,
                         artist = c.getString(artistCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }.orEmpty(),
                         album = c.getString(albumCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }.orEmpty(),
-                        folder = c.getString(relCol).orEmpty().trimEnd('/').substringAfterLast('/').ifBlank { "根目录" },
+        folder = c.getString(relCol).orEmpty().trimEnd('/').substringAfterLast('/').ifBlank { com.example.alistmpv.prefs.AppText.t("根目录", "Root") },
                         durationMs = c.getLong(durCol),
                         uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                     )

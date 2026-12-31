@@ -21,8 +21,8 @@ object WebDavSettingsBackup {
 
     fun upload(url: String, username: String = "", password: String = "", json: String): Result<Unit> =
         runCatching {
-            require(url.startsWith("http://") || url.startsWith("https://")) { "WebDAV 地址需以 http(s):// 开头" }
-            require(json.isNotBlank()) { "备份内容为空" }
+        require(url.startsWith("http://") || url.startsWith("https://")) { AppText.t("WebDAV 地址需以 http(s):// 开头", "WebDAV URL must start with http(s)://") }
+        require(json.isNotBlank()) { AppText.t("备份内容为空", "Backup content is empty") }
             val builder = Request.Builder().url(url).put(json.toRequestBody(jsonType))
             auth(username, password)?.let { builder.header("Authorization", it) }
             client.newCall(builder.build()).execute().use { resp ->
@@ -32,13 +32,13 @@ object WebDavSettingsBackup {
 
     fun download(url: String, username: String = "", password: String = ""): Result<String> =
         runCatching {
-            require(url.startsWith("http://") || url.startsWith("https://")) { "WebDAV 地址需以 http(s):// 开头" }
+        require(url.startsWith("http://") || url.startsWith("https://")) { AppText.t("WebDAV 地址需以 http(s):// 开头", "WebDAV URL must start with http(s)://") }
             val builder = Request.Builder().url(url).get()
             auth(username, password)?.let { builder.header("Authorization", it) }
             client.newCall(builder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) error("WebDAV HTTP ${resp.code}")
                 val body = resp.body?.string().orEmpty()
-                require(body.isNotBlank()) { "WebDAV 返回空内容" }
+        require(body.isNotBlank()) { AppText.t("WebDAV 返回空内容", "WebDAV returned empty content") }
                 body
             }
         }

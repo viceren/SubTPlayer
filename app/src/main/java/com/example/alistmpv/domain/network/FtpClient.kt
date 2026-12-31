@@ -14,7 +14,7 @@ class FtpClient(private val connection: NetworkConnection) {
         connect(connection.host, connection.effectivePort())
         if (!FTPReply.isPositiveCompletion(replyCode)) {
             disconnect()
-            error("FTP 连接被拒绝: $replyString")
+            error(com.example.alistmpv.prefs.AppText.t("FTP 连接被拒绝: $replyString", "FTP connection refused: $replyString"))
         }
         if (!login(
                 if (connection.isAnonymous) "anonymous" else connection.username,
@@ -22,7 +22,7 @@ class FtpClient(private val connection: NetworkConnection) {
             )
         ) {
             disconnect()
-            error("FTP 登录失败: $replyString")
+            error(com.example.alistmpv.prefs.AppText.t("FTP 登录失败: $replyString", "FTP login failed: $replyString"))
         }
         setFileType(FTP.BINARY_FILE_TYPE)
         enterLocalPassiveMode()

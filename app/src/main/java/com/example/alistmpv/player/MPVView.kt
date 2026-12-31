@@ -88,7 +88,7 @@ class MPVView @JvmOverloads constructor(
         postOptions: Map<String, String>? = null
     ): Boolean {
         if (!MPVLib.ensureLoaded()) {
-            lastError = "libplayer / libmpv 未加载"
+            lastError = com.example.alistmpv.prefs.AppText.t("libplayer / libmpv 未加载", "libplayer / libmpv not loaded")
             return false
         }
         return runCatching {

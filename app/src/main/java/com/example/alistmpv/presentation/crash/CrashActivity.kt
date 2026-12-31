@@ -28,9 +28,9 @@ class CrashActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("应用发生异常", style = MaterialTheme.typography.titleLarge)
+                    Text(com.example.alistmpv.ui.neoplayer.L("应用发生异常", "The app crashed"), style = MaterialTheme.typography.titleLarge)
                     Text(message, style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { finishAffinity() }) { Text("退出") }
+                    Button(onClick = { finishAffinity() }) { Text(com.example.alistmpv.ui.neoplayer.L("退出", "Exit")) }
                 }
             }
         }

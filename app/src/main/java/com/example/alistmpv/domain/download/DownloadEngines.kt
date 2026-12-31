@@ -1,6 +1,7 @@
 package com.example.alistmpv.domain.download
 
 import okhttp3.Credentials
+import com.example.alistmpv.prefs.AppText
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -79,7 +80,7 @@ internal suspend fun downloadDirectWithResume(
                 val remoteTotal = parseContentRangeTotal(resp.header("Content-Range"))
                 if (existing > 0 && remoteTotal != null && remoteTotal == existing) {
                     onProgress(existing, remoteTotal, 100)
-                    return ResumeDownloadResult("DONE", existing, remoteTotal, "已完成")
+            return ResumeDownloadResult("DONE", existing, remoteTotal, AppText.t("已完成", "Already complete"))
                 }
                 if (existing > 0) {
                     // 本地文件大于远端或大小不明，下一轮去掉 Range 全量覆盖
@@ -100,7 +101,7 @@ internal suspend fun downloadDirectWithResume(
                 resumeFromExisting = false
                 return@use
             }
-            val body = resp.body ?: return ResumeDownloadResult("ERROR", existing, 0L, "响应体为空")
+            val body = resp.body ?: return ResumeDownloadResult("ERROR", existing, 0L, AppText.t("响应体为空", "Empty response body"))
             val contentLength = body.contentLength()
             val base = if (append) existing else 0L
             val total = if (contentLength > 0) contentLength + base else 0L
@@ -113,7 +114,7 @@ internal suspend fun downloadDirectWithResume(
                 while (isActive()) {
                     if (shouldPause()) {
                         fos.fd.sync()
-                        val msg = "已暂停（已下载 ${formatBytes(written)}）"
+            val msg = AppText.t("已暂停（已下载 ${formatBytes(written)}）", "Paused (${formatBytes(written)} downloaded)")
                         onProgress(written, total, if (total > 0) ((written * 100) / total).toInt().coerceIn(0, 100) else 0)
                         return ResumeDownloadResult("PAUSED", written, total, msg)
                     }
@@ -128,14 +129,14 @@ internal suspend fun downloadDirectWithResume(
                 }
                 fos.fd.sync()
                 if (!isActive()) {
-                    return ResumeDownloadResult("PAUSED", written, total, "已暂停")
+            return ResumeDownloadResult("PAUSED", written, total, AppText.t("已暂停", "Paused"))
                 }
             }
             onProgress(written, total.takeIf { it > 0 } ?: written, 100)
-            return ResumeDownloadResult("DONE", written, total.takeIf { it > 0 } ?: written, "完成")
+            return ResumeDownloadResult("DONE", written, total.takeIf { it > 0 } ?: written, AppText.t("完成", "Done"))
         }
     }
-    return ResumeDownloadResult("ERROR", target.length(), 0L, "断点续传失败")
+            return ResumeDownloadResult("ERROR", target.length(), 0L, AppText.t("断点续传失败", "Resume download failed"))
 }
 
 internal fun formatBytes(bytes: Long): String = when {

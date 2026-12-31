@@ -2,6 +2,7 @@ package com.example.alistmpv.repository.ai
 
 import android.content.Context
 import android.util.Log
+import com.example.alistmpv.prefs.AppText
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -33,17 +34,23 @@ data class AsrModelFile(val name: String, val approxBytes: Long)
 data class OfflineAsrModel(
     val id: String,
     val displayName: String,
+    val displayNameEn: String,
     /** sense_voice / paraformer / dolphin / transducer / moonshine / nemo_transducer */
     val engineType: String,
     val approxSizeMb: Int,
     val coverage: String,
+    val coverageEn: String,
     val description: String,
+    val descriptionEn: String,
     val mainFile: String,
     val files: List<AsrModelFile>,
     val hfRepo: String,
     val msRepo: String? = null
 ) {
     val approxTotalBytes: Long get() = files.sumOf { it.approxBytes }
+    fun localizedName(): String = AppText.t(displayName, displayNameEn)
+    fun localizedCoverage(): String = AppText.t(coverage, coverageEn)
+    fun localizedDescription(): String = AppText.t(description, descriptionEn)
 }
 
 object OfflineAsrCatalog {
@@ -53,10 +60,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "sense-voice",
             displayName = "SenseVoice-Small",
+            displayNameEn = "SenseVoice-Small",
             engineType = "sense_voice",
             approxSizeMb = 229,
             coverage = "中 / 英 / 日 / 韩 / 粤",
+            coverageEn = "Chinese / English / Japanese / Korean / Cantonese",
             description = "全能主力模型，自带智能标点与文本归一化，适合大部分影视剧（推荐）",
+            descriptionEn = "All-round primary model with punctuation and text normalization; suits most movies and series (recommended)",
             mainFile = "model.int8.onnx",
             files = listOf(f("model.int8.onnx", 230_686_720L), f("tokens.txt", 204_800L)),
             hfRepo = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
@@ -65,10 +75,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "dolphin-base",
             displayName = "Dolphin-Base (清华)",
+            displayNameEn = "Dolphin-Base (Tsinghua)",
             engineType = "dolphin",
             approxSizeMb = 99,
             coverage = "亚洲 40 语 + 22 种中文方言",
+            coverageEn = "40 Asian languages + 22 Chinese dialects",
             description = "仅 99MB 超轻量，亚洲多语言与国内地方方言利器，自带全自动语种识别（注：不支持英语）",
+            descriptionEn = "Only 99MB; great for Asian languages and Chinese dialects with automatic language detection (note: no English)",
             mainFile = "model.int8.onnx",
             files = listOf(f("model.int8.onnx", 94_371_840L), f("tokens.txt", 409_600L)),
             hfRepo = "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
@@ -77,10 +90,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "paraformer-zh",
             displayName = "Paraformer-Large (中英专精)",
+            displayNameEn = "Paraformer-Large (ZH-EN)",
             engineType = "paraformer",
             approxSizeMb = 216,
             coverage = "中文普通话 / 英语",
+            coverageEn = "Mandarin Chinese / English",
             description = "阿里达摩院工业级中英模型，针对国产剧、纪录片、快语速综艺与中英混杂对白字准率极高",
+            descriptionEn = "Alibaba industrial ZH-EN model; very accurate on Chinese dramas, documentaries and fast mixed-language dialogue",
             mainFile = "model.int8.onnx",
             files = listOf(f("model.int8.onnx", 209_715_200L), f("tokens.txt", 51_200L)),
             hfRepo = "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09",
@@ -89,10 +105,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "nemo-fast-conformer-eu",
             displayName = "NeMo FastConformer (欧美)",
+            displayNameEn = "NeMo FastConformer (EU)",
             engineType = "nemo_transducer",
             approxSizeMb = 132,
             coverage = "英 / 法 / 德 / 西 / 意 / 俄 / 乌 / 波 等 10 语",
+            coverageEn = "10 languages incl. English / French / German / Spanish / Italian / Russian / Ukrainian / Polish",
             description = "NVIDIA 出品欧美多语种轻量主力，极速推理且在电影背景音乐段零幻觉，适合欧美剧集",
+            descriptionEn = "NVIDIA lightweight multilingual model; fast and hallucination-free on music-heavy scenes",
             mainFile = "encoder.int8.onnx",
             files = listOf(
                 f("tokens.txt", 10_240L),
@@ -105,10 +124,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "moonshine-tiny-en",
             displayName = "Moonshine-Tiny (极速英语)",
+            displayNameEn = "Moonshine-Tiny (fast English)",
             engineType = "moonshine",
             approxSizeMb = 124,
             coverage = "纯英语 (English)",
+            coverageEn = "English only",
             description = "专为移动端边缘芯片打造的极速英语模型，低功耗零发热，适合生肉美剧、YouTube 与公开课",
+            descriptionEn = "Ultra-fast English model for mobile chips; low power, great for US series, YouTube and lectures",
             mainFile = "encode.int8.onnx",
             files = listOf(
                 f("tokens.txt", 50_000L),
@@ -122,10 +144,13 @@ object OfflineAsrCatalog {
         OfflineAsrModel(
             id = "nemo-parakeet-tdt-v3",
             displayName = "Parakeet-TDT v3 (欧洲25语旗舰)",
+            displayNameEn = "Parakeet-TDT v3 (EU 25-language flagship)",
             engineType = "nemo_transducer",
             approxSizeMb = 640,
             coverage = "全欧洲 25 语（含葡/荷/瑞/希/捷/罗等）",
+            coverageEn = "25 European languages (incl. PT/NL/SV/EL/CS/RO)",
             description = "NVIDIA 旗舰高精度模型，自带标点与大小写，精度超越 Whisper large-v3（体积较大，建议 Wi-Fi 下载）",
+            descriptionEn = "NVIDIA flagship high-accuracy model with punctuation and casing, surpassing Whisper large-v3 (large; use Wi-Fi)",
             mainFile = "encoder.int8.onnx",
             files = listOf(
                 f("tokens.txt", 50_000L),

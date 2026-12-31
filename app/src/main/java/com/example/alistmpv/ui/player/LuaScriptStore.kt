@@ -28,9 +28,9 @@ object LuaScriptStore {
     }
 
     fun summary(configDir: File): String = when (val n = list(configDir).size) {
-        0 -> "未添加 Lua 脚本"
-        1 -> "已启用 1 个 Lua 脚本"
-        else -> "已启用 $n 个 Lua 脚本"
+        0 -> com.example.alistmpv.prefs.AppText.t("未添加 Lua 脚本", "No Lua scripts")
+        1 -> com.example.alistmpv.prefs.AppText.t("已启用 1 个 Lua 脚本", "1 Lua script enabled")
+        else -> com.example.alistmpv.prefs.AppText.t("已启用 $n 个 Lua 脚本", "$n Lua scripts enabled")
     }
 
     fun import(configDir: File, rawName: String, content: String): File? = runCatching {

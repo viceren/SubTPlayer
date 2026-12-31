@@ -14,6 +14,7 @@ object AppLocale {
     }.getOrDefault("")
 
     fun wrap(context: Context, tag: String): Context {
+        AppText.update(tag)
         if (tag.isBlank()) return context
         val locale = Locale.forLanguageTag(tag)
         val config = Configuration(context.resources.configuration)

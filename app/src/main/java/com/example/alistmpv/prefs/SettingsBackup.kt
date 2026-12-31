@@ -72,7 +72,7 @@ object SettingsBackup {
     fun decode(json: String): List<Entry> {
         val root = JSONObject(json)
         val version = root.optInt("version", 0)
-        require(version == VERSION) { "不支持的备份版本：$version" }
+        require(version == VERSION) { AppText.t("不支持的备份版本：$version", "Unsupported backup version: $version") }
         val settings = root.getJSONObject("settings")
         val out = ArrayList<Entry>()
         for (key in settings.keys()) {
@@ -88,7 +88,7 @@ object SettingsBackup {
                     val arr = obj.getJSONArray("value")
                     Value.StrSet((0 until arr.length()).map { arr.getString(it) }.toSet())
                 }
-                else -> error("不支持的设置类型：${obj.getString("type")}")
+            else -> error(AppText.t("不支持的设置类型：${obj.getString("type")}", "Unsupported setting type: ${obj.getString("type")}"))
             }
             out.add(Entry(key, value))
         }

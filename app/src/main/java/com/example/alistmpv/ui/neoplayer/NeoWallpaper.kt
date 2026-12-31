@@ -37,16 +37,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.alistmpv.prefs.AppText
 
 /** 壁纸主题预设（均保持浅色系，保证首页深色文字可读）。 */
-data class NeoWallpaperPreset(val key: String, val label: String, val colors: List<Color>)
+data class NeoWallpaperPreset(val key: String, val label: String, val labelEn: String, val colors: List<Color>) {
+    val localizedLabel: String get() = AppText.t(label, labelEn)
+}
 
 val NeoWallpaperPresets = listOf(
-    NeoWallpaperPreset("default", "默认（淡紫纯色）", listOf(NeoColors.bg, NeoColors.bg)),
-    NeoWallpaperPreset("lavender", "薰衣草", listOf(Color(0xFFE6E0FF), Color(0xFFF3EFFF), Color(0xFFE4EDFF))),
-    NeoWallpaperPreset("peach", "蜜桃", listOf(Color(0xFFFFE7DC), Color(0xFFFFF3EA), Color(0xFFFDE7F0))),
-    NeoWallpaperPreset("mint", "薄荷", listOf(Color(0xFFDFF5EA), Color(0xFFF1FBF5), Color(0xFFE3F1FF))),
-    NeoWallpaperPreset("ocean", "海盐", listOf(Color(0xFFDDEBFF), Color(0xFFF0F5FF), Color(0xFFE7E4FF)))
+    NeoWallpaperPreset("default", "默认（淡紫纯色）", "Default (solid lavender)", listOf(NeoColors.bg, NeoColors.bg)),
+    NeoWallpaperPreset("lavender", "薰衣草", "Lavender", listOf(Color(0xFFE6E0FF), Color(0xFFF3EFFF), Color(0xFFE4EDFF))),
+    NeoWallpaperPreset("peach", "蜜桃", "Peach", listOf(Color(0xFFFFE7DC), Color(0xFFFFF3EA), Color(0xFFFDE7F0))),
+    NeoWallpaperPreset("mint", "薄荷", "Mint", listOf(Color(0xFFDFF5EA), Color(0xFFF1FBF5), Color(0xFFE3F1FF))),
+    NeoWallpaperPreset("ocean", "海盐", "Sea salt", listOf(Color(0xFFDDEBFF), Color(0xFFF0F5FF), Color(0xFFE7E4FF)))
 )
 
 /** 首页壁纸层：预设渐变 / 相册图片（叠 78% 白纱保证可读性）/ 默认纯色。 */
@@ -67,7 +70,7 @@ fun NeoWallpaperBackground(wallpaper: String) {
             if (b != null) {
                 Image(
                     bitmap = b.asImageBitmap(),
-                    contentDescription = "壁纸",
+                    contentDescription = L("壁纸", "Wallpaper"),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -89,7 +92,7 @@ fun WallpaperPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("壁纸主题", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+        title = { Text(L("壁纸主题", "Wallpaper & Theme"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 NeoWallpaperPresets.forEach { p ->
@@ -111,8 +114,8 @@ fun WallpaperPickerDialog(
                                 .background(Brush.linearGradient(p.colors))
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(p.label, fontSize = 16.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
-                        if (selected) Text("当前", fontSize = 13.sp, color = NeoColors.title)
+                        Text(p.localizedLabel, fontSize = 16.sp, color = NeoColors.textDark, modifier = Modifier.weight(1f))
+                        if (selected) Text(L("当前", "Current"), fontSize = 13.sp, color = NeoColors.title)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -121,16 +124,16 @@ fun WallpaperPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("从相册选择图片", color = NeoColors.textDark)
+                    Text(L("从相册选择图片", "Choose image from gallery"), color = NeoColors.textDark)
                 }
                 if (current.startsWith("uri:")) {
                     TextButton(onClick = { onPick("default") }, modifier = Modifier.fillMaxWidth()) {
-                        Text("已使用自定义图片 · 恢复默认", color = NeoColors.title, fontSize = 13.sp)
+                        Text(L("已使用自定义图片 · 恢复默认", "Using custom image · restore default"), color = NeoColors.title, fontSize = 13.sp)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成", color = NeoColors.title) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(L("完成", "Done"), color = NeoColors.title) } },
         containerColor = NeoColors.bg
     )
 }

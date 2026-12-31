@@ -25,7 +25,7 @@ object MpvConfigStorage {
     }
 
     fun folderLabel(treeUri: Uri): String {
-        val id = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return "已选择文件夹"
+        val id = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return com.example.alistmpv.prefs.AppText.t("已选择文件夹", "Selected folder")
         return id.substringAfter(':', id).trim('/').ifBlank { id }
     }
 

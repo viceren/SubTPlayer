@@ -36,6 +36,8 @@ import com.example.alistmpv.database.DanmakuServerEntity
 import com.example.alistmpv.domain.danmu.DanmakuServerRepository
 import com.example.alistmpv.prefs.DanmakuPreferences
 import com.example.alistmpv.ui.player.PlayerActivity
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -67,12 +69,12 @@ class DanmakuManagerActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("弹幕管理", style = MaterialTheme.typography.titleLarge)
+                    Text(L("弹幕管理", "Danmaku manager"), style = MaterialTheme.typography.titleLarge)
 
                     // 服务器列表
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("弹幕服务器 (${servers.size})", style = MaterialTheme.typography.titleMedium)
+                    Text(L("弹幕服务器 (${servers.size})", "Danmaku servers (${servers.size})"), style = MaterialTheme.typography.titleMedium)
                             servers.forEach { s ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(
@@ -83,11 +85,11 @@ class DanmakuManagerActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                         Text(s.name)
                                         Text(s.baseUrl, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Button(onClick = { scope.launch { serverRepo.deleteServer(s) } }) { Text("删") }
+                            Button(onClick = { scope.launch { serverRepo.deleteServer(s) } }) { Text(L("删", "Del")) }
                                 }
                             }
-                            OutlinedTextField(name, { name = it }, label = { Text("名称") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("API 基址") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(L("名称", "Name")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text(L("API 基址", "API base URL")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     scope.launch {
@@ -96,13 +98,13 @@ class DanmakuManagerActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                                 DanmakuServerEntity(name = name.ifBlank { baseUrl }, baseUrl = baseUrl.trim(), enabled = true)
                                             )
                                             name = ""; baseUrl = ""
-                                            status = "已添加服务器"
-                                        } else status = "请填写 API 基址"
+                                status = NeoL10n.t(context, "已添加服务器", "Server added")
+                            } else status = NeoL10n.t(context, "请填写 API 基址", "Enter the API base URL")
                                     }
-                                }) { Text("添加服务器") }
+                    }) { Text(L("添加服务器", "Add server")) }
                                 Button(onClick = {
-                                    scope.launch { serverRepo.initializeDefaultServers(); status = "已恢复默认服务器" }
-                                }) { Text("恢复默认") }
+                        scope.launch { serverRepo.initializeDefaultServers(); status = NeoL10n.t(context, "已恢复默认服务器", "Default servers restored") }
+                    }) { Text(L("恢复默认", "Restore defaults")) }
                             }
                         }
                     }
@@ -110,25 +112,25 @@ class DanmakuManagerActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                     // 本地弹幕文件导入
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("本地弹幕", style = MaterialTheme.typography.titleMedium)
-                            Text("支持导入 .xml / .ass / .srt 弹幕文件，在播放器中也可直接打开。")
-                            Button(onClick = { pickFile.launch("*/*") }) { Text("选择本地弹幕文件") }
+                    Text(L("本地弹幕", "Local danmaku"), style = MaterialTheme.typography.titleMedium)
+                    Text(L("支持导入 .xml / .ass / .srt 弹幕文件，在播放器中也可直接打开。", "Supports importing .xml / .ass / .srt danmaku files; they can also be opened directly in the player."))
+                    Button(onClick = { pickFile.launch("*/*") }) { Text(L("选择本地弹幕文件", "Choose local danmaku file")) }
                         }
                     }
 
                     // 弹幕样式
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("弹幕样式", style = MaterialTheme.typography.titleMedium)
-                            Text("字号: ${textSize.toInt()}sp")
+                    Text(L("弹幕样式", "Danmaku style"), style = MaterialTheme.typography.titleMedium)
+                    Text(L("字号: ${textSize.toInt()}sp", "Font size: ${textSize.toInt()}sp"))
                             Slider(value = textSize, onValueChange = { scope.launch { dmPrefs.setTextSizeSp(it) } }, valueRange = 10f..32f)
-                            Text("不透明度: ${(opacity * 100).toInt()}%")
+                    Text(L("不透明度: ${(opacity * 100).toInt()}%", "Opacity: ${(opacity * 100).toInt()}%"))
                             Slider(value = opacity, onValueChange = { scope.launch { dmPrefs.setOpacity(it) } }, valueRange = 0.2f..1f)
-                            Text("停留时长: ${duration / 1000}s")
+                    Text(L("停留时长: ${duration / 1000}s", "Duration: ${duration / 1000}s"))
                             Slider(value = duration.toFloat(), onValueChange = { scope.launch { dmPrefs.setDurationMs(it.toLong()) } }, valueRange = 3000f..12000f)
-                            Text("显示区域: ${(area * 100).toInt()}%")
+                    Text(L("显示区域: ${(area * 100).toInt()}%", "Display area: ${(area * 100).toInt()}%"))
                             Slider(value = area, onValueChange = { scope.launch { dmPrefs.setArea(it) } }, valueRange = 0.3f..1f)
-                            Text("同屏上限: $maxCount")
+                    Text(L("同屏上限: $maxCount", "Max on screen: $maxCount"))
                             Slider(value = maxCount.toFloat(), onValueChange = { scope.launch { dmPrefs.setMaxCount(it.toInt()) } }, valueRange = 30f..300f)
                         }
                     }

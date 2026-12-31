@@ -63,6 +63,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.alistmpv.ui.neoplayer.NeoColors
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import com.example.alistmpv.ui.neoplayer.NeoSubActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -91,7 +93,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var controller by remember { mutableStateOf<MediaController?>(null) }
-    var title by remember { mutableStateOf("未播放") }
+    var title by remember { mutableStateOf("") }
     var artist by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var posMs by remember { mutableLongStateOf(0L) }
@@ -119,7 +121,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
         try {
             while (isActive) {
                 val item = c.currentMediaItem
-                title = item?.mediaMetadata?.title?.toString() ?: "未播放"
+                title = item?.mediaMetadata?.title?.toString() ?: NeoL10n.t(context, "未播放", "Not playing")
                 artist = item?.mediaMetadata?.artist?.toString().orEmpty()
                 playing = c.isPlaying
                 posMs = c.currentPosition.coerceAtLeast(0L)
@@ -156,12 +158,12 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = NeoColors.title)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
                 }
-                Text("正在播放", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, modifier = Modifier.weight(1f))
-                Text("队列 ${queue.size}", fontSize = 14.sp, color = NeoColors.title,
+                Text(L("正在播放", "Now playing"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, modifier = Modifier.weight(1f))
+                Text(L("队列 ${queue.size}", "Queue ${queue.size}"), fontSize = 14.sp, color = NeoColors.title,
                     modifier = Modifier.clickable { showQueue = !showQueue }.padding(8.dp))
-                Text("在线歌词", fontSize = 14.sp, color = NeoColors.title,
+                Text(L("在线歌词", "Online lyrics"), fontSize = 14.sp, color = NeoColors.title,
                     modifier = Modifier.clickable { showOnlineLyrics = !showOnlineLyrics }.padding(8.dp))
             }
 
@@ -177,8 +179,8 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                 Icon(Icons.Filled.MusicNote, contentDescription = null, tint = NeoColors.logo, modifier = Modifier.size(96.dp))
             }
             Spacer(Modifier.height(20.dp))
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark, maxLines = 1, modifier = Modifier.fillMaxWidth())
-            Text(artist.ifBlank { "未知歌手" }, fontSize = 15.sp, color = NeoColors.textSecondary, maxLines = 1)
+            Text(title.ifBlank { L("未播放", "Not playing") }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.textDark, maxLines = 1, modifier = Modifier.fillMaxWidth())
+            Text(artist.ifBlank { L("未知歌手", "Unknown artist") }, fontSize = 15.sp, color = NeoColors.textSecondary, maxLines = 1)
 
             // 歌词区
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
@@ -188,20 +190,20 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            "未找到同名 .lrc 歌词文件\n点击右上角「在线歌词」搜索",
+                            L("未找到同名 .lrc 歌词文件\n点击右上角「在线歌词」搜索", "No matching .lrc file found\nTap \"Online lyrics\" at the top right to search"),
                             fontSize = 14.sp, color = NeoColors.textMuted, textAlign = TextAlign.Center
                         )
                         Button(onClick = {
                             scope.launch {
-                                lyricStatus = "正在搜索在线歌词…"
+                                lyricStatus = NeoL10n.t(context, "正在搜索在线歌词…", "Searching online lyrics…")
                                 onlineHits = OnlineLyrics.search(title, artist)
-                                lyricStatus = if (onlineHits.isEmpty()) "未找到在线歌词" else "找到 ${onlineHits.size} 条在线歌词"
+                                lyricStatus = if (onlineHits.isEmpty()) NeoL10n.t(context, "未找到在线歌词", "No online lyrics found") else NeoL10n.t(context, "找到 ${onlineHits.size} 条在线歌词", "Found ${onlineHits.size} online lyrics")
                                 if (onlineHits.isNotEmpty()) {
                                     lyrics = LocalLyrics.parse(onlineHits[0].lrc)
                                     showOnlineLyrics = true
                                 }
                             }
-                        }, modifier = Modifier.padding(top = 12.dp)) { Text("搜索在线歌词", fontSize = 13.sp) }
+                        }, modifier = Modifier.padding(top = 12.dp)) { Text(L("搜索在线歌词", "Search online lyrics"), fontSize = 13.sp) }
                         if (lyricStatus.isNotBlank()) Text(lyricStatus, fontSize = 12.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(top = 6.dp))
                     }
                 } else {
@@ -243,10 +245,10 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { controller?.shuffleModeEnabled = !shuffle }) {
-                    Icon(Icons.Filled.Shuffle, contentDescription = "随机", tint = if (shuffle) NeoColors.title else NeoColors.textMuted)
+                    Icon(Icons.Filled.Shuffle, contentDescription = L("随机", "Shuffle"), tint = if (shuffle) NeoColors.title else NeoColors.textMuted)
                 }
                 IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = "上一首", tint = NeoColors.textDark, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = L("上一首", "Previous"), tint = NeoColors.textDark, modifier = Modifier.size(34.dp))
                 }
                 Box(
                     modifier = Modifier
@@ -258,12 +260,12 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                 ) {
                     Icon(
                         if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (playing) "暂停" else "播放",
+                        contentDescription = if (playing) L("暂停", "Pause") else L("播放", "Play"),
                         tint = Color.White, modifier = Modifier.size(36.dp)
                     )
                 }
                 IconButton(onClick = { controller?.seekToNextMediaItem() }) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = "下一首", tint = NeoColors.textDark, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Filled.SkipNext, contentDescription = L("下一首", "Next"), tint = NeoColors.textDark, modifier = Modifier.size(34.dp))
                 }
                 IconButton(onClick = {
                     controller?.repeatMode = when (repeatMode) {
@@ -272,7 +274,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                         else -> Player.REPEAT_MODE_OFF
                     }
                 }) {
-                    Icon(Icons.Filled.Repeat, contentDescription = "循环", tint = if (repeatMode != Player.REPEAT_MODE_OFF) NeoColors.title else NeoColors.textMuted)
+                    Icon(Icons.Filled.Repeat, contentDescription = L("循环", "Repeat"), tint = if (repeatMode != Player.REPEAT_MODE_OFF) NeoColors.title else NeoColors.textMuted)
                 }
             }
         }
@@ -280,17 +282,17 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
         if (showOnlineLyrics) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showOnlineLyrics = false },
-                title = { Text("在线歌词", color = NeoColors.title) },
+                title = { Text(L("在线歌词", "Online lyrics"), color = NeoColors.title) },
                 text = {
                     Column {
                         if (lyricStatus.isNotBlank()) Text(lyricStatus, fontSize = 13.sp, color = NeoColors.textSecondary)
                         Button(onClick = {
                             scope.launch {
-                                lyricStatus = "正在搜索…"
+                                lyricStatus = NeoL10n.t(context, "正在搜索…", "Searching…")
                                 onlineHits = OnlineLyrics.search(title, artist)
-                                lyricStatus = if (onlineHits.isEmpty()) "未找到在线歌词" else "找到 ${onlineHits.size} 条"
+                                lyricStatus = if (onlineHits.isEmpty()) NeoL10n.t(context, "未找到在线歌词", "No online lyrics found") else NeoL10n.t(context, "找到 ${onlineHits.size} 条", "Found ${onlineHits.size} results")
                             }
-                        }) { Text("搜索「$title」") }
+                        }) { Text(L("搜索「$title」", "Search \"$title\"")) }
                         LazyColumn {
                             items(onlineHits, key = { it.title + it.artist }) { hit ->
                                 Row(
@@ -309,7 +311,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                         }
                     }
                 },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { showOnlineLyrics = false }) { Text("关闭") } }
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { showOnlineLyrics = false }) { Text(L("关闭", "Close")) } }
             )
         }
 
@@ -324,7 +326,7 @@ private fun MusicPlayerScreen(onBack: () -> Unit) {
                     .padding(16.dp)
             ) {
                 Column {
-                    Text("播放队列 (${queue.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
+                    Text(L("播放队列 (${queue.size})", "Queue (${queue.size})"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
                     Spacer(Modifier.height(8.dp))
                     LazyColumn {
                         itemsIndexed(queue, key = { i, _ -> i }) { i, item ->

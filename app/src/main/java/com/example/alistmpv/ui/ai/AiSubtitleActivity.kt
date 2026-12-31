@@ -255,11 +255,11 @@ class AiSubtitleActivity : NeoSubActivity() {
                                 val ready = remember(modelIdx, downloadedVersion) { modelStore.isDownloaded(model) }
                                 OutlinedButton(onClick = {
                                     if (!downloading) modelIdx = (modelIdx + 1) % OfflineAsrCatalog.MODELS.size
-                                }) { Text(L("模型：${model.displayName}（${model.approxSizeMb} MB）", "Model: ${model.displayName} (${model.approxSizeMb} MB)")) }
-                                Text(model.description, style = MaterialTheme.typography.bodySmall)
+                                }) { Text(L("模型：${model.localizedName()}（${model.approxSizeMb} MB）", "Model: ${model.localizedName()} (${model.approxSizeMb} MB)")) }
+                                Text(model.localizedDescription(), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    if (ready) L("已下载 · ${model.coverage}", "Downloaded · ${model.coverage}")
-                                    else L("未下载 · ${model.coverage}", "Not downloaded · ${model.coverage}"),
+                                    if (ready) L("已下载 · ${model.localizedCoverage()}", "Downloaded · ${model.localizedCoverage()}")
+                                    else L("未下载 · ${model.localizedCoverage()}", "Not downloaded · ${model.localizedCoverage()}"),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 if (!ready) {
@@ -277,7 +277,7 @@ class AiSubtitleActivity : NeoSubActivity() {
                                                 downloading = false
                                                 downloadedVersion++
                                                 status = if (ok) {
-                                                    NeoL10n.t(context, "模型已下载: ${model.displayName}", "Model downloaded: ${model.displayName}")
+                                                    NeoL10n.t(context, "模型已下载: ${model.localizedName()}", "Model downloaded: ${model.localizedName()}")
                                                 } else {
                                                     NeoL10n.t(context, "模型下载失败，请检查网络", "Model download failed; check network")
                                                 }
@@ -289,7 +289,7 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         scope.launch {
                                             modelStore.delete(model)
                                             downloadedVersion++
-                                            status = NeoL10n.t(context, "已删除模型: ${model.displayName}", "Model deleted: ${model.displayName}")
+                                            status = NeoL10n.t(context, "已删除模型: ${model.localizedName()}", "Model deleted: ${model.localizedName()}")
                                         }
                                     }) { Text(L("删除离线模型", "Delete offline model")) }
                                 }
