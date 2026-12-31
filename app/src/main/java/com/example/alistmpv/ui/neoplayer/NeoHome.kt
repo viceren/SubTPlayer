@@ -400,8 +400,8 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                 searchOpen = !searchOpen
                 if (!searchOpen) query = ""
             }
-            NeoTopIcon(Icons.Filled.ViewAgenda, "${L("排序", "排序", "Sort", "Sortieren")}：${sortMode.label}") { showSort = true }
-            NeoTopIcon(Icons.Filled.Settings, L("设置", "設定", "Settings", "Einstellungen"), onClick = onOpenSettings)
+            NeoTopIcon(Icons.Filled.ViewAgenda, "${L("排序", "排序", "Sort", "Sortieren", "並べ替え", "Trier", "Ordenar")}：${sortMode.label}") { showSort = true }
+            NeoTopIcon(Icons.Filled.Settings, L("设置", "設定", "Settings", "Einstellungen", "設定", "Paramètres", "Ajustes"), onClick = onOpenSettings)
         }
         if (searchOpen && openFolder == null) {
             // 对齐原版 NeoPlayer：搜索模式用整行圆角胶囊搜索栏替换标题栏
