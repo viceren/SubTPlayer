@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
@@ -177,6 +178,7 @@ fun PlayerSubtitleDialog(
     onCycleRealtime: () -> Unit = {},
     onCycleTarget: () -> Unit = {},
     onToggleRealtimeAsr: () -> Unit = {},
+    onExportRealtimeAsr: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val subs = tracks.filter { it.type == "sub" }
@@ -215,6 +217,9 @@ fun PlayerSubtitleDialog(
                         if (realtimeAsr) L("实时 ASR：开", "Live ASR: on") else L("实时 ASR：关", "Live ASR: off"),
                         Modifier.weight(1f)
                     ) { onToggleRealtimeAsr() }
+                    if (realtimeAsr && onExportRealtimeAsr != null) {
+                        ActionChip(Icons.Filled.Save, L("导出 ASR 字幕", "Export ASR"), Modifier.weight(1f)) { onExportRealtimeAsr() }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(

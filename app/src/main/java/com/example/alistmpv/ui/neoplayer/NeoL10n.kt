@@ -3,6 +3,7 @@ package com.example.alistmpv.ui.neoplayer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.example.alistmpv.prefs.AppLocale
+import com.example.alistmpv.prefs.AppText
 import java.util.Locale
 
 /**
@@ -44,32 +45,32 @@ object NeoL10n {
         }
     }
 
-    fun t(context: android.content.Context, zh: String, en: String): String =
-        when (script(context)) {
-            Script.SIMPLIFIED -> zh
-            Script.TRADITIONAL -> zh
-            else -> en
+    fun t(context: android.content.Context, zh: String, en: String): String {
+        val s = script(context)
+        return when (s) {
+            Script.SIMPLIFIED, Script.TRADITIONAL -> zh
+            else -> AppText.lookup(s.name, zh) ?: en
         }
+    }
 
-    fun t(context: android.content.Context, zh: String, tw: String, en: String): String =
-        when (script(context)) {
+    fun t(context: android.content.Context, zh: String, tw: String, en: String): String {
+        val s = script(context)
+        return when (s) {
+            Script.SIMPLIFIED -> zh
             Script.TRADITIONAL -> tw
-            Script.ENGLISH -> en
-            Script.GERMAN -> en
-            Script.JAPANESE -> en
-            Script.FRENCH -> en
-            Script.SPANISH -> en
-            Script.SIMPLIFIED -> zh
+            else -> AppText.lookup(s.name, zh) ?: en
         }
+    }
 
-    fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String): String =
-        when (script(context)) {
+    fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String): String {
+        val s = script(context)
+        return when (s) {
+            Script.SIMPLIFIED -> zh
             Script.TRADITIONAL -> tw
             Script.GERMAN -> de
-            Script.ENGLISH -> en
-            Script.SIMPLIFIED -> zh
-            Script.JAPANESE, Script.FRENCH, Script.SPANISH -> en
+            else -> AppText.lookup(s.name, zh) ?: en
         }
+    }
 
     fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String, ja: String, fr: String, es: String): String =
         when (script(context)) {

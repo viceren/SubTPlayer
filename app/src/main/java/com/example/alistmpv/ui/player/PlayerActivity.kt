@@ -561,7 +561,27 @@ class PlayerActivity : ComponentActivity() {
                 var liveSubText by remember { mutableStateOf("") }
                 var liveTranslation by remember { mutableStateOf("") }
                 var realtimeAsrText by remember { mutableStateOf("") }
+                var realtimeAsrTranslation by remember { mutableStateOf("") }
+                var realtimeAsrWindow by remember { mutableStateOf("") }
+                var asrSessionRef by remember { mutableStateOf<com.example.alistmpv.repository.ai.RealtimeAsrSession?>(null) }
                 val liveTranslationCache = remember { com.example.alistmpv.repository.ai.SubtitleTranslationCache() }
+                val exportAsrLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/x-subrip")
+                ) { uri ->
+                    if (uri != null) {
+                        val srt = runCatching { asrSessionRef?.buildSrt().orEmpty() }.getOrDefault("")
+                        if (srt.isBlank()) {
+                            toast = NeoL10n.t(context, "暂无可导出的实时 ASR 字幕", "No realtime ASR subtitles to export")
+                        } else {
+                            runCatching {
+                                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(srt) }
+                                toast = NeoL10n.t(context, "已导出实时 ASR 字幕", "Realtime ASR subtitles exported")
+                            }.onFailure {
+                                toast = NeoL10n.t(context, "导出实时 ASR 字幕失败", "Failed to export realtime ASR subtitles")
+                            }
+                        }
+                    }
+                }
                 var clipRunning by remember { mutableStateOf(false) }
                 var clipStartText by remember { mutableStateOf("") }
                 var clipResText by remember { mutableStateOf("") }
@@ -629,6 +649,9 @@ class PlayerActivity : ComponentActivity() {
                 // 播放器内实时 ASR：滑动窗口离线识别媒体音轨（对齐原版窗口识别方式）
                 LaunchedEffect(realtimeAsrOn, curPath) {
                     realtimeAsrText = ""
+                    realtimeAsrTranslation = ""
+                    realtimeAsrWindow = ""
+                    asrSessionRef = null
                     if (!realtimeAsrOn || curPath.isBlank()) return@LaunchedEffect
                     val modelId = com.example.alistmpv.repository.ai.RealtimeAsrSupport.firstDownloadedModelId(context)
                     if (modelId == null) {
@@ -638,8 +661,10 @@ class PlayerActivity : ComponentActivity() {
                     }
                     val uri = if (curPath.startsWith("content://")) android.net.Uri.parse(curPath) else android.net.Uri.fromFile(File(curPath))
                     val session = com.example.alistmpv.repository.ai.RealtimeAsrSession(context, modelId, uri)
+                    asrSessionRef = session
                     val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { session.prepare() }
                     if (!ok) {
+                        asrSessionRef = null
                         toast = NeoL10n.t(context, "实时 ASR 准备失败（仅支持本地音视频文件）", "Realtime ASR prepare failed (local media files only)")
                         scope.launch { subtitlePreferences.setRealtimeAsrEnabled(false) }
                         return@LaunchedEffect
@@ -649,11 +674,39 @@ class PlayerActivity : ComponentActivity() {
                             val snap = withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 session.recognizeAt((timePos * 1000).toLong())
                             }
-                            if (snap != null && snap.text.isNotBlank()) realtimeAsrText = snap.text
+                            if (snap != null) {
+                                realtimeAsrWindow = "${formatClock(snap.windowStartMs / 1000.0)} - ${formatClock(snap.windowEndMs / 1000.0)}"
+                                if (snap.text.isNotBlank()) realtimeAsrText = snap.text
+                            }
                             delay(300)
                         }
                     } finally {
+                        asrSessionRef = null
                         session.close()
+                    }
+                }
+                // 实时 ASR 译文（译文/双语模式下复用同一目标语言与翻译缓存）
+                LaunchedEffect(realtimeAsrText, realtimeModeKey, realtimeTarget) {
+                    val clean = com.example.alistmpv.repository.ai.RealtimeSubtitle.normalize(realtimeAsrText)
+                    if (realtimeMode == com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF || clean.isEmpty()) {
+                        realtimeAsrTranslation = ""
+                        return@LaunchedEffect
+                    }
+                    liveTranslationCache.get(clean)?.let { realtimeAsrTranslation = it; return@LaunchedEffect }
+                    realtimeAsrTranslation = ""
+                    val offline = com.example.alistmpv.repository.ai.TranslationEngine.translateOffline(context, clean, realtimeTarget)
+                    var translated = (offline as? com.example.alistmpv.repository.ai.TranslationOutcome.Ok)?.text.orEmpty()
+                    if (translated.isBlank() && aiApiKey.isNotBlank()) {
+                        val ep = com.example.alistmpv.repository.ai.AiSubtitleGenerator.endpointFor(aiEndpoint, "/chat/completions")
+                        val cloud = com.example.alistmpv.repository.ai.TranslationEngine.translateCloud(
+                            com.example.alistmpv.repository.ai.TranslateProvider.OPENAI_COMPAT,
+                            clean, realtimeTarget, aiApiKey.trim(), ep
+                        )
+                        translated = (cloud as? com.example.alistmpv.repository.ai.TranslationOutcome.Ok)?.text.orEmpty()
+                    }
+                    if (translated.isNotBlank()) {
+                        liveTranslationCache.put(clean, translated)
+                        realtimeAsrTranslation = translated
                     }
                 }
 
@@ -927,7 +980,9 @@ class PlayerActivity : ComponentActivity() {
                     val liveOverlayText = when {
                         realtimeMode != com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF && liveSubText.isNotBlank() ->
                             com.example.alistmpv.repository.ai.RealtimeSubtitle.format(realtimeMode, liveSubText, liveTranslation)
-                        realtimeAsrOn && realtimeAsrText.isNotBlank() -> realtimeAsrText
+                        realtimeAsrOn && realtimeAsrText.isNotBlank() ->
+                            if (realtimeMode == com.example.alistmpv.repository.ai.RealtimeSubtitle.Mode.OFF) realtimeAsrText
+                            else com.example.alistmpv.repository.ai.RealtimeSubtitle.format(realtimeMode, realtimeAsrText, realtimeAsrTranslation)
                         else -> ""
                     }
                     if (!pipMode && liveOverlayText.isNotBlank()) {
@@ -935,16 +990,26 @@ class PlayerActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize().padding(bottom = 96.dp, start = 24.dp, end = 24.dp),
                             contentAlignment = Alignment.BottomCenter
                         ) {
-                            Text(
-                                text = liveOverlayText,
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x99000000))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = liveOverlayText,
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0x99000000))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                                if (realtimeAsrOn && realtimeAsrWindow.isNotBlank()) {
+                                    Text(
+                                        text = L("实时 ASR · $realtimeAsrWindow", "Live ASR · $realtimeAsrWindow"),
+                                        color = Color(0xFFD0D6E8),
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1591,6 +1656,7 @@ class PlayerActivity : ComponentActivity() {
                             realtimeMode = realtimeModeKey,
                             realtimeTarget = realtimeTarget,
                             realtimeAsr = realtimeAsrOn,
+                            onExportRealtimeAsr = { exportAsrLauncher.launch("subplayer-realtime-asr.srt") },
                             onSelect = { t ->
                                 view?.setSubtitleTrack(t.id)
                                 tracks = view?.trackList().orEmpty().filter { it.type == "sub" }
