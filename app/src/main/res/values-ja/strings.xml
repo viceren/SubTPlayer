@@ -52,7 +52,7 @@
 
     <string name="language_follow_system">システムに従う</string>
     <string name="language_chinese">簡体字中国語</string>
-    <string name="language_note">選択後すぐ反映されます（画面再起動）。システム / 中国語 / 英語 / ドイツ語 / フランス語 / スペイン語 / 日本語は訳文あり。「一部」の言語はロケールのみ切り替わります。</string>
+    <string name="language_note">選択後すぐ反映されます（画面再起動）。全 27 言語にリソース訳文があり、その他のページは順次移行中です。</string>
     <string name="language_applied">言語を切り替えました</string>
 
     <string name="pro_hero_subtitle">一度の購入で全機能を解除</string>

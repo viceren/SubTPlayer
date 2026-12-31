@@ -52,7 +52,7 @@
 
     <string name="language_follow_system">System folgen</string>
     <string name="language_chinese">Vereinfachtes Chinesisch</string>
-    <string name="language_note">Wird sofort wirksam (Oberfläche neu starten). System / Chinesisch / Englisch / Deutsch sind übersetzt; mit „Teilweise“ markierte Sprachen ändern nur das Gebietsschema.</string>
+    <string name="language_note">Wird sofort wirksam (Oberfläche neu starten). Alle 27 Sprachen haben Ressourcenübersetzungen; weitere Seiten werden schrittweise umgestellt.</string>
     <string name="language_applied">Sprache geändert</string>
 
     <string name="pro_hero_subtitle">Einmaliger Kauf schaltet alle Funktionen frei</string>

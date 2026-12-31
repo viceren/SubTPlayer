@@ -22,7 +22,9 @@ class AppLocaleOptionsTest {
     }
 
     @Test
-    fun translatedFlagOnlyForImplementedLocales() {
+    fun allTwentySevenLocalesAreTranslated() {
+        assertEquals(27, AppLocaleOptions.ALL.size)
+        assertTrue(AppLocaleOptions.ALL.all { it.translated })
         assertTrue(AppLocaleOptions.isTranslated(""))
         assertTrue(AppLocaleOptions.isTranslated("zh-CN"))
         assertTrue(AppLocaleOptions.isTranslated("en-US"))
@@ -32,7 +34,9 @@ class AppLocaleOptionsTest {
         assertTrue(AppLocaleOptions.isTranslated("ja"))
         assertTrue(AppLocaleOptions.isTranslated("fr"))
         assertTrue(AppLocaleOptions.isTranslated("es"))
-        assertFalse(AppLocaleOptions.isTranslated("ar"))
+        assertTrue(AppLocaleOptions.isTranslated("ar"))
+        assertTrue(AppLocaleOptions.isTranslated("pt-BR"))
+        assertTrue(AppLocaleOptions.isTranslated("vi"))
         assertFalse(AppLocaleOptions.isTranslated("xx-XX"))
     }
 }

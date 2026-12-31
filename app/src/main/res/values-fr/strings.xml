@@ -52,7 +52,7 @@
 
     <string name="language_follow_system">Suivre le système</string>
     <string name="language_chinese">Chinois simplifié</string>
-    <string name="language_note">Appliqué immédiatement (redémarrage de l\'interface). Système / Chinois / Anglais / Allemand / Français / Espagnol / Japonais sont traduits ; les langues « Partiel » changent uniquement les paramètres régionaux.</string>
+    <string name="language_note">Appliqué immédiatement (redémarrage de l\'interface). Les 27 langues disposent de traductions de ressources ; les autres pages sont migrées progressivement.</string>
     <string name="language_applied">Langue modifiée</string>
 
     <string name="pro_hero_subtitle">Achat unique débloquant toutes les fonctions</string>

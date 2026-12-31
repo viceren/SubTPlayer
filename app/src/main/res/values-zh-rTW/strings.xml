@@ -52,7 +52,7 @@
 
     <string name="language_follow_system">跟隨系統</string>
     <string name="language_chinese">簡體中文</string>
-    <string name="language_note">選擇後立即生效（重啟介面）。跟隨系統 / 簡體中文 / English 已提供完整譯文，標記「部分」的語言僅切換介面區域設定，其餘文案仍為中文。</string>
+    <string name="language_note">選擇後立即生效（重啟介面）。全部 27 種語言均已提供介面資源譯文，其餘頁面文案仍在逐步遷移。</string>
     <string name="language_applied">已切換語言</string>
 
     <string name="pro_hero_subtitle">一次性購買解鎖全部功能</string>
