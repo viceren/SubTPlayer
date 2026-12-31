@@ -3,7 +3,6 @@ package com.example.alistmpv.ui.neoplayer
 import android.content.Context
 import android.os.Build
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -57,9 +56,6 @@ val NeoLightColorScheme = lightColorScheme(
 )
 
 val NeoTextFieldStyle = TextStyle(fontSize = 16.sp, color = NeoColors.textDark)
-
-@Suppress("unused")
-val NeoAppTypography = Typography()
 
 /**
  * 应用主题种子色（设置 → 外观 → 应用主题）：dynamic 跟随系统动态色，

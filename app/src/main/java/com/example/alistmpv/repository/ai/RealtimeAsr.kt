@@ -98,8 +98,6 @@ class RealtimeAsrSession(
         return Snapshot(win.startMs, win.endMs, text, allSegments.toList())
     }
 
-    fun snapshotSegments(): List<AiSubtitleGenerator.Segment> = allSegments.toList()
-
     /** 导出累计识别结果为 SRT（用于「导出实时字幕」）。 */
     fun buildSrt(): String =
         AiSubtitleGenerator.buildSrt(allSegments, allSegments.joinToString(" ") { it.text })

@@ -8,13 +8,10 @@ import com.example.alistmpv.prefs.TraditionalChinese
 import java.util.Locale
 
 /**
- * 应用内双语文案：根据 UiPreferences.appLocale（跟随系统 / zh-CN / en-US）选择中/en。
- * 设置根页已使用 values/values-en 的 stringResource，这里覆盖其余页面硬编码文案。
+ * 应用内多语言文案：按 AppLocale 选择简体、繁体、英文或核心译文表。
+ * 设置根页优先使用 strings.xml，其余 Compose 页面通过 L(...) 查表。
  */
 object NeoL10n {
-    @Volatile
-    private var cachedTag: String = ""
-
     enum class Script {
         SIMPLIFIED, TRADITIONAL, ENGLISH, GERMAN, JAPANESE, FRENCH, SPANISH,
         RUSSIAN, PORTUGUESE, ITALIAN, KOREAN, ARABIC, BENGALI, DANISH, HINDI,
@@ -25,15 +22,7 @@ object NeoL10n {
     private data class Resolved(val tag: String, val script: Script)
 
     fun tag(context: android.content.Context): String {
-        val tag = AppLocale.savedTag(context)
-        cachedTag = tag
-        return tag
-    }
-
-    fun isEnglish(context: android.content.Context): Boolean {
-        val tag = tag(context)
-        if (tag.isNotBlank()) return tag.startsWith("en")
-        return Locale.getDefault().language.startsWith("en")
+        return AppLocale.savedTag(context)
     }
 
     private fun resolve(context: android.content.Context): Resolved {

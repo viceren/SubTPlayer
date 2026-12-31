@@ -26,8 +26,8 @@ class MPVView @JvmOverloads constructor(
     interface PlayerListener {
         fun onTimePos(posSeconds: Double?) {}
         fun onDuration(durationSeconds: Double?) {}
-        fun onPauseChanged(paused: Boolean) {}
-        fun onEofReached(eof: Boolean) {}
+        fun onPauseChanged(pausedNow: Boolean) {}
+        fun onEofReached(eofNow: Boolean) {}
         fun onSubtitleText(text: String) {}
         fun onLog(text: String) {}
     }
@@ -130,8 +130,8 @@ class MPVView @JvmOverloads constructor(
         }
     }
 
-    /** 对应子类 initOptions 的默认选项（BaseMPVView 为抽象方法）。 */
-    open fun initOptions() {
+    /** 对应原版 BaseMPVView.initOptions 的默认选项。 */
+    fun initOptions() {
         if (!MPVLib.ensureLoaded()) return
         MpvOptions.baseOptions().forEach { (name, value) -> MPVLib.setOptionString(name, value) }
     }
@@ -150,11 +150,6 @@ class MPVView @JvmOverloads constructor(
         MPVLib.setOptionString("force-window", "yes")
         if (vo.isNotBlank()) MPVLib.setPropertyString("vo", vo)
         MPVLib.command(arrayOf("loadfile", path))
-    }
-
-    fun applyOptions(options: Map<String, String>) {
-        if (!MPVLib.ensureLoaded()) return
-        options.forEach { (name, value) -> MPVLib.setOptionString(name, value) }
     }
 
     fun playFile(path: String) {
@@ -201,16 +196,8 @@ class MPVView @JvmOverloads constructor(
         if (mpvCreated) MPVLib.command(arrayOf("sub-add", path, if (select) "select" else "auto"))
     }
 
-    fun removeSubtitle(id: Int) {
-        if (mpvCreated) MPVLib.command(arrayOf("sub-remove", id.toString()))
-    }
-
     fun addAudio(path: String, select: Boolean = true) {
         if (mpvCreated) MPVLib.command(arrayOf("audio-add", path, if (select) "select" else "auto"))
-    }
-
-    fun removeAudio(id: Int) {
-        if (mpvCreated) MPVLib.command(arrayOf("audio-remove", id.toString()))
     }
 
     data class ChapterInfo(val title: String, val timeSec: Double)

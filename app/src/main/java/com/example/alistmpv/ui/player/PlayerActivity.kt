@@ -48,7 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -71,7 +71,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shuffle
@@ -81,7 +81,7 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.SlowMotionVideo
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.AlertDialog
@@ -834,7 +834,6 @@ class PlayerActivity : ComponentActivity() {
                                         gpuContext = runBlocking { decoderPreferences.gpuContext.first() }.ifBlank { "android" },
                                         profile = runBlocking { decoderPreferences.profile.first() },
                                         hwdec = runBlocking { decoderPreferences.hwdec.first() },
-                                        forceYuv420p = false,
                                         tlsVerify = runBlocking { advancedPreferences.tlsVerify.first() },
                                         userAgent = runBlocking { advancedPreferences.customUserAgent.first() },
                                         cacheEnabled = cacheEnabled,
@@ -1189,7 +1188,7 @@ class PlayerActivity : ComponentActivity() {
                         val toolMap: Map<String, PlayerTool> = mapOf(
                             PlayerToolId.EPISODES.id to PlayerTool(
                                 id = PlayerToolId.EPISODES.id,
-                                icon = Icons.Filled.PlaylistPlay,
+                                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                                 label = PlayerToolId.EPISODES.label
                             ) {
                                 if (playlist.size <= 1) toast = NeoL10n.t(context, "当前仅一个视频", "Only one video in the playlist")
@@ -1551,7 +1550,7 @@ class PlayerActivity : ComponentActivity() {
                             is GestureHint.Seek -> (if (hint.deltaSeconds >= 0) Icons.Filled.FastForward else Icons.Filled.FastRewind) to
                                 "${if (hint.deltaSeconds >= 0) "+" else "-"}${"%.1f".format(Locale.US, abs(hint.deltaSeconds))}s  ${formatClock(hint.targetSeconds)}"
                             is GestureHint.Brightness -> Icons.Filled.BrightnessHigh to L("亮度 ${hint.percent}%", "Brightness ${hint.percent}%")
-                            is GestureHint.Volume -> Icons.Filled.VolumeUp to L("音量 ${hint.percent}%", "Volume ${hint.percent}%")
+                            is GestureHint.Volume -> Icons.AutoMirrored.Filled.VolumeUp to L("音量 ${hint.percent}%", "Volume ${hint.percent}%")
                             is GestureHint.Speed -> Icons.Filled.Speed to L("倍速 ${"%.1f".format(Locale.US, hint.speed)}x", "Speed ${"%.1f".format(Locale.US, hint.speed)}x")
                             is GestureHint.Zoom -> Icons.Filled.ZoomIn to L("缩放 ${hint.percent}%", "Zoom ${hint.percent}%")
                         }
@@ -2349,7 +2348,7 @@ private fun PlayerControlsOverlay(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回箭头", "Back"), tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回箭头", "Back"), tint = Color.White, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(8.dp))
             Text(
@@ -2491,11 +2490,11 @@ private fun WavySeekBar(progress: Float, modifier: Modifier = Modifier, onSeek: 
             while (x <= px) {
                 val t = x / w
                 val localAmp = amp * (0.65f + 0.35f * t)
-                val y = mid + sin(x / w * 22f * PI.toFloat()).toFloat() * localAmp
+                val y = mid + sin(x / w * 22f * PI.toFloat()) * localAmp
                 if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
                 x += step
             }
-            path.lineTo(px, mid + sin(px / w * 22f * PI.toFloat()).toFloat() * amp * (0.65f + 0.35f * frac))
+            path.lineTo(px, mid + sin(px / w * 22f * PI.toFloat()) * amp * (0.65f + 0.35f * frac))
             drawPath(path, color = accent, style = Stroke(width = stroke))
         }
         // 进度点（竖向小胶囊）

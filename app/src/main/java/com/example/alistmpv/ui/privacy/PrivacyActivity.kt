@@ -30,7 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
@@ -198,7 +198,7 @@ private fun PinGate(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             Text(L("隐私文件夹", "Private folders"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
@@ -296,7 +296,7 @@ private fun PrivacyContent(prefs: UiPreferences, onLock: () -> Unit, onExit: () 
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onExit) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             Text(L("隐私文件夹", "Private folders"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)

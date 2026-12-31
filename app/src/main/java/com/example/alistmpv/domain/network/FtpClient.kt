@@ -45,17 +45,12 @@ class FtpClient(private val connection: NetworkConnection) {
         val ftp = connect()
         return try {
             ftp.retrieveFile(remotePath, java.io.BufferedOutputStream(out).apply { flush() }).also {
-                onProgress((ftp.getSize(remotePath) as? Long ?: 0L).coerceAtLeast(0L))
+                onProgress(ftp.getSize(remotePath).toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
             }
         } finally {
             runCatching { ftp.logout() }
             ftp.disconnect()
         }
-    }
-
-    fun mkdir(path: String): Boolean {
-        val ftp = connect()
-        return try { ftp.makeDirectory(path) } finally { ftp.disconnect() }
     }
 
     private fun FTPFile.toNetworkFile(parent: String): NetworkFile = NetworkFile(

@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
@@ -134,7 +134,7 @@ class NetworkBrowserActivity : com.example.alistmpv.ui.neoplayer.NeoSubActivity(
                                     files = emptyList()
                                     status = ""
                                 }) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
                                 }
                             }
                             Column(Modifier.weight(1f)) {

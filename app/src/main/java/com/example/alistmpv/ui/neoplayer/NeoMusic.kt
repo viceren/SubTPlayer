@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -178,7 +178,7 @@ fun MusicTab(onOpenSettings: () -> Unit) {
         ) {
             NeoTitle(L("本地音乐", "Local Music"), dropdown = true, titleSize = 24.sp)
             Spacer(Modifier.weight(1f))
-            NeoTopIcon(Icons.Filled.Sort, L("排序", "Sort"))
+            NeoTopIcon(Icons.AutoMirrored.Filled.Sort, L("排序", "Sort"))
             NeoTopIcon(
                 Icons.Filled.Timer,
             if (sleepRemainingSec > 0) L("定时关闭 ${formatDurationShort(sleepRemainingSec * 1000L)}", "Sleep timer ${formatDurationShort(sleepRemainingSec * 1000L)}") else L("定时关闭", "Sleep timer")
@@ -419,22 +419,9 @@ private fun EmptyMusic(onScan: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = NeoColors.navSelected, contentColor = NeoColors.textDark),
             modifier = Modifier.height(48.dp)
         ) {
-            Icon(Icons.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
                 Text(L("扫描曲库", "Scan library"), fontSize = 13.sp)
         }
-    }
-}
-
-@Composable
-private fun PlaylistPlaceholder() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(L("还没有播放列表", "No playlists yet"), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
-        Spacer(Modifier.height(8.dp))
-        Text(L("创建的播放列表会显示在这里", "Playlists you create will appear here"), fontSize = 13.sp, color = NeoColors.textSecondary)
     }
 }

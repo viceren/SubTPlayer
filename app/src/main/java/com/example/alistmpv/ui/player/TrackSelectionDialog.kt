@@ -6,94 +6,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.example.alistmpv.player.MPVView
 import com.example.alistmpv.ui.neoplayer.L
 import java.util.Locale
-
-/** 音轨/字幕选择弹窗：音轨与字幕分开显示；字幕页可跳转在线字幕搜索。 */
-@Composable
-fun TrackSelectionDialog(
-    tracks: List<MPVView.TrackInfo>,
-    onSelect: (MPVView.TrackInfo) -> Unit,
-    onDismiss: () -> Unit,
-    title: String = "",
-    onSearchSubtitle: (() -> Unit)? = null,
-    onTranslateSubtitle: (() -> Unit)? = null
-) {
-    val shownTitle = when (title) {
-        "", "轨道选择" -> L("轨道选择", "Track selection")
-        "音轨" -> L("音轨", "Audio tracks")
-        "字幕" -> L("字幕", "Subtitles")
-        else -> title
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(shownTitle, style = MaterialTheme.typography.titleMedium)
-                if (tracks.isEmpty()) {
-                    Text(
-                        if (title == "音轨") L("无可用音轨", "No audio tracks available") else L("无可用字幕轨道", "No subtitle tracks available"),
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                    items(tracks, key = { "${it.type}-${it.id}" }) { track ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(track) }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Checkbox(checked = track.selected, onCheckedChange = { onSelect(track) })
-                            Text(
-                                text = buildString {
-                                    append(track.title.ifBlank { track.codec })
-                                    if (track.lang.isNotBlank()) append(" · ${track.lang}")
-                                    if (track.codec.isNotBlank() && track.title.isNotBlank()) append(" (${track.codec})")
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (track.selected) Color(0xFF4C6485) else Color.Unspecified
-                            )
-                        }
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (onSearchSubtitle != null || onTranslateSubtitle != null) {
-                        Row {
-                            if (onSearchSubtitle != null) {
-                                TextButton(onClick = onSearchSubtitle) { Text(L("在线字幕", "Online subtitles")) }
-                            }
-                            if (onTranslateSubtitle != null) {
-                                TextButton(onClick = onTranslateSubtitle) { Text(L("翻译字幕", "Translate subtitles")) }
-                            }
-                        }
-                    } else {
-                        TextButton(onClick = {}) { Text("") }
-                    }
-                    TextButton(onClick = onDismiss) { Text(L("关闭", "Close")) }
-                }
-            }
-        }
-    }
-}
 
 /** 倍速选择弹窗（替代原先点击循环切换）：常用档位 + 逐 0.1 调节（对齐原版速度弹窗）。 */
 @Composable

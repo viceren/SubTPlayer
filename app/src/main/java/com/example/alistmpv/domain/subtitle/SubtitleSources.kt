@@ -2,7 +2,6 @@ package com.example.alistmpv.domain.subtitle
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
@@ -46,9 +45,6 @@ class SubdlRepository(
             .apply { if (languages.isNotBlank()) addQueryParameter("languages", languages) }
             .build().toString()
 
-    fun getSubtitlesDirectory(context: android.content.Context): File =
-        File(context.filesDir, SubtitleEndpoints.SUBTITLE_DIR).apply { mkdirs() }
-
     /** 从 ZIP InputStream 中提取第一个字幕文件，文件名做清洗，避免路径穿越。 */
     fun extractSubtitleFromZip(input: InputStream, outDir: File, baseName: String): File? {
         outDir.mkdirs()
@@ -69,34 +65,4 @@ class SubdlRepository(
         return null
     }
 
-    fun downloadAndExtractSubtitle(downloadUrl: String, outDir: File, baseName: String): File? {
-        val request = Request.Builder().url(buildDownloadUrl(downloadUrl))
-        if (apiKey.isNotBlank()) request.header("Authorization", apiKey)
-        client.newCall(request.build()).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            val body = resp.body ?: return null
-            return extractSubtitleFromZip(body.byteStream(), outDir, baseName)
-        }
-    }
-
-    fun buildSearchRequest(query: String, languages: String = ""): Request =
-        Request.Builder().url(searchSubtitlesUrl(query, languages))
-            .apply { if (apiKey.isNotBlank()) header("Authorization", apiKey) }
-            .build()
-}
-
-/** OpenSubtitles / Wyzie / Xunlei 的请求构造（骨架）。 */
-object SubtitleClients {
-    fun openSubtitlesSearchUrl(base: String = SubtitleEndpoints.OPENSUBTITLES_API, query: String): String =
-        "$base/api/v1/subtitles".toHttpUrl().newBuilder()
-            .addQueryParameter("query", query)
-            .build().toString()
-
-    fun wyzieSearchUrl(query: String): String =
-        "${SubtitleEndpoints.WYZIE_BASE}/api/tmdb/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", query)
-            .build().toString()
-
-    fun xunleiSearchUrl(query: String): String =
-        "${SubtitleEndpoints.XUNLEI_API}?query=${java.net.URLEncoder.encode(query, "UTF-8")}"
 }

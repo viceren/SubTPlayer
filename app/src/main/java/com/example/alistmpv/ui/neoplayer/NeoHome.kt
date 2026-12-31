@@ -42,7 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -424,7 +424,7 @@ fun VideosTab(onOpenSettings: () -> Unit) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { query = ""; searchOpen = false }) {
-                            Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.iconTint)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.iconTint)
                         }
                         Spacer(Modifier.width(4.dp))
                         androidx.compose.foundation.text.BasicTextField(
@@ -798,7 +798,7 @@ private fun FolderDetail(folder: NeoFolder, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.iconTint)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.iconTint)
             }
             Text(folder.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NeoColors.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
@@ -1070,7 +1070,7 @@ fun LibraryTab() {
                     val uid = auth.user?.id ?: error(NeoL10n.t(context, "服务器未返回用户 ID", "Server did not return user ID"))
                     token = tok
                     userId = uid
-                    connectedName = auth.user?.name ?: username
+                    connectedName = auth.user.name ?: username
                     views = client.jellyfinViews(base, tok, uid)
                     libPrefs.save(base, kind.pref, username.trim(), tok, uid)
                 } else if (kind == LibraryKind.FEINIU) {
@@ -1364,7 +1364,7 @@ fun LibraryTab() {
             ) {
                 if (currentView != null) {
                     IconButton(onClick = { currentView = null; items = emptyList(); status = "" }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = L("返回媒体库列表", "Back to libraries"), tint = NeoColors.title)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回媒体库列表", "Back to libraries"), tint = NeoColors.title)
                     }
                 }
                 NeoTitle(currentView?.name ?: L("媒体库", "Library"))

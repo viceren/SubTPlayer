@@ -118,8 +118,6 @@ interface DanmakuMatchCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: DanmakuMatchCacheEntity): Long
 
-    @Query("DELETE FROM danmaku_match_cache WHERE updatedAt < :before")
-    suspend fun deleteOlderThan(before: Long)
 }
 
 @Dao
@@ -276,7 +274,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "alistmpv.db")
                 .addMigrations(MIGRATION_2_3)
-                .fallbackToDestructiveMigration()
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
 }

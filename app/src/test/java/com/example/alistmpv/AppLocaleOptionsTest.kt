@@ -2,7 +2,6 @@ package com.example.alistmpv
 
 import com.example.alistmpv.prefs.AppLocaleOptions
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,21 +21,9 @@ class AppLocaleOptionsTest {
     }
 
     @Test
-    fun allTwentySevenLocalesAreTranslated() {
+    fun allTwentySevenLocalesAreDistinct() {
         assertEquals(27, AppLocaleOptions.ALL.size)
-        assertTrue(AppLocaleOptions.ALL.all { it.translated })
-        assertTrue(AppLocaleOptions.isTranslated(""))
-        assertTrue(AppLocaleOptions.isTranslated("zh-CN"))
-        assertTrue(AppLocaleOptions.isTranslated("en-US"))
-        assertTrue(AppLocaleOptions.isTranslated("zh-TW"))
-        assertTrue(AppLocaleOptions.isTranslated("zh-HK"))
-        assertTrue(AppLocaleOptions.isTranslated("de"))
-        assertTrue(AppLocaleOptions.isTranslated("ja"))
-        assertTrue(AppLocaleOptions.isTranslated("fr"))
-        assertTrue(AppLocaleOptions.isTranslated("es"))
-        assertTrue(AppLocaleOptions.isTranslated("ar"))
-        assertTrue(AppLocaleOptions.isTranslated("pt-BR"))
-        assertTrue(AppLocaleOptions.isTranslated("vi"))
-        assertFalse(AppLocaleOptions.isTranslated("xx-XX"))
+        assertEquals(27, AppLocaleOptions.ALL.map { it.tag }.toSet().size)
+        assertEquals("vi", AppLocaleOptions.ALL.last().tag)
     }
 }

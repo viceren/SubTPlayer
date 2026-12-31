@@ -37,8 +37,6 @@ object AppLog {
         }
     }
 
-    fun appendLine(raw: String) = append("App", raw)
-
     fun snapshot(): String = synchronized(lock) { lines.joinToString("\n") }
 
     fun clear() = synchronized(lock) { lines.clear() }

@@ -43,9 +43,6 @@ object AnimeEpisodeParser {
     fun cleanTitle(raw: String): String =
         bracketRegex.replace(raw, " ").replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim()
 
-    fun normalizeTitle(title: String): String =
-        cleanTitle(title).lowercase(Locale.ROOT).replace(Regex("""\s+"""), " ")
-
     fun isPossibleTitle(s: String): Boolean {
         val t = s.trim()
         if (t.length < 2) return false

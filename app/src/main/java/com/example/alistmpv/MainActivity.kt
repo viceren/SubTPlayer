@@ -26,7 +26,6 @@ import org.koin.core.context.GlobalContext
 
 /**
  * 主界面：对应原版 NeoPlayer 的 MainActivity —— 左侧导航栏（视频/音乐/网络/媒体库/我的）+ 各一级页。
- * 旧版调试控制台入口已迁移到「设置 → 高级（复刻版）」。
  */
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {

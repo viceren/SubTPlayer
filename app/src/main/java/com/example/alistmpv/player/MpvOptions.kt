@@ -10,7 +10,6 @@ data class MpvConfig(
     val gpuContext: String = "android",
     val profile: String = "fast",
     val hwdec: String = "mediacodec",
-    val forceYuv420p: Boolean = false,
     val tlsVerify: Boolean = true,
     val userAgent: String = MpvOptions.DEFAULT_USER_AGENT,
     val cacheEnabled: Boolean = false,
@@ -38,10 +37,7 @@ data class MpvConfig(
     val audioDelayMs: Long = 0L,
     val audioPitchCorrection: Boolean = true,
     val volumeMax: Int = 100,
-    val audioNormalizeDownmix: Boolean = false,
     val dynaudnorm: Boolean = false,
-    val audioSpdif: String = "",
-    val autosync: Boolean = false,
     val extra: Map<String, String> = emptyMap()
 )
 
@@ -100,7 +96,6 @@ object MpvOptions {
         }
         o["hwdec-codecs"] = "all"
         o["vd-lavc-dr"] = "auto"
-        if (config.forceYuv420p) o["vf"] = "format=yuv420p"
         o["msg-level"] = if (config.verboseLogging) "all=v" else "all=warn"
         o["keep-open"] = "yes"
         o["input-default-bindings"] = "yes"
@@ -192,13 +187,12 @@ object MpvOptions {
         o["alang"] = ""
         o["audio-display"] = "embedded-first"
         o["audio-delay"] = (config.audioDelayMs / 1000.0).toString()
-        o["autosync"] = if (config.autosync) "30" else "0"
+        o["autosync"] = "0"
         o["audio-pitch-correction"] = if (config.audioPitchCorrection) "yes" else "no"
         o["volume-max"] = (config.volumeMax + 100).toString()
-        o["audio-normalize-downmix"] = if (config.audioNormalizeDownmix) "yes" else "no"
+        o["audio-normalize-downmix"] = "no"
         o["audio-set-media-role"] = "yes"
         if (config.dynaudnorm) o["af"] = "dynaudnorm"
-        if (config.audioSpdif.isNotBlank()) o["audio-spdif"] = config.audioSpdif
 
         config.extra.forEach { (k, v) -> o[k] = v }
         return o

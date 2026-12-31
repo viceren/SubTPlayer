@@ -3,8 +3,8 @@ package com.example.alistmpv.prefs
 import java.util.Locale
 
 /**
- * 无 Context 场景（domain / repository / service）的中英文案选择，跟随应用内语言设置。
- * 语言标签由 [AppLocale.wrap] 在 Activity 创建时写入；未写入时回退系统语言。
+ * 无 Context 场景（domain / repository / service）的多语言文案查表。
+ * 语言标签由 [AppLocale.wrap] 写入；未命中核心表时回退英文。
  */
 object AppText {
     @Volatile
@@ -707,8 +707,6 @@ object AppText {
             effective.startsWith("zh-hant") || effective.contains("-tw") ||
             effective.contains("-hk") || effective.contains("-hant")
     }
-
-    fun isChinese(): Boolean = effectiveTag().startsWith("zh")
 
     /** 按 NeoL10n.Script 名称查找核心译文；无译文返回 null。 */
     fun lookup(scriptName: String, zh: String): String? = when (scriptName) {

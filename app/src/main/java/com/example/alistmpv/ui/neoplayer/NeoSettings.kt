@@ -23,13 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
@@ -412,7 +412,7 @@ private fun SettingsRoot(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.settings_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = NeoColors.title)
@@ -795,7 +795,7 @@ private fun SettingsSub(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = L("返回", "Back"), tint = NeoColors.title)
             }
             Spacer(Modifier.width(6.dp))
             val headerText = when (title) {
@@ -856,13 +856,9 @@ private fun SettingsSub(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 scope.launch {
                                     uiPrefs.setAppLocale(value)
-                                    onMessage(
-                                        if (option.translated) context.getString(R.string.language_applied)
-                                        else NeoL10n.t(context, "$label：界面语言已切换，完整译文待补充", "$label: UI language switched; full translation pending")
-                                    )
-                                    (context as? Activity)?.window?.decorView?.post {
-                                        (context as? Activity)?.recreate()
-                                    }
+                                    onMessage(context.getString(R.string.language_applied))
+                                    val activity = context as? Activity
+                                    activity?.window?.decorView?.post { activity.recreate() }
                                 }
                             }.padding(vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -875,10 +871,6 @@ private fun SettingsSub(
                                 modifier = Modifier.weight(1f)
                             )
                             if (tag == value) Text("✓", fontSize = 15.sp, color = NeoColors.title)
-                            if (!option.translated) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(L("部分", "Partial"), fontSize = 10.sp, color = NeoColors.textSecondary)
-                            }
                         }
                     }
                 }
@@ -1134,10 +1126,10 @@ private fun SettingsSub(
                         checked = saveProgress) { scope.launch { uiPrefs.setSaveProgressOnExit(it) } }
                     NeoSettingRow(Icons.Filled.Refresh, L("续播时显示从头播放提示", "Show resume-from-start hint"), L("自动续播历史进度时，短暂显示「从头播放」快捷胶囊", "Briefly show a play-from-start chip when resuming"),
                         checked = resumeHint) { scope.launch { uiPrefs.setShowResumeFromStartHint(it) } }
-                    NeoSettingRow(Icons.Filled.ExitToApp, L("播放结束后关闭", "Close on playback end"), L("播放结束后直接退出播放器", "Exit the player when playback ends"),
+                    NeoSettingRow(Icons.AutoMirrored.Filled.ExitToApp, L("播放结束后关闭", "Close on playback end"), L("播放结束后直接退出播放器", "Exit the player when playback ends"),
                         checked = closeOnEnd) { scope.launch { uiPrefs.setCloseOnPlaybackEnd(it) } }
                     val exitPrompt by uiPrefs.exitPlaybackPrompt.collectAsState(initial = false)
-                    NeoSettingRow(Icons.Filled.HelpOutline, L("退出播放提示", "Exit playback prompt"), L("单次点击返回键直接退出", "Exit immediately on single back press"),
+                    NeoSettingRow(Icons.AutoMirrored.Filled.HelpOutline, L("退出播放提示", "Exit playback prompt"), L("单次点击返回键直接退出", "Exit immediately on single back press"),
                         checked = exitPrompt) { scope.launch { uiPrefs.setExitPlaybackPrompt(it) } }
                     NeoSettingRow(Icons.Filled.PlayArrow, L("自动播放下一个视频", "Auto-play next video"), L("当前视频结束后自动播放下一个视频", "Play the next video when the current one ends"),
                         checked = autoNext) { scope.launch { uiPrefs.setAutoPlayNext(it) } }

@@ -13,7 +13,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * WebDAV 客户端（M2）：PROPFIND 列目录，对应原版 NetworkProtocol.WEBDAV 的浏览能力。
- * SMB/FTP 留待后续；此处先提供可工作的 WebDAV 实现与可单元测试的 XML 解析。
+ * 提供目录浏览与可单元测试的 multistatus XML 解析。
  */
 class WebDavClient(
     private val client: OkHttpClient,
@@ -39,7 +39,7 @@ class WebDavClient(
         }
         client.newCall(builder.build()).execute().use { resp ->
             if (!resp.isSuccessful) error("WebDAV HTTP ${resp.code}")
-            val input = resp.body?.byteStream() ?: return emptyList()
+            val input = resp.body.byteStream()
             return parseMultistatus(input, path)
         }
     }

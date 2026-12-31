@@ -185,7 +185,6 @@ class UiPreferences(context: Context) {
     }
 
     suspend fun setPrivacyPin(pin: String) = ds.edit { it[PRIVACY_PIN_HASH] = sha256(pin) }
-    suspend fun clearPrivacyPin() = ds.edit { it.remove(PRIVACY_PIN_HASH) }
     suspend fun setPrivacyHiddenBuckets(buckets: Set<Long>) =
         ds.edit { it[PRIVACY_HIDDEN] = buckets.joinToString(",") }
 

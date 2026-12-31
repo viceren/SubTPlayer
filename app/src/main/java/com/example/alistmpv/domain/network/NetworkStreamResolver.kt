@@ -41,8 +41,4 @@ object NetworkStreamResolver {
         return proxy.localUrl
     }
 
-    fun closeAll() {
-        active.values.forEach { p -> if (p is SmbLocalProxy) runCatching { p.stop() } }
-        active.clear()
-    }
 }

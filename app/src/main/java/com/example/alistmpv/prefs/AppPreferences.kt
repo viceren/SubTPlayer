@@ -17,7 +17,7 @@ internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDat
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
-/** 镜像逆向结果中的 5 个偏好容器（thb / vm3 / jue / bo0 / re），字段语义化重建。 */
+/** 播放器 / 解码器 / 字幕 / 音频 / 弹幕 / 高级设置偏好容器。 */
 class PlayerPreferences(context: Context) {
     private val ds = context.settingsDataStore
     val speed: Flow<Float> = ds.data.map { it[SPEED] ?: 1.0f }
@@ -25,13 +25,8 @@ class PlayerPreferences(context: Context) {
     val cacheEnabled: Flow<Boolean> = ds.data.map { it[CACHE_ENABLED] ?: false }
     val cacheSizeKb: Flow<Int> = ds.data.map { it[CACHE_SIZE_KB] ?: 300 }
     val cacheSecs: Flow<String> = ds.data.map { it[CACHE_SECS] ?: "auto" }
-    val screenshotToPictures: Flow<Boolean> = ds.data.map { it[SCREENSHOT_PICTURES] ?: true }
 
     suspend fun setSpeed(v: Float) = ds.edit { it[SPEED] = v }
-    suspend fun setHrSeek(v: Boolean) = ds.edit { it[HR_SEEK] = v }
-    suspend fun setCacheEnabled(v: Boolean) = ds.edit { it[CACHE_ENABLED] = v }
-    suspend fun setCacheSizeKb(v: Int) = ds.edit { it[CACHE_SIZE_KB] = v }
-    suspend fun setCacheSecs(v: String) = ds.edit { it[CACHE_SECS] = v }
 
     companion object {
         private val SPEED = floatPreferencesKey("player_speed")
@@ -39,7 +34,6 @@ class PlayerPreferences(context: Context) {
         private val CACHE_ENABLED = booleanPreferencesKey("player_cache_enabled")
         private val CACHE_SIZE_KB = intPreferencesKey("player_cache_size_kb")
         private val CACHE_SECS = stringPreferencesKey("player_cache_secs")
-        private val SCREENSHOT_PICTURES = booleanPreferencesKey("player_screenshot_pictures")
     }
 }
 
@@ -54,15 +48,9 @@ class DecoderPreferences(context: Context) {
     /** 偏好 gpu-api（可空，交给 autodetect）。 */
     val gpuApi: Flow<String> = ds.data.map { it[GPU_API] ?: "" }
     val gpuContext: Flow<String> = ds.data.map { it[GPU_CONTEXT] ?: "" }
-    val forceYuv420p: Flow<Boolean> = ds.data.map { it[YUV420P] ?: false }
-    val tunneled: Flow<Boolean> = ds.data.map { it[TUNNELED] ?: false }
-    val gpuTiming: Flow<Boolean> = ds.data.map { it[GPU_TIMING] ?: false }
 
     suspend fun setVo(v: String) = ds.edit { it[VO] = v }
-    suspend fun setProfile(v: String) = ds.edit { it[PROFILE] = v }
     suspend fun setHwdec(v: String) = ds.edit { it[HWDEC] = v }
-    suspend fun setGpuApi(v: String) = ds.edit { it[GPU_API] = v }
-    suspend fun setGpuContext(v: String) = ds.edit { it[GPU_CONTEXT] = v }
 
     companion object {
         private val VO = stringPreferencesKey("decoder_vo")
@@ -70,9 +58,6 @@ class DecoderPreferences(context: Context) {
         private val HWDEC = stringPreferencesKey("decoder_hwdec")
         private val GPU_API = stringPreferencesKey("decoder_gpu_api")
         private val GPU_CONTEXT = stringPreferencesKey("decoder_gpu_context")
-        private val YUV420P = booleanPreferencesKey("decoder_yuv420p")
-        private val TUNNELED = booleanPreferencesKey("decoder_tunneled")
-        private val GPU_TIMING = booleanPreferencesKey("decoder_gpu_timing")
     }
 }
 
@@ -110,7 +95,6 @@ class SubtitlePreferences(context: Context) {
     /** 播放器内实时 ASR（滑动窗口离线识别媒体音轨）。 */
     val realtimeAsrEnabled: Flow<Boolean> = ds.data.map { it[REALTIME_ASR] ?: false }
 
-    suspend fun setAutoLoad(v: Boolean) = ds.edit { it[AUTO_LOAD] = v }
     suspend fun setFontSize(v: Int) = ds.edit { it[FONT_SIZE] = v }
     suspend fun setDelayMs(v: Long) = ds.edit { it[DELAY_MS] = v }
     suspend fun setSubSpeed(v: Float) = ds.edit { it[SPEED] = v }
@@ -129,7 +113,6 @@ class SubtitlePreferences(context: Context) {
     suspend fun setFontsDir(v: String) = ds.edit { it[FONTS_DIR] = v }
     suspend fun setSaveDir(v: String) = ds.edit { it[SAVE_DIR] = v }
     suspend fun setSaveToVideoDir(v: Boolean) = ds.edit { it[SAVE_TO_VIDEO_DIR] = v }
-    suspend fun setLanguages(v: String) = ds.edit { it[LANGUAGES] = v }
     suspend fun setSources(v: String) = ds.edit { it[SOURCES] = v }
     suspend fun setRealtimeMode(v: String) = ds.edit { it[REALTIME_MODE] = v }
     suspend fun setRealtimeTarget(v: String) = ds.edit { it[REALTIME_TARGET] = v }
@@ -168,23 +151,16 @@ class AudioPreferences(context: Context) {
     val delayMs: Flow<Long> = ds.data.map { it[DELAY_MS] ?: 0L }
     val pitchCorrection: Flow<Boolean> = ds.data.map { it[PITCH] ?: true }
     val volumeMax: Flow<Int> = ds.data.map { it[VOLUME_MAX] ?: 100 }
-    val normalizeDownmix: Flow<Boolean> = ds.data.map { it[NORMALIZE] ?: false }
     val dynaudnorm: Flow<Boolean> = ds.data.map { it[DYNAUDNORM] ?: false }
-    val passthrough: Flow<Boolean> = ds.data.map { it[PASSTHROUGH] ?: false }
 
     suspend fun setDelayMs(v: Long) = ds.edit { it[DELAY_MS] = v }
     suspend fun setPitchCorrection(v: Boolean) = ds.edit { it[PITCH] = v }
-    suspend fun setVolumeMax(v: Int) = ds.edit { it[VOLUME_MAX] = v }
-    suspend fun setDynaudnorm(v: Boolean) = ds.edit { it[DYNAUDNORM] = v }
-    suspend fun setPassthrough(v: Boolean) = ds.edit { it[PASSTHROUGH] = v }
 
     companion object {
         private val DELAY_MS = longPreferencesKey("audio_delay_ms")
         private val PITCH = booleanPreferencesKey("audio_pitch_correction")
         private val VOLUME_MAX = intPreferencesKey("audio_volume_max")
-        private val NORMALIZE = booleanPreferencesKey("audio_normalize_downmix")
         private val DYNAUDNORM = booleanPreferencesKey("audio_dynaudnorm")
-        private val PASSTHROUGH = booleanPreferencesKey("audio_passthrough")
     }
 }
 
@@ -230,7 +206,6 @@ class AdvancedPreferences(context: Context) {
     val enableLuaScripts: Flow<Boolean> = ds.data.map { it[ENABLE_LUA_SCRIPTS] ?: true }
     /** 通知样式：media_controls / progress_with_chapters */
     val notificationStyle: Flow<String> = ds.data.map { it[NOTIFICATION_STYLE] ?: "media_controls" }
-    val danmakuSync: Flow<Boolean> = ds.data.map { it[DANMAKU_SYNC] ?: true }
     val customUserAgent: Flow<String> = ds.data.map { it[USER_AGENT] ?: DEFAULT_USER_AGENT }
     /** dandanplay 开发者凭据（原版内置；复刻由用户自申请后填入）。 */
     val dandanplayAppId: Flow<String> = ds.data.map { it[DANDANPLAY_APP_ID] ?: "" }
@@ -263,8 +238,6 @@ class AdvancedPreferences(context: Context) {
     suspend fun setAutoStartLastPlayed(v: Boolean) = ds.edit { it[AUTO_START_LAST_PLAYED] = v }
     suspend fun setEnableLuaScripts(v: Boolean) = ds.edit { it[ENABLE_LUA_SCRIPTS] = v }
     suspend fun setNotificationStyle(v: String) = ds.edit { it[NOTIFICATION_STYLE] = v }
-    suspend fun setDanmakuSync(v: Boolean) = ds.edit { it[DANMAKU_SYNC] = v }
-    suspend fun setCustomUserAgent(v: String) = ds.edit { it[USER_AGENT] = v }
     suspend fun setDandanplayCredentials(appId: String, appSecret: String) = ds.edit {
         it[DANDANPLAY_APP_ID] = appId
         it[DANDANPLAY_APP_SECRET] = appSecret
@@ -300,7 +273,6 @@ class AdvancedPreferences(context: Context) {
         private val AUTO_START_LAST_PLAYED = booleanPreferencesKey("adv_auto_start_last_played")
         private val ENABLE_LUA_SCRIPTS = booleanPreferencesKey("adv_enable_lua_scripts")
         private val NOTIFICATION_STYLE = stringPreferencesKey("adv_notification_style")
-        private val DANMAKU_SYNC = booleanPreferencesKey("adv_danmaku_sync")
         private val USER_AGENT = stringPreferencesKey("adv_user_agent")
         private val DANDANPLAY_APP_ID = stringPreferencesKey("adv_dandanplay_app_id")
         private val DANDANPLAY_APP_SECRET = stringPreferencesKey("adv_dandanplay_app_secret")
