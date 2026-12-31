@@ -165,6 +165,7 @@ fun PlayerSubtitleDialog(
     tracks: List<MPVView.TrackInfo>,
     realtimeMode: String = "off",
     realtimeTarget: String = "中文",
+    realtimeAsr: Boolean = false,
     onSelect: (MPVView.TrackInfo) -> Unit,
     onDisable: () -> Unit,
     onAddExternal: () -> Unit,
@@ -175,6 +176,7 @@ fun PlayerSubtitleDialog(
     onOpenDelay: () -> Unit,
     onCycleRealtime: () -> Unit = {},
     onCycleTarget: () -> Unit = {},
+    onToggleRealtimeAsr: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val subs = tracks.filter { it.type == "sub" }
@@ -208,6 +210,11 @@ fun PlayerSubtitleDialog(
                     if (mode != RealtimeSubtitle.Mode.OFF) {
                         ActionChip(Icons.Filled.Language, L("目标：$realtimeTarget", "Target: $realtimeTarget"), Modifier.weight(1f)) { onCycleTarget() }
                     }
+                    ActionChip(
+                        Icons.Filled.Subtitles,
+                        if (realtimeAsr) L("实时 ASR：开", "Live ASR: on") else L("实时 ASR：关", "Live ASR: off"),
+                        Modifier.weight(1f)
+                    ) { onToggleRealtimeAsr() }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(

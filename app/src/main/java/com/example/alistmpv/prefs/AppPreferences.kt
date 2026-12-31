@@ -107,6 +107,8 @@ class SubtitlePreferences(context: Context) {
     /** 播放器内实时字幕：off / translation / bilingual。 */
     val realtimeMode: Flow<String> = ds.data.map { it[REALTIME_MODE] ?: "off" }
     val realtimeTarget: Flow<String> = ds.data.map { it[REALTIME_TARGET] ?: "中文" }
+    /** 播放器内实时 ASR（滑动窗口离线识别媒体音轨）。 */
+    val realtimeAsrEnabled: Flow<Boolean> = ds.data.map { it[REALTIME_ASR] ?: false }
 
     suspend fun setAutoLoad(v: Boolean) = ds.edit { it[AUTO_LOAD] = v }
     suspend fun setFontSize(v: Int) = ds.edit { it[FONT_SIZE] = v }
@@ -131,6 +133,7 @@ class SubtitlePreferences(context: Context) {
     suspend fun setSources(v: String) = ds.edit { it[SOURCES] = v }
     suspend fun setRealtimeMode(v: String) = ds.edit { it[REALTIME_MODE] = v }
     suspend fun setRealtimeTarget(v: String) = ds.edit { it[REALTIME_TARGET] = v }
+    suspend fun setRealtimeAsrEnabled(v: Boolean) = ds.edit { it[REALTIME_ASR] = v }
 
     companion object {
         private val AUTO_LOAD = booleanPreferencesKey("sub_auto_load")
@@ -156,6 +159,7 @@ class SubtitlePreferences(context: Context) {
         private val SOURCES = stringPreferencesKey("sub_sources")
         private val REALTIME_MODE = stringPreferencesKey("sub_realtime_mode")
         private val REALTIME_TARGET = stringPreferencesKey("sub_realtime_target")
+        private val REALTIME_ASR = booleanPreferencesKey("sub_realtime_asr")
     }
 }
 
