@@ -37,7 +37,8 @@ object AppText {
         "标题 A → Z" to "Titel A → Z", "标题 Z → A" to "Titel Z → A", "日期（最新）" to "Datum (neueste)",
         "大小（最大）" to "Größe (größte)", "视频数量最多" to "Meiste Videos", "最近添加" to "Kürzlich hinzugefügt",
         "编辑 mpv.conf" to "mpv.conf bearbeiten", "编辑 input.conf" to "input.conf bearbeiten",
-        "移除" to "Entfernen", "创建" to "Erstellen", "继续" to "Fortsetzen", "删除歌单" to "Wiedergabeliste löschen"
+        "移除" to "Entfernen", "创建" to "Erstellen", "继续" to "Fortsetzen", "删除歌单" to "Wiedergabeliste löschen",
+        "请先在「AI 字幕与翻译」中下载离线 ASR 模型" to "Bitte zuerst ein Offline-ASR-Modell in \"KI-Untertitel & Übersetzung\" herunterladen"
     )
     private val JAPANESE = mapOf(
         "关闭" to "閉じる", "取消" to "キャンセル", "返回" to "戻る", "重置" to "リセット",
@@ -64,7 +65,8 @@ object AppText {
         "标题 A → Z" to "タイトル A → Z", "标题 Z → A" to "タイトル Z → A", "日期（最新）" to "日付（新しい順）",
         "大小（最大）" to "サイズ（大きい順）", "视频数量最多" to "動画数が多い順", "最近添加" to "最近追加",
         "编辑 mpv.conf" to "mpv.confを編集", "编辑 input.conf" to "input.confを編集",
-        "移除" to "削除", "创建" to "作成", "继续" to "再開", "删除歌单" to "プレイリストを削除"
+        "移除" to "削除", "创建" to "作成", "继续" to "再開", "删除歌单" to "プレイリストを削除",
+        "请先在「AI 字幕与翻译」中下载离线 ASR 模型" to "まず「AI字幕と翻訳」でオフラインASRモデルをダウンロードしてください"
     )
     private val FRENCH = mapOf(
         "关闭" to "Fermer", "取消" to "Annuler", "返回" to "Retour", "重置" to "Réinitialiser",
@@ -91,7 +93,8 @@ object AppText {
         "标题 A → Z" to "Titre A → Z", "标题 Z → A" to "Titre Z → A", "日期（最新）" to "Date (récent)",
         "大小（最大）" to "Taille (max)", "视频数量最多" to "Plus de vidéos", "最近添加" to "Ajouté récemment",
         "编辑 mpv.conf" to "Modifier mpv.conf", "编辑 input.conf" to "Modifier input.conf",
-        "移除" to "Retirer", "创建" to "Créer", "继续" to "Reprendre", "删除歌单" to "Supprimer la liste"
+        "移除" to "Retirer", "创建" to "Créer", "继续" to "Reprendre", "删除歌单" to "Supprimer la liste",
+        "请先在「AI 字幕与翻译」中下载离线 ASR 模型" to "Téléchargez d'abord un modèle ASR hors ligne dans \"Sous-titres IA et traduction\""
     )
     private val SPANISH = mapOf(
         "关闭" to "Cerrar", "取消" to "Cancelar", "返回" to "Volver", "重置" to "Restablecer",
@@ -118,7 +121,8 @@ object AppText {
         "标题 A → Z" to "Título A → Z", "标题 Z → A" to "Título Z → A", "日期（最新）" to "Fecha (reciente)",
         "大小（最大）" to "Tamaño (mayor)", "视频数量最多" to "Más vídeos", "最近添加" to "Añadido recientemente",
         "编辑 mpv.conf" to "Editar mpv.conf", "编辑 input.conf" to "Editar input.conf",
-        "移除" to "Quitar", "创建" to "Crear", "继续" to "Reanudar", "删除歌单" to "Eliminar lista"
+        "移除" to "Quitar", "创建" to "Crear", "继续" to "Reanudar", "删除歌单" to "Eliminar lista",
+        "请先在「AI 字幕与翻译」中下载离线 ASR 模型" to "Descarga primero un modelo ASR sin conexión en \"Subtítulos IA y traducción\""
     )
 
     fun update(tag: String) {
