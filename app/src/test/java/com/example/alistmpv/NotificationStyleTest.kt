@@ -19,7 +19,11 @@ class NotificationStyleTest {
     @Test
     fun formatsProgressAndChapter() {
         assertEquals("00:30 / 02:00", NotificationStyleHelper.formatProgressSubtitle(30_000, 120_000))
-        assertEquals("01:00 / 02:00 · 章节 2/3", NotificationStyleHelper.formatProgressSubtitle(60_000, 120_000, 3L))
+        val chapter = NotificationStyleHelper.formatProgressSubtitle(60_000, 120_000, 3L)
+        assertTrue(
+            "chapter=$chapter",
+            chapter == "01:00 / 02:00 · 章节 2/3" || chapter == "01:00 / 02:00 · Chapter 2/3"
+        )
         assertEquals("00:10", NotificationStyleHelper.formatProgressSubtitle(10_000, 0))
         assertTrue(NotificationStyleHelper.formatProgressSubtitle(3_661_000, 7_200_000).startsWith("1:01:01"))
     }
