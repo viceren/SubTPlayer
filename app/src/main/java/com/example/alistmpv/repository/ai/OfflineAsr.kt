@@ -107,19 +107,19 @@ object OfflineAsrCatalog {
             displayName = "NeMo FastConformer (欧美)",
             displayNameEn = "NeMo FastConformer (EU)",
             engineType = "nemo_transducer",
-            approxSizeMb = 132,
+            approxSizeMb = 485,
             coverage = "英 / 法 / 德 / 西 / 意 / 俄 / 乌 / 波 等 10 语",
             coverageEn = "10 languages incl. English / French / German / Spanish / Italian / Russian / Ukrainian / Polish",
             description = "NVIDIA 出品欧美多语种轻量主力，极速推理且在电影背景音乐段零幻觉，适合欧美剧集",
             descriptionEn = "NVIDIA lightweight multilingual model; fast and hallucination-free on music-heavy scenes",
-            mainFile = "encoder.int8.onnx",
+            mainFile = "encoder.onnx",
             files = listOf(
-                f("tokens.txt", 10_240L),
-                f("joiner.int8.onnx", 1_500_000L),
-                f("decoder.int8.onnx", 3_500_000L),
-                f("encoder.int8.onnx", 115_000_000L)
+                f("tokens.txt", 24_057L),
+                f("joiner.onnx", 9_522_338L),
+                f("decoder.onnx", 19_685_246L),
+                f("encoder.onnx", 456_051_081L)
             ),
-            hfRepo = "csukuangfj/sherpa-onnx-nemo-fast-conformer-transducer-be-de-en-es-fr-hr-it-pl-ru-uk-20k-int8"
+            hfRepo = "csukuangfj/sherpa-onnx-nemo-fast-conformer-transducer-be-de-en-es-fr-hr-it-pl-ru-uk-20k"
         ),
         OfflineAsrModel(
             id = "moonshine-tiny-en",
@@ -410,8 +410,12 @@ object OfflineAsrEngine {
             "transducer", "nemo_transducer" -> OfflineModelConfig(
                 transducer = OfflineTransducerModelConfig(
                     encoder = path(model.mainFile),
-                    decoder = path("decoder.int8.onnx"),
-                    joiner = path("joiner.int8.onnx")
+                    decoder = path(
+                        if (model.mainFile.endsWith(".int8.onnx")) "decoder.int8.onnx" else "decoder.onnx"
+                    ),
+                    joiner = path(
+                        if (model.mainFile.endsWith(".int8.onnx")) "joiner.int8.onnx" else "joiner.onnx"
+                    )
                 ),
                 numThreads = threads,
                 debug = false,
