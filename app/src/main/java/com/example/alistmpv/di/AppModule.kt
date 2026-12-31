@@ -7,6 +7,7 @@ import com.example.alistmpv.domain.danmu.DanmakuServerRepository
 import com.example.alistmpv.domain.danmu.DanmakuServerRepositoryImpl
 import com.example.alistmpv.domain.danmu.DandanplayClient
 import com.example.alistmpv.domain.library.LibraryClient
+import com.example.alistmpv.domain.library.FeiniuClient
 import com.example.alistmpv.domain.network.NetworkRepository
 import com.example.alistmpv.domain.subtitle.OnlineSubtitleRepository
 import com.example.alistmpv.domain.subtitle.SubdlRepository
@@ -32,6 +33,7 @@ val appModule = module {
     single { UiPreferences(androidContext()) }
     single { LibraryPreferences(androidContext()) }
     single { LibraryClient(get()) }
+    single { FeiniuClient(get()) }
 
     single { DandanplayClient.defaultHttpClient() }
 

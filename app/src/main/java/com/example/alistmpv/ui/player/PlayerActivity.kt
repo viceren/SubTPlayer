@@ -346,6 +346,7 @@ class PlayerActivity : ComponentActivity() {
         val initialIndex = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, maxOf(0, playlist.size - 1))
         val localDanmakuUri = intent.getStringExtra(EXTRA_DANMAKU_URI)
         val danmakuOnly = intent.getBooleanExtra("danmaku_only", false)
+        val httpHeadersExtra = intent.getStringArrayListExtra(EXTRA_HTTP_HEADERS).orEmpty()
 
         setContent {
             com.example.alistmpv.ui.neoplayer.NeoAdaptiveDensityHost {
@@ -788,6 +789,11 @@ class PlayerActivity : ComponentActivity() {
                                         }
                                     }
                                     val options = MpvOptions.build(config)
+                                    if (httpHeadersExtra.isNotEmpty()) {
+                                        options["http-header-fields"] = httpHeadersExtra.joinToString(",") {
+                                            it.replace(",", "\\,")
+                                        }
+                                    }
                                     // factory 只执行一次，collectAsState 首帧还是 initial 值，这里同步读取持久化偏好
                                     val anime4kNow = runBlocking { advancedPreferences.enableAnime4k.first() }
                                     val hdrNow = !anime4kNow && runBlocking { advancedPreferences.enableHdrToys.first() }
@@ -1807,6 +1813,7 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_DANMAKU_URI = "danmaku_uri"
         const val EXTRA_PLAYLIST = "playlist"
         const val EXTRA_INDEX = "playlist_index"
+        const val EXTRA_HTTP_HEADERS = "http_headers"
         @Volatile
         private var lastSavedBrightness: Float = -1f
 
@@ -1817,11 +1824,17 @@ class PlayerActivity : ComponentActivity() {
         }
 
         /** 带播放列表（文件夹内多个视频 + 起始序号）打开播放器。 */
-        fun startPlaylist(context: Context, paths: ArrayList<String>, index: Int) {
+        fun startPlaylist(
+            context: Context,
+            paths: ArrayList<String>,
+            index: Int,
+            headers: ArrayList<String> = arrayListOf()
+        ) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putStringArrayListExtra(EXTRA_PLAYLIST, paths)
                 .putExtra(EXTRA_INDEX, index)
                 .putExtra(EXTRA_PATH, paths.getOrNull(index).orEmpty())
+            if (headers.isNotEmpty()) intent.putStringArrayListExtra(EXTRA_HTTP_HEADERS, headers)
             context.startActivity(intent)
         }
 

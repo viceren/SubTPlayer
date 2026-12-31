@@ -112,6 +112,7 @@ import com.example.alistmpv.database.MusicPlaylistDao
 import com.example.alistmpv.database.NetworkConnectionDao
 import com.example.alistmpv.database.RecentPlayedDao
 import com.example.alistmpv.domain.library.LibraryClient
+import com.example.alistmpv.domain.library.FeiniuClient
 import com.example.alistmpv.domain.library.LibraryInfo
 import com.example.alistmpv.domain.library.LibraryKind
 import com.example.alistmpv.domain.library.LibraryMediaItem
@@ -999,6 +1000,7 @@ fun LibraryTab() {
     val scope = rememberCoroutineScope()
     val libPrefs: LibraryPreferences = GlobalContext.get().get()
     val client: LibraryClient = GlobalContext.get().get()
+    val feiniu: FeiniuClient = GlobalContext.get().get()
 
     var kind by remember { mutableStateOf(LibraryKind.JELLYFIN) }
     var server by remember { mutableStateOf("") }
@@ -1022,9 +1024,11 @@ fun LibraryTab() {
     var plexPinCode by remember { mutableStateOf("") }
     var plexPinStatus by remember { mutableStateOf("") }
 
-    suspend fun loadViews(base: String, tok: String, uid: String, k: LibraryKind): List<LibraryInfo> =
-        if (k == LibraryKind.PLEX) client.plexSections(base, tok)
-        else client.jellyfinViews(base, tok, uid)
+    suspend fun loadViews(base: String, tok: String, uid: String, k: LibraryKind): List<LibraryInfo> = when (k) {
+        LibraryKind.PLEX -> client.plexSections(base, tok)
+        LibraryKind.FEINIU -> feiniu.libraries(base, tok)
+        else -> client.jellyfinViews(base, tok, uid)
+    }
 
     LaunchedEffect(Unit) {
         runCatching {
@@ -1034,7 +1038,7 @@ fun LibraryTab() {
             val tok = libPrefs.token.first()
             val uid = libPrefs.userId.first()
             val base = normalizeLibraryBaseUrl(server)
-            if (tok.isNotBlank() && base != null && (kind == LibraryKind.PLEX || uid.isNotBlank())) {
+            if (tok.isNotBlank() && base != null && (kind == LibraryKind.PLEX || kind == LibraryKind.FEINIU || uid.isNotBlank())) {
                 baseUrl = base
                 token = tok
                 userId = uid
@@ -1066,6 +1070,14 @@ fun LibraryTab() {
                     connectedName = auth.user?.name ?: username
                     views = client.jellyfinViews(base, tok, uid)
                     libPrefs.save(base, kind.pref, username.trim(), tok, uid)
+                } else if (kind == LibraryKind.FEINIU) {
+                    if (username.isBlank()) { status = "请输入飞牛账号"; return@launch }
+                    val tok = feiniu.login(base, username.trim(), password)
+                    token = tok
+                    userId = ""
+                    connectedName = username.trim().ifBlank { "飞牛影视" }
+                    views = feiniu.libraries(base, tok)
+                    libPrefs.save(base, kind.pref, username.trim(), tok, "")
                 } else {
                     val tok = password.trim()
                     if (tok.isBlank()) { status = "请输入 Plex 的 X-Plex-Token"; return@launch }
@@ -1104,6 +1116,7 @@ fun LibraryTab() {
                 status = when (detected) {
                     LibraryKind.PLEX -> "已识别 Plex 服务器，请输入 X-Plex-Token 或使用 Plex 账号一键登录"
                     LibraryKind.JELLYFIN -> "已识别 Emby 兼容服务器，请输入用户名和密码登录"
+                    LibraryKind.FEINIU -> "已识别飞牛影视服务器，请输入飞牛账号和密码登录"
                     null -> "未能自动识别服务器类型，请选择类型并填写登录信息"
                 }
             } catch (e: Exception) {
@@ -1120,8 +1133,11 @@ fun LibraryTab() {
         scope.launch {
             busy = true
             try {
-                items = if (kind == LibraryKind.PLEX) client.plexItems(baseUrl, token, view.id)
-                else client.jellyfinItems(baseUrl, token, userId, view.id)
+                items = when (kind) {
+                    LibraryKind.PLEX -> client.plexItems(baseUrl, token, view.id)
+                    LibraryKind.FEINIU -> feiniu.items(baseUrl, token, view.id)
+                    else -> client.jellyfinItems(baseUrl, token, userId, view.id)
+                }
                 currentView = view
                 status = if (items.isEmpty()) "「${view.name}」暂无视频" else "${items.size} 个视频"
             } catch (e: Exception) {
@@ -1240,7 +1256,7 @@ fun LibraryTab() {
                                     }
                                 }
                             }
-                            if (kind == LibraryKind.JELLYFIN) {
+                            if (kind == LibraryKind.JELLYFIN || kind == LibraryKind.FEINIU) {
                                 OutlinedTextField(
                                     value = username,
                                     onValueChange = { username = it },
@@ -1429,10 +1445,15 @@ fun LibraryTab() {
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .clickable {
+                                        val headers = if (kind == LibraryKind.FEINIU) {
+                                            feiniu.playbackHeaders(baseUrl, token, items[index].streamUrl)
+                                                .map { "${it.key}: ${it.value}" }
+                                        } else emptyList()
                                         PlayerActivity.startPlaylist(
                                             context,
                                             ArrayList(items.map { it.streamUrl }),
-                                            index
+                                            index,
+                                            ArrayList(headers)
                                         )
                                     }
                                     .padding(horizontal = 10.dp, vertical = 10.dp),

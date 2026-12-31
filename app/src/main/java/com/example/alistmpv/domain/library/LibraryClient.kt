@@ -27,7 +27,8 @@ fun plexPinLink(code: String): String = "https://plex.tv/link?pin=$code"
 
 enum class LibraryKind(val label: String, val pref: String) {
     JELLYFIN("Jellyfin / Emby", "jellyfin"),
-    PLEX("Plex", "plex");
+    PLEX("Plex", "plex"),
+    FEINIU("飞牛影视", "feiniu");
 
     companion object {
         fun fromPref(pref: String): LibraryKind = entries.firstOrNull { it.pref == pref } ?: JELLYFIN
@@ -42,7 +43,9 @@ data class LibraryMediaItem(
     val type: String = "",
     val durationMs: Long = 0L,
     /** 直播/直连流 URL（由客户端按 token 构造）。 */
-    val streamUrl: String
+    val streamUrl: String,
+    /** 播放该 URL 需要附加的 HTTP 头（飞牛影视的 Authorization/Authx 等）。 */
+    val headers: Map<String, String> = emptyMap()
 )
 
 // ---------- Jellyfin / Emby DTO ----------
@@ -151,7 +154,8 @@ fun parsePublicServerKind(body: String): LibraryKind? {
     val lower = body.lowercase()
     return when {
         lower.contains("plex") -> LibraryKind.PLEX
-        lower.contains("jellyfin") || lower.contains("emby") || lower.contains("fnos") ||
+        lower.contains("fnos") || lower.contains("feiniu") -> LibraryKind.FEINIU
+        lower.contains("jellyfin") || lower.contains("emby") ||
             lower.contains("ugreen") || lower.contains("trim") || lower.contains("productname") -> LibraryKind.JELLYFIN
         else -> null
     }
@@ -219,6 +223,10 @@ class LibraryClient(private val http: OkHttpClient) {
             }
         }
         if (detected != null) return@withContext detected
+        // 飞牛影视（fnOS）专有协议：签名探测 /v/api/v1/sys/config
+        if (runCatching { FeiniuClient(http).probe(normalized) }.getOrDefault(false)) {
+            return@withContext LibraryKind.FEINIU
+        }
         runCatching {
             val req = Request.Builder()
                 .url("$normalized/System/Info/Public")
