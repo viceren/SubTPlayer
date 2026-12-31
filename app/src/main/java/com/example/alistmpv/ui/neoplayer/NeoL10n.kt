@@ -14,7 +14,12 @@ object NeoL10n {
     @Volatile
     private var cachedTag: String = ""
 
-    enum class Script { SIMPLIFIED, TRADITIONAL, ENGLISH, GERMAN, JAPANESE, FRENCH, SPANISH }
+    enum class Script {
+        SIMPLIFIED, TRADITIONAL, ENGLISH, GERMAN, JAPANESE, FRENCH, SPANISH,
+        RUSSIAN, PORTUGUESE, ITALIAN, KOREAN, ARABIC, BENGALI, DANISH, HINDI,
+        HUNGARIAN, INDONESIAN, DUTCH, POLISH, ROMANIAN, SWEDISH, THAI, TURKISH,
+        UKRAINIAN, VIETNAMESE
+    }
 
     fun tag(context: android.content.Context): String {
         val tag = AppLocale.savedTag(context)
@@ -40,8 +45,26 @@ object NeoL10n {
             lower.startsWith("ja") -> Script.JAPANESE
             lower.startsWith("fr") -> Script.FRENCH
             lower.startsWith("es") -> Script.SPANISH
+            lower.startsWith("ru") -> Script.RUSSIAN
+            lower.startsWith("pt") -> Script.PORTUGUESE
+            lower.startsWith("it") -> Script.ITALIAN
+            lower.startsWith("ko") -> Script.KOREAN
+            lower.startsWith("ar") -> Script.ARABIC
+            lower.startsWith("bn") -> Script.BENGALI
+            lower.startsWith("da") -> Script.DANISH
+            lower.startsWith("hi") -> Script.HINDI
+            lower.startsWith("hu") -> Script.HUNGARIAN
+            lower.startsWith("id") -> Script.INDONESIAN
+            lower.startsWith("nl") -> Script.DUTCH
+            lower.startsWith("pl") -> Script.POLISH
+            lower.startsWith("ro") -> Script.ROMANIAN
+            lower.startsWith("sv") -> Script.SWEDISH
+            lower.startsWith("th") -> Script.THAI
+            lower.startsWith("tr") -> Script.TURKISH
+            lower.startsWith("uk") -> Script.UKRAINIAN
+            lower.startsWith("vi") -> Script.VIETNAMESE
             lower.startsWith("en") -> Script.ENGLISH
-            else -> Script.ENGLISH // 其余语言资源未完整翻译，暂以英文兜底
+            else -> Script.ENGLISH
         }
     }
 
@@ -72,8 +95,9 @@ object NeoL10n {
         }
     }
 
-    fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String, ja: String, fr: String, es: String): String =
-        when (script(context)) {
+    fun t(context: android.content.Context, zh: String, tw: String, en: String, de: String, ja: String, fr: String, es: String): String {
+        val s = script(context)
+        return when (s) {
             Script.SIMPLIFIED -> zh
             Script.TRADITIONAL -> tw
             Script.ENGLISH -> en
@@ -81,7 +105,14 @@ object NeoL10n {
             Script.JAPANESE -> ja
             Script.FRENCH -> fr
             Script.SPANISH -> es
+            Script.RUSSIAN, Script.PORTUGUESE, Script.ITALIAN, Script.KOREAN,
+            Script.ARABIC, Script.BENGALI, Script.DANISH, Script.HINDI,
+            Script.HUNGARIAN, Script.INDONESIAN, Script.DUTCH, Script.POLISH,
+            Script.ROMANIAN, Script.SWEDISH, Script.THAI, Script.TURKISH,
+            Script.UKRAINIAN, Script.VIETNAMESE ->
+                AppText.lookup(s.name, zh) ?: en
         }
+    }
 }
 
 @Composable
