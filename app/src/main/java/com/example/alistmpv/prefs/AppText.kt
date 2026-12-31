@@ -698,10 +698,17 @@ object AppText {
         this.tag = tag
     }
 
-    fun isChinese(): Boolean {
-        val effective = tag.ifBlank { Locale.getDefault().toLanguageTag() }.lowercase(Locale.ROOT)
-        return effective.startsWith("zh")
+    private fun effectiveTag(): String =
+        tag.ifBlank { Locale.getDefault().toLanguageTag() }.lowercase(Locale.ROOT)
+
+    private fun isTraditional(): Boolean {
+        val effective = effectiveTag()
+        return effective.startsWith("zh-tw") || effective.startsWith("zh-hk") ||
+            effective.startsWith("zh-hant") || effective.contains("-tw") ||
+            effective.contains("-hk") || effective.contains("-hant")
     }
+
+    fun isChinese(): Boolean = effectiveTag().startsWith("zh")
 
     /** 按 NeoL10n.Script 名称查找核心译文；无译文返回 null。 */
     fun lookup(scriptName: String, zh: String): String? = when (scriptName) {
@@ -730,13 +737,10 @@ object AppText {
         else -> null
     }
 
-    private fun langCode(): String {
-        val effective = tag.ifBlank { Locale.getDefault().toLanguageTag() }.lowercase(Locale.ROOT)
-        return effective.substringBefore('-')
-    }
+    private fun langCode(): String = effectiveTag().substringBefore('-')
 
     fun t(zh: String, en: String): String = when (langCode()) {
-        "zh" -> zh
+        "zh" -> if (isTraditional()) TraditionalChinese.convert(zh, effectiveTag()) else zh
         "de" -> GERMAN[zh] ?: en
         "ja" -> JAPANESE[zh] ?: en
         "fr" -> FRENCH[zh] ?: en

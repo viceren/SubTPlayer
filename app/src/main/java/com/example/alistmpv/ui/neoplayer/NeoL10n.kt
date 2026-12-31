@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.example.alistmpv.prefs.AppLocale
 import com.example.alistmpv.prefs.AppText
+import com.example.alistmpv.prefs.TraditionalChinese
 import java.util.Locale
 
 /**
@@ -21,6 +22,8 @@ object NeoL10n {
         UKRAINIAN, VIETNAMESE
     }
 
+    private data class Resolved(val tag: String, val script: Script)
+
     fun tag(context: android.content.Context): String {
         val tag = AppLocale.savedTag(context)
         cachedTag = tag
@@ -33,11 +36,11 @@ object NeoL10n {
         return Locale.getDefault().language.startsWith("en")
     }
 
-    fun script(context: android.content.Context): Script {
+    private fun resolve(context: android.content.Context): Resolved {
         val tag = tag(context)
         val effective = tag.ifBlank { Locale.getDefault().toLanguageTag() }
         val lower = effective.lowercase()
-        return when {
+        val script = when {
             lower.startsWith("zh-tw") || lower.startsWith("zh-hk") || lower.startsWith("zh-hant") ||
                 lower.contains("-tw") || lower.contains("-hk") || lower.contains("-hant") -> Script.TRADITIONAL
             lower.startsWith("zh") -> Script.SIMPLIFIED
@@ -66,13 +69,17 @@ object NeoL10n {
             lower.startsWith("en") -> Script.ENGLISH
             else -> Script.ENGLISH
         }
+        return Resolved(effective, script)
     }
 
+    fun script(context: android.content.Context): Script = resolve(context).script
+
     fun t(context: android.content.Context, zh: String, en: String): String {
-        val s = script(context)
-        return when (s) {
-            Script.SIMPLIFIED, Script.TRADITIONAL -> zh
-            else -> AppText.lookup(s.name, zh) ?: en
+        val resolved = resolve(context)
+        return when (resolved.script) {
+            Script.SIMPLIFIED -> zh
+            Script.TRADITIONAL -> TraditionalChinese.convert(zh, resolved.tag)
+            else -> AppText.lookup(resolved.script.name, zh) ?: en
         }
     }
 
