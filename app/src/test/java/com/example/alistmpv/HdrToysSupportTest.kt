@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HdrToysSupportTest {
     @Test
@@ -58,5 +59,42 @@ class HdrToysSupportTest {
         assertFalse(HdrToysManager.supportsShaders("gpu-next"))
         assertFalse(HdrToysManager.supportsShaders("mediacodec_embed"))
         assertFalse(HdrToysManager.supportsShaders(""))
+    }
+
+    @Test
+    fun everySupportedToneAndGamutCombinationHasBundledAssets() {
+        val root = File("src/main/assets/shaders/hdr-toys")
+        assertTrue("missing shader asset root ${root.absolutePath}", root.isDirectory)
+
+        val tones = HdrToysManager.supportedTones()
+        val gamuts = HdrToysManager.supportedGamuts()
+        assertTrue("expected at least 6 supported tones", tones.size >= 6)
+        assertTrue("expected 2 supported gamuts", gamuts.size == 2)
+
+        for (tone in tones) {
+            if (tone == HdrToysManager.ToneMapping.NONE) {
+                assertEquals("", tone.file)
+                continue
+            }
+            val f = File(root, "tone-mapping/${tone.file}.glsl")
+            assertTrue("missing tone shader ${f.path}", f.isFile && f.length() > 0L)
+        }
+        for (gamut in gamuts) {
+            val f = File(root, "gamut-mapping/${gamut.file}.glsl")
+            assertTrue("missing gamut shader ${f.path}", f.isFile && f.length() > 0L)
+        }
+        // 每个受支持的组合都能解析回自身（resolve 只做 supported 过滤，不应回退到默认）
+        for (tone in tones) {
+            for (gamut in gamuts) {
+                assertEquals(tone, HdrToysManager.resolveTone(tone.name))
+                assertEquals(gamut, HdrToysManager.resolveGamut(gamut.name))
+            }
+        }
+        // 已知不支持的组合必须在资产中存在但被标记为 supported=false，避免误开导致 GLSL 编译失败
+        assertTrue(File(root, "tone-mapping/astra.glsl").isFile)
+        assertTrue(File(root, "tone-mapping/st2094-10.glsl").isFile)
+        assertTrue(File(root, "tone-mapping/st2094-40.glsl").isFile)
+        assertTrue(File(root, "gamut-mapping/bottosson.glsl").isFile)
+        assertTrue(File(root, "gamut-mapping/toru.glsl").isFile)
     }
 }

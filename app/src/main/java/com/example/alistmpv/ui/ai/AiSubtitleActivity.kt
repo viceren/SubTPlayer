@@ -40,7 +40,9 @@ import com.example.alistmpv.repository.ai.OfflineAsrModelStore
 import com.example.alistmpv.repository.ai.TranslateProvider
 import com.example.alistmpv.repository.ai.TranslationEngine
 import com.example.alistmpv.repository.ai.TranslationOutcome
+import com.example.alistmpv.ui.neoplayer.L
 import com.example.alistmpv.ui.neoplayer.NeoSubActivity
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,12 +102,19 @@ class AiSubtitleActivity : NeoSubActivity() {
 
                 val outRoot = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "subtitles")
                 val sttOptions = listOf(
-                    "auto" to "自动识别", "zh" to "中文", "en" to "英语", "ja" to "日语",
-                    "ko" to "韩语", "fr" to "法语", "de" to "德语", "es" to "西班牙语", "ru" to "俄语"
+                    "auto" to L("自动识别", "Auto detect"),
+                    "zh" to L("中文", "Chinese"),
+                    "en" to L("英语", "English"),
+                    "ja" to L("日语", "Japanese"),
+                    "ko" to L("韩语", "Korean"),
+                    "fr" to L("法语", "French"),
+                    "de" to L("德语", "German"),
+                    "es" to L("西班牙语", "Spanish"),
+                    "ru" to L("俄语", "Russian")
                 )
                 val translateSubtitleFile: (java.io.File, String) -> Unit = { sourceFile, input ->
                     scope.launch {
-                        status = "翻译中…"
+                        status = NeoL10n.t(context, "翻译中…", "Translating…")
                         val ep = if (provider == TranslateProvider.OPENAI_COMPAT) {
                             AiSubtitleGenerator.endpointFor(endpoint, "/chat/completions")
                         } else ""
@@ -116,16 +125,18 @@ class AiSubtitleActivity : NeoSubActivity() {
                             provider = provider,
                             apiKey = apiKey.trim(),
                             endpointOverride = ep,
-                            onProgress = { done, total -> status = "翻译中 $done/$total" }
+                            onProgress = { done, total ->
+                                status = NeoL10n.t(context, "翻译中 $done/$total", "Translating $done/$total")
+                            }
                         )
                         status = when (r) {
                             is TranslationOutcome.Ok -> {
                                 val out = TranslationEngine.writeTranslatedSubtitle(
                                     sourceFile, TranslationEngine.languageCode(targetLang), r.text
                                 )
-                                "已生成: ${out.absolutePath}"
+                                NeoL10n.t(context, "已生成: ${out.absolutePath}", "Generated: ${out.absolutePath}")
                             }
-                            is TranslationOutcome.Err -> "失败: ${r.message}"
+                            is TranslationOutcome.Err -> NeoL10n.t(context, "失败: ${r.message}", "Failed: ${r.message}")
                         }
                     }
                 }
@@ -134,11 +145,11 @@ class AiSubtitleActivity : NeoSubActivity() {
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("AI 字幕与翻译", style = MaterialTheme.typography.titleLarge)
+                    Text(L("AI 字幕与翻译", "AI subtitles & translation"), style = MaterialTheme.typography.titleLarge)
 
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("翻译服务商", style = MaterialTheme.typography.titleMedium)
+                            Text(L("翻译服务商", "Translation provider"), style = MaterialTheme.typography.titleMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TranslateProvider.entries.forEach { p ->
                                     val sel = provider == p
@@ -152,36 +163,36 @@ class AiSubtitleActivity : NeoSubActivity() {
                                     ) { Text(p.label, maxLines = 2, fontSize = 11.sp) }
                                 }
                             }
-                            OutlinedTextField(targetLang, { targetLang = it }, label = { Text("目标语言（中文/英语/日语…）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(targetLang, { targetLang = it }, label = { Text(L("目标语言（中文/英语/日语…）", "Target language (Chinese/English/Japanese…)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             if (provider.needsKey) {
                                 OutlinedTextField(apiKey, { apiKey = it }, label = { Text("${provider.label} API Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             }
                             if (provider == TranslateProvider.OPENAI_COMPAT) {
-                                OutlinedTextField(endpoint, { endpoint = it }, label = { Text("API Base（如 https://api.openai.com/v1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(endpoint, { endpoint = it }, label = { Text(L("API Base（如 https://api.openai.com/v1）", "API Base (e.g. https://api.openai.com/v1)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             }
-                            OutlinedTextField(model, { model = it }, label = { Text("转写模型（如 whisper-1）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(model, { model = it }, label = { Text(L("转写模型（如 whisper-1）", "Transcription model (e.g. whisper-1)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     prefs.setAiConfig(endpoint.trim(), apiKey.trim(), model.trim())
-                                    status = "AI 配置已保存"
+                                    status = NeoL10n.t(context, "AI 配置已保存", "AI settings saved")
                                 }
-                            }) { Text("保存 AI 配置") }
+                            }) { Text(L("保存 AI 配置", "Save AI settings")) }
                         }
                     }
 
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("字幕文件翻译（保留时间轴）", style = MaterialTheme.typography.titleMedium)
-                            Text("选择 .srt / .vtt 字幕文件，翻译后导出同名 .目标语言.srt")
-                            Button(onClick = { subtitleLauncher.launch("*/*") }) { Text("选择字幕文件") }
+                            Text(L("字幕文件翻译（保留时间轴）", "Subtitle file translation (keep timing)"), style = MaterialTheme.typography.titleMedium)
+                            Text(L("选择 .srt / .vtt 字幕文件，翻译后导出同名 .目标语言.srt", "Pick a .srt / .vtt file; exports <name>.<lang>.srt"))
+                            Button(onClick = { subtitleLauncher.launch("*/*") }) { Text(L("选择字幕文件", "Choose subtitle file")) }
                             subtitleUri?.let { uri ->
-                                Text("已选: ${uri.lastPathSegment}", style = MaterialTheme.typography.bodySmall)
+                                Text(L("已选: ${uri.lastPathSegment}", "Selected: ${uri.lastPathSegment}"), style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
-                                        status = "翻译中…"
+                                        status = NeoL10n.t(context, "翻译中…", "Translating…")
                                         val input = runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
                                         if (input.isNullOrBlank()) {
-                                            status = "无法读取字幕文件"
+                                            status = NeoL10n.t(context, "无法读取字幕文件", "Unable to read subtitle file")
                                             return@launch
                                         }
                                         outRoot.mkdirs()
@@ -189,18 +200,18 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         runCatching { sourceFile.writeText(input) }
                                         translateSubtitleFile(sourceFile, input)
                                     }
-                                }) { Text("翻译字幕文件") }
+                                }) { Text(L("翻译字幕文件", "Translate subtitle file")) }
                             }
                         }
                     }
 
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("文本翻译", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(translateText, { translateText = it }, label = { Text("待翻译文本") }, modifier = Modifier.fillMaxWidth())
+                            Text(L("文本翻译", "Text translation"), style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(translateText, { translateText = it }, label = { Text(L("待翻译文本", "Text to translate")) }, modifier = Modifier.fillMaxWidth())
                             Button(onClick = {
                                 scope.launch {
-                                    status = "翻译中…"
+                                    status = NeoL10n.t(context, "翻译中…", "Translating…")
                                     val ep = if (provider == TranslateProvider.OPENAI_COMPAT) {
                                         AiSubtitleGenerator.endpointFor(endpoint, "/chat/completions")
                                     } else ""
@@ -210,17 +221,17 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         TranslationEngine.translateCloud(provider, translateText, targetLang, apiKey.trim(), ep)
                                     status = when (r) {
                                         is TranslationOutcome.Ok -> r.text
-                                        is TranslationOutcome.Err -> "失败: ${r.message}"
+                                        is TranslationOutcome.Err -> NeoL10n.t(context, "失败: ${r.message}", "Failed: ${r.message}")
                                     }
                                 }
-                            }) { Text("翻译") }
+                            }) { Text(L("翻译", "Translate")) }
                         }
                     }
 
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("语音转字幕", style = MaterialTheme.typography.titleMedium)
-                            Text("选择本地音视频，生成带时间轴的 .srt 字幕")
+                            Text(L("语音转字幕", "Speech to subtitles"), style = MaterialTheme.typography.titleMedium)
+                            Text(L("选择本地音视频，生成带时间轴的 .srt 字幕", "Pick a local audio/video file to generate a timed .srt"))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(
                                     onClick = { asrEngine = "local" },
@@ -229,7 +240,7 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         containerColor = if (asrEngine == "local") Color(0xFF505D87) else Color(0xFFE1E2EC),
                                         contentColor = if (asrEngine == "local") Color.White else Color(0xFF1B1B1F)
                                     )
-                                ) { Text("本地离线", fontSize = 12.sp) }
+                                ) { Text(L("本地离线", "On-device"), fontSize = 12.sp) }
                                 Button(
                                     onClick = { asrEngine = "cloud" },
                                     modifier = Modifier.weight(1f),
@@ -237,61 +248,67 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         containerColor = if (asrEngine == "cloud") Color(0xFF505D87) else Color(0xFFE1E2EC),
                                         contentColor = if (asrEngine == "cloud") Color.White else Color(0xFF1B1B1F)
                                     )
-                                ) { Text("云端 Whisper", fontSize = 12.sp) }
+                                ) { Text(L("云端 Whisper", "Cloud Whisper"), fontSize = 12.sp) }
                             }
                             if (asrEngine == "local") {
                                 val model = OfflineAsrCatalog.MODELS[modelIdx.coerceIn(0, OfflineAsrCatalog.MODELS.lastIndex)]
                                 val ready = remember(modelIdx, downloadedVersion) { modelStore.isDownloaded(model) }
                                 OutlinedButton(onClick = {
                                     if (!downloading) modelIdx = (modelIdx + 1) % OfflineAsrCatalog.MODELS.size
-                                }) { Text("模型：${model.displayName}（${model.approxSizeMb} MB）") }
+                                }) { Text(L("模型：${model.displayName}（${model.approxSizeMb} MB）", "Model: ${model.displayName} (${model.approxSizeMb} MB)")) }
                                 Text(model.description, style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    if (ready) "已下载 · ${model.coverage}" else "未下载 · ${model.coverage}",
+                                    if (ready) L("已下载 · ${model.coverage}", "Downloaded · ${model.coverage}")
+                                    else L("未下载 · ${model.coverage}", "Not downloaded · ${model.coverage}"),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 if (!ready) {
+                                    val downloadingLabel = L("下载中", "Downloading")
                                     Button(
                                         enabled = !downloading,
                                         onClick = {
                                             downloading = true
-                                            downloadText = "准备下载…"
+                                            downloadText = NeoL10n.t(context, "准备下载…", "Preparing download…")
                                             scope.launch {
                                                 val ok = modelStore.download(model) { done, total, file ->
                                                     val pct = if (total > 0) (done * 100 / total).coerceIn(0, 100) else 0
-                                                    downloadText = "下载中 $pct%" + if (file.isNotBlank()) " · $file" else ""
+                                                    downloadText = "$downloadingLabel $pct%" + if (file.isNotBlank()) " · $file" else ""
                                                 }
                                                 downloading = false
                                                 downloadedVersion++
-                                                status = if (ok) "模型已下载: ${model.displayName}" else "模型下载失败，请检查网络"
+                                                status = if (ok) {
+                                                    NeoL10n.t(context, "模型已下载: ${model.displayName}", "Model downloaded: ${model.displayName}")
+                                                } else {
+                                                    NeoL10n.t(context, "模型下载失败，请检查网络", "Model download failed; check network")
+                                                }
                                             }
                                         }
-                                    ) { Text("下载离线模型") }
+                                    ) { Text(L("下载离线模型", "Download offline model")) }
                                 } else {
                                     OutlinedButton(onClick = {
                                         scope.launch {
                                             modelStore.delete(model)
                                             downloadedVersion++
-                                            status = "已删除模型: ${model.displayName}"
+                                            status = NeoL10n.t(context, "已删除模型: ${model.displayName}", "Model deleted: ${model.displayName}")
                                         }
-                                    }) { Text("删除离线模型") }
+                                    }) { Text(L("删除离线模型", "Delete offline model")) }
                                 }
                                 if (downloadText.isNotBlank()) Text(downloadText, style = MaterialTheme.typography.bodySmall)
                             } else {
-                                Text("上传音频至 OpenAI 兼容转写端点生成 .srt")
+                                Text(L("上传音频至 OpenAI 兼容转写端点生成 .srt", "Upload audio to an OpenAI-compatible endpoint to generate .srt"))
                             }
-                            Button(onClick = { audioLauncher.launch(arrayOf("audio/*", "video/*")) }) { Text("选择音视频文件") }
-                            val sttLabel = sttOptions.firstOrNull { it.first == sttLang }?.second ?: "自动识别"
+                            Button(onClick = { audioLauncher.launch(arrayOf("audio/*", "video/*")) }) { Text(L("选择音视频文件", "Choose audio/video file")) }
+                            val sttLabel = sttOptions.firstOrNull { it.first == sttLang }?.second ?: L("自动识别", "Auto detect")
                             OutlinedButton(onClick = {
                                 val idx = sttOptions.indexOfFirst { it.first == sttLang }.coerceAtLeast(0)
                                 val next = sttOptions[(idx + 1) % sttOptions.size]
                                 scope.launch { prefs.setAiSttLanguage(next.first) }
-                            }) { Text("识别语言：$sttLabel") }
+                            }) { Text(L("识别语言：$sttLabel", "Language: $sttLabel")) }
                             audioUri?.let { uri ->
-                                Text("已选: $uri", style = MaterialTheme.typography.bodySmall)
+                                Text(L("已选: $uri", "Selected: $uri"), style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
-                                        status = "转写中…"
+                                        status = NeoL10n.t(context, "转写中…", "Transcribing…")
                                         val r = if (asrEngine == "local") {
                                             val model = OfflineAsrCatalog.MODELS[modelIdx.coerceIn(0, OfflineAsrCatalog.MODELS.lastIndex)]
                                             AiSubtitleGenerator.transcribeLocal(
@@ -299,8 +316,8 @@ class AiSubtitleActivity : NeoSubActivity() {
                                                 onProgress = { stage, done, total ->
                                                     withContext(Dispatchers.Main) {
                                                         status = when (stage) {
-                                                            "extract" -> "解码音频…"
-                                                            else -> "离线识别 $done/$total"
+                                                            "extract" -> NeoL10n.t(context, "解码音频…", "Decoding audio…")
+                                                            else -> NeoL10n.t(context, "离线识别 $done/$total", "Recognizing on-device $done/$total")
                                                         }
                                                     }
                                                 }
@@ -317,8 +334,8 @@ class AiSubtitleActivity : NeoSubActivity() {
                                                 onProgress = { uploaded, total ->
                                                     withContext(Dispatchers.Main) {
                                                         status = if (total > 0) {
-                                                            "上传转写中 ${(uploaded * 100 / total).coerceIn(0, 100)}%"
-                                                        } else "上传转写中…"
+                                                            NeoL10n.t(context, "上传转写中 ${(uploaded * 100 / total).coerceIn(0, 100)}%", "Uploading ${(uploaded * 100 / total).coerceIn(0, 100)}%")
+                                                        } else NeoL10n.t(context, "上传转写中…", "Uploading…")
                                                     }
                                                 }
                                             )
@@ -326,20 +343,20 @@ class AiSubtitleActivity : NeoSubActivity() {
                                         status = when (r) {
                                             is AiSubtitleGenerator.Result.Success -> {
                                                 generatedFile = r.file
-                                                "已生成: ${r.file.absolutePath}\n${r.text.take(120)}"
+                                                NeoL10n.t(context, "已生成: ${r.file.absolutePath}", "Generated: ${r.file.absolutePath}") + "\n" + r.text.take(120)
                                             }
-                                            is AiSubtitleGenerator.Result.Error -> "失败: ${r.message}"
+                                            is AiSubtitleGenerator.Result.Error -> NeoL10n.t(context, "失败: ${r.message}", "Failed: ${r.message}")
                                         }
                                     }
-                                }) { Text("开始转写") }
+                                }) { Text(L("开始转写", "Start transcription")) }
                                 generatedFile?.let { file ->
                                     Button(onClick = {
                                         scope.launch {
                                             val input = runCatching { file.readText() }.getOrNull()
-                                            if (input.isNullOrBlank()) status = "无法读取生成的字幕"
+                                            if (input.isNullOrBlank()) status = NeoL10n.t(context, "无法读取生成的字幕", "Unable to read generated subtitles")
                                             else translateSubtitleFile(file, input)
                                         }
-                                    }) { Text("翻译该字幕") }
+                                    }) { Text(L("翻译该字幕", "Translate this subtitle")) }
                                 }
                             }
                         }

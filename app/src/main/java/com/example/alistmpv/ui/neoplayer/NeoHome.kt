@@ -1044,16 +1044,16 @@ fun LibraryTab() {
                 userId = uid
                 connectedName = username.ifBlank { "Plex" }
                 views = loadViews(base, tok, uid, kind)
-                status = "已连接 $connectedName"
+                status = NeoL10n.t(context, "已连接 $connectedName", "Connected: $connectedName")
             }
-        }.onFailure { status = "恢复会话失败：${it.message}" }
+        }.onFailure { status = NeoL10n.t(context, "恢复会话失败：${it.message}", "Failed to restore session: ${it.message}") }
         restored = true
     }
 
     fun connect() {
         val base = normalizeLibraryBaseUrl(server)
         if (base == null) {
-            status = "请输入有效的服务器地址（如 http://192.168.1.10:8096）"
+            status = NeoL10n.t(context, "请输入有效的服务器地址（如 http://192.168.1.10:8096）", "Enter a valid server address (e.g. http://192.168.1.10:8096)")
             return
         }
         if (busy) return
@@ -1061,26 +1061,26 @@ fun LibraryTab() {
             busy = true
             try {
                 if (kind == LibraryKind.JELLYFIN) {
-                    if (username.isBlank()) { status = "请输入用户名"; return@launch }
+                    if (username.isBlank()) { status = NeoL10n.t(context, "请输入用户名", "Enter your username"); return@launch }
                     val auth = client.authenticateJellyfin(base, username.trim(), password)
-                    val tok = auth.accessToken ?: error("服务器未返回 AccessToken")
-                    val uid = auth.user?.id ?: error("服务器未返回用户 ID")
+                    val tok = auth.accessToken ?: error(NeoL10n.t(context, "服务器未返回 AccessToken", "Server did not return AccessToken"))
+                    val uid = auth.user?.id ?: error(NeoL10n.t(context, "服务器未返回用户 ID", "Server did not return user ID"))
                     token = tok
                     userId = uid
                     connectedName = auth.user?.name ?: username
                     views = client.jellyfinViews(base, tok, uid)
                     libPrefs.save(base, kind.pref, username.trim(), tok, uid)
                 } else if (kind == LibraryKind.FEINIU) {
-                    if (username.isBlank()) { status = "请输入飞牛账号"; return@launch }
+                    if (username.isBlank()) { status = NeoL10n.t(context, "请输入飞牛账号", "Enter your Feiniu account"); return@launch }
                     val tok = feiniu.login(base, username.trim(), password)
                     token = tok
                     userId = ""
-                    connectedName = username.trim().ifBlank { "飞牛影视" }
+                    connectedName = username.trim().ifBlank { NeoL10n.t(context, "飞牛影视", "Feiniu") }
                     views = feiniu.libraries(base, tok)
                     libPrefs.save(base, kind.pref, username.trim(), tok, "")
                 } else {
                     val tok = password.trim()
-                    if (tok.isBlank()) { status = "请输入 Plex 的 X-Plex-Token"; return@launch }
+                    if (tok.isBlank()) { status = NeoL10n.t(context, "请输入 Plex 的 X-Plex-Token", "Enter your Plex X-Plex-Token"); return@launch }
                     token = tok
                     userId = ""
                     connectedName = "Plex"
@@ -1090,9 +1090,9 @@ fun LibraryTab() {
                 baseUrl = base
                 currentView = null
                 items = emptyList()
-                status = "已连接，共 ${views.size} 个媒体库"
+                status = NeoL10n.t(context, "已连接，共 ${views.size} 个媒体库", "Connected · ${views.size} libraries")
             } catch (e: Exception) {
-                status = "连接失败：${e.message ?: e.javaClass.simpleName}"
+                status = NeoL10n.t(context, "连接失败：${e.message ?: e.javaClass.simpleName}", "Connection failed: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 busy = false
             }
@@ -1102,26 +1102,26 @@ fun LibraryTab() {
     fun probeServer() {
         val base = normalizeLibraryBaseUrl(server)
         if (base == null) {
-            status = "请输入有效的服务器地址（如 http://192.168.1.10:8096）"
+            status = NeoL10n.t(context, "请输入有效的服务器地址（如 http://192.168.1.10:8096）", "Enter a valid server address (e.g. http://192.168.1.10:8096)")
             return
         }
         if (busy) return
         scope.launch {
             busy = true
-            status = "正在识别服务器类型…"
+            status = NeoL10n.t(context, "正在识别服务器类型…", "Detecting server type…")
             try {
                 val detected = client.probeLibraryKind(base)
                 if (detected != null) kind = detected
                 loginVisible = true
                 status = when (detected) {
-                    LibraryKind.PLEX -> "已识别 Plex 服务器，请输入 X-Plex-Token 或使用 Plex 账号一键登录"
-                    LibraryKind.JELLYFIN -> "已识别 Emby 兼容服务器，请输入用户名和密码登录"
-                    LibraryKind.FEINIU -> "已识别飞牛影视服务器，请输入飞牛账号和密码登录"
-                    null -> "未能自动识别服务器类型，请选择类型并填写登录信息"
+                    LibraryKind.PLEX -> NeoL10n.t(context, "已识别 Plex 服务器，请输入 X-Plex-Token 或使用 Plex 账号一键登录", "Plex server detected; enter X-Plex-Token or use Plex sign-in")
+                    LibraryKind.JELLYFIN -> NeoL10n.t(context, "已识别 Emby 兼容服务器，请输入用户名和密码登录", "Emby-compatible server detected; enter username and password")
+                    LibraryKind.FEINIU -> NeoL10n.t(context, "已识别飞牛影视服务器，请输入飞牛账号和密码登录", "Feiniu server detected; enter your Feiniu account and password")
+                    null -> NeoL10n.t(context, "未能自动识别服务器类型，请选择类型并填写登录信息", "Could not detect server type; choose one and enter login details")
                 }
             } catch (e: Exception) {
                 loginVisible = true
-                status = "探测失败，请手动选择服务器类型后登录"
+                status = NeoL10n.t(context, "探测失败，请手动选择服务器类型后登录", "Detection failed; choose server type manually and sign in")
             } finally {
                 busy = false
             }
@@ -1139,9 +1139,13 @@ fun LibraryTab() {
                     else -> client.jellyfinItems(baseUrl, token, userId, view.id)
                 }
                 currentView = view
-                status = if (items.isEmpty()) "「${view.name}」暂无视频" else "${items.size} 个视频"
+                status = if (items.isEmpty()) {
+                    NeoL10n.t(context, "「${view.name}」暂无视频", "\"${view.name}\" has no videos")
+                } else {
+                    NeoL10n.t(context, "${items.size} 个视频", "${items.size} videos")
+                }
             } catch (e: Exception) {
-                status = "加载失败：${e.message ?: e.javaClass.simpleName}"
+                status = NeoL10n.t(context, "加载失败：${e.message ?: e.javaClass.simpleName}", "Load failed: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 busy = false
             }
@@ -1172,21 +1176,21 @@ fun LibraryTab() {
                             baseUrl = base
                             views = client.plexSections(base, tok)
                             libPrefs.save(base, LibraryKind.PLEX.pref, username.trim(), tok, "")
-                            status = "已通过 Plex 一键登录并连接，共 ${views.size} 个媒体库"
+                            status = NeoL10n.t(context, "已通过 Plex 一键登录并连接，共 ${views.size} 个媒体库", "Signed in with Plex · ${views.size} libraries")
                         } catch (e: Exception) {
-                            status = "已取得 Plex Token，但连接服务器失败：${e.message ?: e.javaClass.simpleName}"
+                            status = NeoL10n.t(context, "已取得 Plex Token，但连接服务器失败：${e.message ?: e.javaClass.simpleName}", "Got Plex token but failed to connect: ${e.message ?: e.javaClass.simpleName}")
                         } finally {
                             busy = false
                         }
                     }
                 } else {
-                    status = "Plex 一键登录成功：Token 已填入，请填写服务器地址后点击「连接服务器」"
+                    status = NeoL10n.t(context, "Plex 一键登录成功：Token 已填入，请填写服务器地址后点击「连接服务器」", "Plex sign-in succeeded; token filled in. Enter the server address and connect.")
                 }
                 break
             }
-            plexPinStatus = "等待在浏览器完成授权…（${tries * 2} 秒）"
+            plexPinStatus = NeoL10n.t(context, "等待在浏览器完成授权…（${tries * 2} 秒）", "Waiting for browser authorization… (${tries * 2}s)")
         }
-        if (showPlexPin) plexPinStatus = "等待超时，请取消后重新获取 PIN 码"
+        if (showPlexPin) plexPinStatus = NeoL10n.t(context, "等待超时，请取消后重新获取 PIN 码", "Timed out; cancel and request a new PIN")
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -1226,7 +1230,7 @@ fun LibraryTab() {
                             onValueChange = { server = it },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text(L("服务器地址", "Server address"), fontSize = 16.sp, color = NeoColors.textSecondary) },
-                            label = { Text("服务器地址", fontSize = 12.sp) },
+                            label = { Text(L("服务器地址", "Server address"), fontSize = 12.sp) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp)
                         )
@@ -1261,8 +1265,8 @@ fun LibraryTab() {
                                     value = username,
                                     onValueChange = { username = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("用户名", fontSize = 16.sp, color = NeoColors.textSecondary) },
-                                    label = { Text("用户名", fontSize = 12.sp) },
+                                    placeholder = { Text(L("用户名", "Username"), fontSize = 16.sp, color = NeoColors.textSecondary) },
+                                    label = { Text(L("用户名", "Username"), fontSize = 12.sp) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp)
                                 )
@@ -1270,8 +1274,8 @@ fun LibraryTab() {
                                     value = password,
                                     onValueChange = { password = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("密码", fontSize = 16.sp, color = NeoColors.textSecondary) },
-                                    label = { Text("密码", fontSize = 12.sp) },
+                                    placeholder = { Text(L("密码", "Password"), fontSize = 16.sp, color = NeoColors.textSecondary) },
+                                    label = { Text(L("密码", "Password"), fontSize = 12.sp) },
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1282,7 +1286,7 @@ fun LibraryTab() {
                                     value = password,
                                     onValueChange = { password = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("X-Plex-Token（在 plex.tv 取得）", fontSize = 13.sp, color = NeoColors.textSecondary) },
+                                    placeholder = { Text(L("X-Plex-Token（在 plex.tv 取得）", "X-Plex-Token (from plex.tv)"), fontSize = 13.sp, color = NeoColors.textSecondary) },
                                     label = { Text("X-Plex-Token", fontSize = 12.sp) },
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
@@ -1320,19 +1324,19 @@ fun LibraryTab() {
                         OutlinedButton(
                             onClick = {
                                 kind = LibraryKind.PLEX
-                                status = "正在向 plex.tv 申请登录 PIN…"
+                                status = NeoL10n.t(context, "正在向 plex.tv 申请登录 PIN…", "Requesting Plex PIN…")
                                 scope.launch {
                                     runCatching {
                                         val cid = libPrefs.plexClientIdOrCreate()
                                         val pin = client.plexRequestPin(cid)
-                                        val code = pin.code ?: error("服务器未返回 PIN 码")
+                                        val code = pin.code ?: error(NeoL10n.t(context, "服务器未返回 PIN 码", "Server did not return a PIN code"))
                                         plexPinId = pin.id
                                         plexPinCode = code
-                                        plexPinStatus = "等待在浏览器完成授权…"
+                                        plexPinStatus = NeoL10n.t(context, "等待在浏览器完成授权…", "Waiting for browser authorization…")
                                         showPlexPin = true
                                         status = ""
                                     }.onFailure {
-                                        status = "获取 PIN 失败：${it.message ?: it.javaClass.simpleName}"
+                                        status = NeoL10n.t(context, "获取 PIN 失败：${it.message ?: it.javaClass.simpleName}", "Failed to get PIN: ${it.message ?: it.javaClass.simpleName}")
                                     }
                                 }
                             },
@@ -1357,22 +1361,22 @@ fun LibraryTab() {
             ) {
                 if (currentView != null) {
                     IconButton(onClick = { currentView = null; items = emptyList(); status = "" }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回媒体库列表", tint = NeoColors.title)
+                        Icon(Icons.Filled.ArrowBack, contentDescription = L("返回媒体库列表", "Back to libraries"), tint = NeoColors.title)
                     }
                 }
-                NeoTitle(currentView?.name ?: "媒体库")
+                NeoTitle(currentView?.name ?: L("媒体库", "Library"))
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
                     scope.launch {
                         libPrefs.clearSession()
                         token = ""; userId = ""; connectedName = ""
                         views = emptyList(); currentView = null; items = emptyList(); password = ""; loginVisible = false
-                        status = "已断开连接"
+                        status = NeoL10n.t(context, "已断开连接", "Disconnected")
                     }
-                }) { Text("断开连接", color = NeoColors.title, fontSize = 13.sp) }
+                }) { Text(L("断开连接", "Disconnect"), color = NeoColors.title, fontSize = 13.sp) }
             }
             Text(
-                "已连接 $connectedName · $baseUrl",
+                L("已连接 $connectedName · $baseUrl", "Connected: $connectedName · $baseUrl"),
                 fontSize = 11.sp,
                 color = NeoColors.textSecondary,
                 modifier = Modifier.padding(start = 28.dp, bottom = 4.dp)
@@ -1381,21 +1385,21 @@ fun LibraryTab() {
                 Text(status, fontSize = 11.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
             }
             if (busy) {
-                Text("加载中…", fontSize = 12.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 10.dp))
+                Text(L("加载中…", "Loading…"), fontSize = 12.sp, color = NeoColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 10.dp))
             }
             if (currentView == null) {
                 if (views.isEmpty() && !busy && restored) {
                     Column(Modifier.padding(start = 28.dp, top = 24.dp)) {
-                        Text("暂无媒体库", fontSize = 14.sp, color = NeoColors.textDark)
+                        Text(L("暂无媒体库", "No libraries"), fontSize = 14.sp, color = NeoColors.textDark)
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = {
                             if (!busy) scope.launch {
                                 busy = true
                                 runCatching { views = loadViews(baseUrl, token, userId, kind) }
-                                    .onFailure { status = "刷新失败：${it.message}" }
+                                    .onFailure { status = NeoL10n.t(context, "刷新失败：${it.message}", "Refresh failed: ${it.message}") }
                                 busy = false
                             }
-                        }) { Text("刷新", color = NeoColors.title) }
+                        }) { Text(L("刷新", "Refresh"), color = NeoColors.title) }
                     }
                 } else {
                     LazyColumn(
@@ -1432,7 +1436,7 @@ fun LibraryTab() {
                 }
             } else {
                 if (items.isEmpty() && !busy) {
-                    Text("该媒体库暂无视频", fontSize = 13.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, top = 20.dp))
+                    Text(L("该媒体库暂无视频", "No videos in this library"), fontSize = 13.sp, color = NeoColors.textMuted, modifier = Modifier.padding(start = 28.dp, top = 20.dp))
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -1482,11 +1486,11 @@ fun LibraryTab() {
     if (showPlexPin) {
         AlertDialog(
             onDismissRequest = { showPlexPin = false },
-            title = { Text("Plex 一键登录", color = NeoColors.title, fontWeight = FontWeight.Bold) },
+            title = { Text(L("Plex 一键登录", "Plex sign-in"), color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "请在浏览器打开授权页，输入以下 PIN 码完成授权：",
+                        L("请在浏览器打开授权页，输入以下 PIN 码完成授权：", "Open the authorization page in a browser and enter this PIN:"),
                         fontSize = 12.sp,
                         color = NeoColors.textSecondary
                     )
@@ -1516,10 +1520,10 @@ fun LibraryTab() {
                             Intent(Intent.ACTION_VIEW, Uri.parse(plexPinLink(plexPinCode)))
                         )
                     }
-                }) { Text("打开授权页") }
+                }) { Text(L("打开授权页", "Open authorization page")) }
             },
             dismissButton = {
-                TextButton(onClick = { showPlexPin = false }) { Text("取消", color = NeoColors.title) }
+                    TextButton(onClick = { showPlexPin = false }) { Text(L("取消", "Cancel"), color = NeoColors.title) }
             },
             containerColor = NeoColors.bg
         )
@@ -1589,7 +1593,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                     }
                     Spacer(Modifier.width(if (narrowProfile) 12.dp else 20.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("用户", fontSize = 15.sp, color = NeoColors.textDark)
+                    Text(L("用户", "User"), fontSize = 15.sp, color = NeoColors.textDark)
                         Spacer(Modifier.height(4.dp))
                         Text(L("${recent.size} 最近播放 · ${playlists.size} 播放列表", "${recent.size} recently played · ${playlists.size} playlists"), fontSize = 12.sp, color = NeoColors.textSecondary, maxLines = 2)
                     }
@@ -1598,13 +1602,13 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ProfileShortcut(Icons.Filled.Download, "下载", Modifier.weight(1f)) {
+            ProfileShortcut(Icons.Filled.Download, L("下载", "Downloads"), Modifier.weight(1f)) {
                         com.example.alistmpv.ui.download.DownloadActivity.start(context)
                     }
-                    ProfileShortcut(Icons.Filled.Public, "网络串流", Modifier.weight(1f)) {
+            ProfileShortcut(Icons.Filled.Public, L("网络串流", "Network stream"), Modifier.weight(1f)) {
                         com.example.alistmpv.ui.network.NetworkBrowserActivity.start(context)
                     }
-                    ProfileShortcut(Icons.Filled.Lock, "隐私文件夹", Modifier.weight(1f)) {
+            ProfileShortcut(Icons.Filled.Lock, L("隐私文件夹", "Private folders"), Modifier.weight(1f)) {
                         com.example.alistmpv.ui.privacy.PrivacyActivity.start(context)
                     }
                 }
@@ -1646,7 +1650,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 if (recent.isEmpty()) {
-                    Text("暂无最近播放", fontSize = 12.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
+                    Text(L("暂无最近播放", "No recent plays"), fontSize = 12.sp, color = NeoColors.textMuted, modifier = Modifier.padding(vertical = 12.dp))
                 } else {
                     LazyRow(state = recentRowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recent.take(12), key = { it.id }) { item ->
@@ -1660,7 +1664,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("播放列表", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
+                Text(L("播放列表", "Playlists"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = NeoColors.textDark)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { openPlaylistPanel() }) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = L("查看全部", "View all"), tint = NeoColors.textMuted)
@@ -1670,8 +1674,8 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 if (playlists.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("还没有播放列表", fontSize = 14.sp, color = NeoColors.textDark)
-                            Text("创建的播放列表会显示在这里", fontSize = 12.sp, color = NeoColors.textSecondary)
+                Text(L("还没有播放列表", "No playlists yet"), fontSize = 14.sp, color = NeoColors.textDark)
+                Text(L("创建的播放列表会显示在这里", "Playlists you create will appear here"), fontSize = 12.sp, color = NeoColors.textSecondary)
                         }
                     }
                 } else {
@@ -1719,7 +1723,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             }
             item { ProfileRow(Icons.Filled.Wallpaper, L("壁纸主题", "Wallpaper & Theme")) { onOpenWallpaper() } }
             item { ProfileRow(Icons.Filled.Settings, L("设置", "Settings")) { onOpenSettings() } }
-            item { ProfileRow(Icons.Filled.Info, L("关于", "About")) { onMessage("AlistMpv 复刻 0.1.0-replica") } }
+            item { ProfileRow(Icons.Filled.Info, L("关于", "About")) { onMessage(NeoL10n.t(context, "AlistMpv 复刻 0.1.0-replica", "AlistMpv Replica 0.1.0-replica")) } }
         }
     }
 
@@ -1729,7 +1733,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
             title = { Text("${L("最近播放", "Recently played")} ${recent.size}", color = NeoColors.title, fontWeight = FontWeight.Bold) },
             text = {
                 if (recent.isEmpty()) {
-                    Text("暂无最近播放", color = NeoColors.textSecondary, fontSize = 13.sp)
+                Text(L("暂无最近播放", "No recent plays"), color = NeoColors.textSecondary, fontSize = 13.sp)
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(recent, key = { it.id }) { item ->
@@ -1753,7 +1757,7 @@ fun ProfileTab(onOpenSettings: () -> Unit, onOpenWallpaper: () -> Unit = {}, onM
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAllRecent = false }) { Text("关闭", color = NeoColors.title) }
+            TextButton(onClick = { showAllRecent = false }) { Text(L("关闭", "Close"), color = NeoColors.title) }
             },
             containerColor = NeoColors.bg
         )

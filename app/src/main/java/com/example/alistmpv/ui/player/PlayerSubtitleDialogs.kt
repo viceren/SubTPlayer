@@ -75,6 +75,8 @@ import com.example.alistmpv.player.MPVView
 import com.example.alistmpv.prefs.AudioPreferences
 import com.example.alistmpv.prefs.SubtitlePreferences
 import com.example.alistmpv.repository.ai.RealtimeSubtitle
+import com.example.alistmpv.ui.neoplayer.L
+import com.example.alistmpv.ui.neoplayer.NeoL10n
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -97,7 +99,7 @@ private fun DialogHeader(title: String, countText: String? = null, onClose: () -
         Spacer(Modifier.weight(1f))
         actions()
         IconButton(onClick = onClose) {
-            Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White)
+            Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White)
         }
     }
 }
@@ -181,30 +183,30 @@ fun PlayerSubtitleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            DialogHeader("字幕", "${subs.size} 条字幕", onClose = onDismiss) {
-                HeaderIcon(Icons.Filled.FormatSize, "字幕设置") { onOpenStyle() }
-                HeaderIcon(Icons.Filled.Schedule, "字幕延迟") { onOpenDelay() }
+            DialogHeader(L("字幕", "Subtitles"), L("${subs.size} 条字幕", "${subs.size} tracks"), onClose = onDismiss) {
+                HeaderIcon(Icons.Filled.FormatSize, L("字幕设置", "Subtitle style")) { onOpenStyle() }
+                HeaderIcon(Icons.Filled.Schedule, L("字幕延迟", "Subtitle delay")) { onOpenDelay() }
             }
         },
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ActionChip(Icons.Filled.Add, "添加外挂字幕", Modifier.weight(1f)) { onAddExternal() }
-                    ActionChip(Icons.Filled.Cloud, "网络字幕", Modifier.weight(1f)) { onNetwork() }
-                    ActionChip(Icons.Filled.Search, "在线字幕", Modifier.weight(1f)) { onOnline() }
-                    ActionChip(Icons.Filled.Translate, "翻译字幕", Modifier.weight(1f)) { onTranslate() }
+                    ActionChip(Icons.Filled.Add, L("添加外挂字幕", "Add subtitle"), Modifier.weight(1f)) { onAddExternal() }
+                    ActionChip(Icons.Filled.Cloud, L("网络字幕", "Network subtitle"), Modifier.weight(1f)) { onNetwork() }
+                    ActionChip(Icons.Filled.Search, L("在线字幕", "Online subtitles"), Modifier.weight(1f)) { onOnline() }
+                    ActionChip(Icons.Filled.Translate, L("翻译字幕", "Translate subtitle"), Modifier.weight(1f)) { onTranslate() }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     val mode = RealtimeSubtitle.modeOf(realtimeMode)
                     val modeLabel = when (mode) {
-                        RealtimeSubtitle.Mode.OFF -> "关闭"
-                        RealtimeSubtitle.Mode.TRANSLATION -> "译文"
-                        RealtimeSubtitle.Mode.BILINGUAL -> "双语"
+                        RealtimeSubtitle.Mode.OFF -> L("关闭", "Off")
+                        RealtimeSubtitle.Mode.TRANSLATION -> L("译文", "Translation")
+                        RealtimeSubtitle.Mode.BILINGUAL -> L("双语", "Bilingual")
                     }
-                    ActionChip(Icons.Filled.Translate, "实时字幕：$modeLabel", Modifier.weight(1f)) { onCycleRealtime() }
+                    ActionChip(Icons.Filled.Translate, L("实时字幕：$modeLabel", "Live subtitles: $modeLabel"), Modifier.weight(1f)) { onCycleRealtime() }
                     if (mode != RealtimeSubtitle.Mode.OFF) {
-                        ActionChip(Icons.Filled.Language, "目标：$realtimeTarget", Modifier.weight(1f)) { onCycleTarget() }
+                        ActionChip(Icons.Filled.Language, L("目标：$realtimeTarget", "Target: $realtimeTarget"), Modifier.weight(1f)) { onCycleTarget() }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -212,30 +214,30 @@ fun PlayerSubtitleDialog(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onDisable() }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("关闭字幕", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(L("关闭字幕", "Turn off subtitles"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     if (subs.none { it.selected }) Icon(Icons.Filled.Check, contentDescription = null, tint = PlayerDialogAccent, modifier = Modifier.size(20.dp))
                 }
                 if (external.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("外部字幕", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Text(L("外部字幕", "External subtitles"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                     external.forEach { t ->
-                        TrackRow(trackLabel(t), t.selected, badge = if (t.selected) "主字幕" else null) { onSelect(t) }
+                        TrackRow(trackLabel(t), t.selected, badge = if (t.selected) L("主字幕", "Primary") else null) { onSelect(t) }
                     }
                 }
                 if (embedded.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("内嵌字幕", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                    Text(L("内嵌字幕", "Embedded subtitles"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                     embedded.forEach { t ->
-                        TrackRow(trackLabel(t), t.selected, badge = if (t.selected) "主字幕" else null) { onSelect(t) }
+                        TrackRow(trackLabel(t), t.selected, badge = if (t.selected) L("主字幕", "Primary") else null) { onSelect(t) }
                     }
                 }
                 if (subs.isEmpty()) {
-                    Text("暂无可用字幕", color = Color(0xFF9A9CA6), fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                    Text(L("暂无可用字幕", "No subtitles available"), color = Color(0xFF9A9CA6), fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -255,25 +257,31 @@ fun PlayerAudioDialog(
     onDismiss: () -> Unit
 ) {
     val audios = tracks.filter { it.type == "audio" }
-    val channelModes = listOf("自动", "自动（安全）", "单声道", "立体声", "反向立体声")
+    val channelModes = listOf(
+        "自动" to L("自动", "Auto"),
+        "自动（安全）" to L("自动（安全）", "Auto (safe)"),
+        "单声道" to L("单声道", "Mono"),
+        "立体声" to L("立体声", "Stereo"),
+        "反向立体声" to L("反向立体声", "Reverse stereo")
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            DialogHeader("音轨", "${audios.size} 条音轨", onClose = onDismiss) {
-                HeaderIcon(Icons.Filled.Equalizer, "音频均衡器") { onOpenEqualizer() }
-                HeaderIcon(Icons.Filled.Schedule, "音频延迟") { onOpenDelay() }
+            DialogHeader(L("音轨", "Audio tracks"), L("${audios.size} 条音轨", "${audios.size} tracks"), onClose = onDismiss) {
+                HeaderIcon(Icons.Filled.Equalizer, L("音频均衡器", "Equalizer")) { onOpenEqualizer() }
+                HeaderIcon(Icons.Filled.Schedule, L("音频延迟", "Audio delay")) { onOpenDelay() }
             }
         },
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ActionChip(Icons.Filled.Add, "添加外挂音轨", Modifier.weight(1f)) { onAddExternal() }
-                    ActionChip(Icons.Filled.Cloud, "网络音频", Modifier.weight(1f)) { onNetwork() }
+                    ActionChip(Icons.Filled.Add, L("添加外挂音轨", "Add audio track"), Modifier.weight(1f)) { onAddExternal() }
+                    ActionChip(Icons.Filled.Cloud, L("网络音频", "Network audio"), Modifier.weight(1f)) { onNetwork() }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("内嵌音轨", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                Text(L("内嵌音轨", "Embedded audio"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                 if (audios.isEmpty()) {
-                    Text("暂无可用音轨", color = Color(0xFF9A9CA6), fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                    Text(L("暂无可用音轨", "No audio tracks available"), color = Color(0xFF9A9CA6), fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 220.dp)) {
                     items(audios, key = { it.id }) { t ->
@@ -281,10 +289,10 @@ fun PlayerAudioDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("声道", color = Color(0xFF9A9CA6), fontSize = 13.sp)
+                Text(L("声道", "Channels"), color = Color(0xFF9A9CA6), fontSize = 13.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    channelModes.forEach { mode ->
+                    channelModes.forEach { (mode, label) ->
                         val selected = channelMode == mode
                         Box(
                             modifier = Modifier
@@ -293,14 +301,14 @@ fun PlayerAudioDialog(
                                 .clickable { onChannelMode(mode) }
                                 .padding(horizontal = 8.dp, vertical = 8.dp)
                         ) {
-                            Text(mode, color = Color.White, fontSize = 13.sp)
+                            Text(label, color = Color.White, fontSize = 13.sp)
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -327,13 +335,13 @@ fun NetworkFilePickerDialog(
     LaunchedEffect(connId, path) {
         val conn = connections.firstOrNull { it.id == connId } ?: return@LaunchedEffect
         loading = true
-        status = "加载中…"
+        status = NeoL10n.t(context, "加载中…", "Loading…")
         val result = withContext(Dispatchers.IO) { repo.list(conn, path.ifBlank { null }) }
         loading = false
         result.onSuccess {
             files = it
             status = ""
-        }.onFailure { status = "加载失败：${it.message}" }
+        }.onFailure { status = NeoL10n.t(context, "加载失败：${it.message}", "Load failed: ${it.message}") }
     }
 
     AlertDialog(
@@ -348,7 +356,7 @@ fun NetworkFilePickerDialog(
                 val conn = connections.firstOrNull { it.id == connId }
                 if (conn == null) {
                     if (connections.isEmpty()) {
-                        Text("没有已配置的网络连接", color = Color(0xFF9A9CA6), fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
+                        Text(L("没有已配置的网络连接", "No network connections configured"), color = Color(0xFF9A9CA6), fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
                     } else {
                         LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                             items(connections, key = { it.id }) { c ->
@@ -404,7 +412,7 @@ fun NetworkFilePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("取消", "Cancel"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -482,7 +490,7 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                listOf("排版", "颜色", "其他").forEachIndexed { i, label ->
+                listOf(L("排版", "Layout"), L("颜色", "Color"), L("其他", "Other")).forEachIndexed { i, label ->
                     Text(
                         label,
                         color = if (tab == i) PlayerDialogAccent else Color(0xFF9A9CA6),
@@ -492,7 +500,7 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                HeaderIcon(Icons.Filled.RestartAlt, "重置") {
+                HeaderIcon(Icons.Filled.RestartAlt, L("重置", "Reset")) {
                     fontSize = 45; borderSize = 3; shadowOffset = 0; font = ""; color = 0xFFFFFFFFL
                     borderColor = 0xFF000000L; backColor = 0x00000000L; forceStyle = false
                     scaleByWindow = true; fusion = false; scale = 1.0f; pos = 100; styleMode = "outline"
@@ -504,13 +512,13 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
                         prefs.setScale(1.0f); prefs.setPos(100); prefs.setStyleMode("outline")
                     }
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White) }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White) }
             }
         },
         text = {
             Column(modifier = Modifier.heightIn(max = 460.dp)) {
                 Text(
-                    "电影双语字幕示例 Subtitle Preview",
+                    L("电影双语字幕示例 Subtitle Preview", "Subtitle Preview"),
                     color = Color((color and 0xFFFFFFFFL).toInt()).copy(alpha = ((color ushr 24) / 255f).coerceIn(0f, 1f)),
                     fontSize = (fontSize / 2).coerceIn(12, 30).sp,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
@@ -518,7 +526,7 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
                 when (tab) {
                     0 -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("描边与阴影" to "outline", "不透明框" to "box").forEach { (label, mode) ->
+                            listOf(L("描边与阴影", "Outline & shadow") to "outline", L("不透明框", "Opaque box") to "box").forEach { (label, mode) ->
                                 val selected = styleMode == mode
                                 Box(
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
@@ -534,17 +542,17 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        StyleSliderRow("字体", if (font.isBlank()) "Default" else font) {
+                        StyleSliderRow(L("字体", "Font"), if (font.isBlank()) "Default" else font) {
                             font = nextFont(font); apply(); scope.launch { prefs.setFont(font) }
                         }
-                        StyleSlider("字号", fontSize.toFloat(), 20f..80f, { fontSize = it.toInt(); apply() }, { scope.launch { prefs.setFontSize(it.toInt()) } }, fontSize.toString())
-                        StyleSlider("边框粗细", borderSize.toFloat(), 0f..10f, { borderSize = it.toInt(); apply() }, { scope.launch { prefs.setBorderSize(it.toInt()) } }, borderSize.toString())
-                        StyleSlider("阴影偏移", shadowOffset.toFloat(), 0f..10f, { shadowOffset = it.toInt(); apply() }, { scope.launch { prefs.setShadowOffset(it.toInt()) } }, shadowOffset.toString())
+                        StyleSlider(L("字号", "Font size"), fontSize.toFloat(), 20f..80f, { fontSize = it.toInt(); apply() }, { scope.launch { prefs.setFontSize(it.toInt()) } }, fontSize.toString())
+                        StyleSlider(L("边框粗细", "Border width"), borderSize.toFloat(), 0f..10f, { borderSize = it.toInt(); apply() }, { scope.launch { prefs.setBorderSize(it.toInt()) } }, borderSize.toString())
+                        StyleSlider(L("阴影偏移", "Shadow offset"), shadowOffset.toFloat(), 0f..10f, { shadowOffset = it.toInt(); apply() }, { scope.launch { prefs.setShadowOffset(it.toInt()) } }, shadowOffset.toString())
                     }
                     1 -> {
                         var target by remember { mutableIntStateOf(0) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("文字", "描边", "背景").forEachIndexed { i, label ->
+                            listOf(L("文字", "Text"), L("描边", "Outline"), L("背景", "Background")).forEachIndexed { i, label ->
                                 val selected = target == i
                                 Box(
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
@@ -568,23 +576,23 @@ fun PlayerSubtitleStyleDialog(onDismiss: () -> Unit) {
                             }
                             apply()
                         }
-                        ColorSlider("红", r) { update(it, g, b, a) }
-                        ColorSlider("绿", g) { update(r, it, b, a) }
-                        ColorSlider("蓝", b) { update(r, g, it, a) }
-                        ColorSlider("透明度", a) { update(r, g, b, it) }
+                        ColorSlider(L("红", "Red"), r) { update(it, g, b, a) }
+                        ColorSlider(L("绿", "Green"), g) { update(r, it, b, a) }
+                        ColorSlider(L("蓝", "Blue"), b) { update(r, g, it, a) }
+                        ColorSlider(L("透明度", "Alpha"), a) { update(r, g, b, it) }
                     }
                     else -> {
-                        StyleSwitchRow("覆盖 ASS/SSA 字幕样式", forceStyle) { forceStyle = it; apply(); scope.launch { prefs.setForceStyle(it) } }
-                        StyleSwitchRow("按窗口缩放", scaleByWindow, subtitle = "根据窗口大小缩放字幕并使用视频边距") { scaleByWindow = it; apply(); scope.launch { prefs.setScaleByWindow(it) } }
-                        StyleSwitchRow("字幕与视频融合", fusion, subtitle = "环境模式下，字幕绘制于视频而非氛围区域") { fusion = it; apply(); scope.launch { prefs.setSubtitleFusion(it) } }
-                        StyleSlider("缩放", scale, 0.5f..2.0f, { scale = it; apply() }, { scope.launch { prefs.setScale(it) } }, "%.1fx".format(Locale.US, scale))
-                        StyleSlider("位置", pos.toFloat(), 85f..110f, { pos = it.toInt(); apply() }, { scope.launch { prefs.setPos(it.toInt()) } }, "$pos%")
+                        StyleSwitchRow(L("覆盖 ASS/SSA 字幕样式", "Override ASS/SSA styles"), forceStyle) { forceStyle = it; apply(); scope.launch { prefs.setForceStyle(it) } }
+                        StyleSwitchRow(L("按窗口缩放", "Scale by window"), scaleByWindow, subtitle = L("根据窗口大小缩放字幕并使用视频边距", "Scale subtitles with the window and use video margins")) { scaleByWindow = it; apply(); scope.launch { prefs.setScaleByWindow(it) } }
+                        StyleSwitchRow(L("字幕与视频融合", "Blend subtitles with video"), fusion, subtitle = L("环境模式下，字幕绘制于视频而非氛围区域", "In ambient mode, draw subtitles on the video instead of the ambient area")) { fusion = it; apply(); scope.launch { prefs.setSubtitleFusion(it) } }
+                        StyleSlider(L("缩放", "Scale"), scale, 0.5f..2.0f, { scale = it; apply() }, { scope.launch { prefs.setScale(it) } }, "%.1fx".format(Locale.US, scale))
+                        StyleSlider(L("位置", "Position"), pos.toFloat(), 85f..110f, { pos = it.toInt(); apply() }, { scope.launch { prefs.setPos(it.toInt()) } }, "$pos%")
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("完成", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("完成", "Done"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -649,6 +657,7 @@ fun PlayerSubtitleDelayDialog(
     onDismiss: () -> Unit,
     onToast: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val prefs: SubtitlePreferences = GlobalContext.get().get()
     val scope = rememberCoroutineScope()
     var delayMs by remember { mutableLongStateOf(0L) }
@@ -670,12 +679,12 @@ fun PlayerSubtitleDelayDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("字幕延迟", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(L("字幕延迟", "Subtitle delay"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                HeaderIcon(Icons.Filled.RestartAlt, "重置") {
+                HeaderIcon(Icons.Filled.RestartAlt, L("重置", "Reset")) {
                     delayMs = 0L; subSpeed = 1.0f; applyDelay(); applySpeed()
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White) }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White) }
             }
         },
         text = {
@@ -683,9 +692,9 @@ fun PlayerSubtitleDelayDialog(
                 Text("$delayMs ms", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text(
                     when {
-                        delayMs == 0L -> "字幕无偏移 · 完美同步"
-                        delayMs > 0 -> "字幕延后 ${delayMs} ms"
-                        else -> "字幕提前 ${-delayMs} ms"
+                        delayMs == 0L -> L("字幕无偏移 · 完美同步", "No subtitle offset · perfectly synced")
+                        delayMs > 0 -> L("字幕延后 ${delayMs} ms", "Subtitles delayed by ${delayMs} ms")
+                        else -> L("字幕提前 ${-delayMs} ms", "Subtitles advanced by ${-delayMs} ms")
                     },
                     color = Color(0xFF9A9CA6), fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
@@ -707,11 +716,11 @@ fun PlayerSubtitleDelayDialog(
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("字幕流速微调", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(L("字幕流速微调", "Subtitle speed tuning"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Text("%.2fx".format(Locale.US, subSpeed), color = Color(0xFFD0D6E8), fontSize = 14.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    listOf(0.96f to "0.96x (25→24)", 1.0f to "1.00x (标准)", 1.04f to "1.04x (24→25)").forEach { (v, label) ->
+                    listOf(0.96f to "0.96x (25→24)", 1.0f to L("1.00x (标准)", "1.00x (normal)"), 1.04f to "1.04x (24→25)").forEach { (v, label) ->
                         val selected = kotlin.math.abs(subSpeed - v) < 0.001f
                         Box(
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
@@ -732,31 +741,31 @@ fun PlayerSubtitleDelayDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = {
                         scope.launch { prefs.setDelayMs(delayMs); prefs.setSubSpeed(subSpeed) }
-                        onToast("已保存为默认字幕延迟 ($delayMs ms)")
+                        onToast(NeoL10n.t(context, "已保存为默认字幕延迟 ($delayMs ms)", "Saved as default subtitle delay ($delayMs ms)"))
                         onDismiss()
-                    }) { Text("保存为默认字幕延迟 ($delayMs ms)", color = PlayerDialogAccent, fontSize = 13.sp) }
+                    }) { Text(L("保存为默认字幕延迟 ($delayMs ms)", "Save as default ($delayMs ms)"), color = PlayerDialogAccent, fontSize = 13.sp) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { delayMs = 0L; subSpeed = 1.0f; applyDelay(); applySpeed() }) { Text("重置", color = PlayerDialogAccent) }
+                    TextButton(onClick = { delayMs = 0L; subSpeed = 1.0f; applyDelay(); applySpeed() }) { Text(L("重置", "Reset"), color = PlayerDialogAccent) }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("音画点拍校准助手", color = Color.White, fontSize = 15.sp)
-                Text("听到语音或看到字幕时点击，自动测算差值", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                Text(L("音画点拍校准助手", "Tap-to-sync calibration"), color = Color.White, fontSize = 15.sp)
+                Text(L("听到语音或看到字幕时点击，自动测算差值", "Tap when you hear speech or see subtitles to measure the offset"), color = Color(0xFF9A9CA6), fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
                     if (lastSubChangeWallMs > 0) {
                         val delta = android.os.SystemClock.uptimeMillis() - lastSubChangeWallMs
                         samples = samples + delta
                     }
-                }) { Text("点拍校准（听到语音时点击）") }
+                }) { Text(L("点拍校准（听到语音时点击）", "Tap to calibrate (tap on speech)")) }
                 if (samples.isNotEmpty()) {
                     val avg = samples.average().toLong().coerceIn(-2000, 2000)
-                    Text("已采样 ${samples.size} 次 · 建议延迟 $avg ms", color = Color(0xFFD0D6E8), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                    TextButton(onClick = { delayMs = avg; applyDelay(); onToast("已应用建议延迟 $avg ms") }) { Text("应用建议延迟", color = PlayerDialogAccent) }
+                    Text(L("已采样 ${samples.size} 次 · 建议延迟 $avg ms", "${samples.size} samples · suggested delay $avg ms"), color = Color(0xFFD0D6E8), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                    TextButton(onClick = { delayMs = avg; applyDelay(); onToast(NeoL10n.t(context, "已应用建议延迟 $avg ms", "Applied suggested delay $avg ms")) }) { Text(L("应用建议延迟", "Apply suggested delay"), color = PlayerDialogAccent) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -765,6 +774,7 @@ fun PlayerSubtitleDelayDialog(
 /** 音频延迟（对齐原版：滑杆 + 步进芯片 + 保存为扬声器默认值）。 */
 @Composable
 fun PlayerAudioDelayDialog(onDismiss: () -> Unit, onToast: (String) -> Unit = {}) {
+    val context = LocalContext.current
     val prefs: AudioPreferences = GlobalContext.get().get()
     val scope = rememberCoroutineScope()
     var delayMs by remember { mutableLongStateOf(0L) }
@@ -776,17 +786,19 @@ fun PlayerAudioDelayDialog(onDismiss: () -> Unit, onToast: (String) -> Unit = {}
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("音频延迟", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(L("音频延迟", "Audio delay"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                HeaderIcon(Icons.Filled.RestartAlt, "重置") { delayMs = 0L; applyDelay() }
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White) }
+                HeaderIcon(Icons.Filled.RestartAlt, L("重置", "Reset")) { delayMs = 0L; applyDelay() }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = L("关闭", "Close"), tint = Color.White) }
             }
         },
         text = {
             Column {
                 Text("$delayMs ms", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text(
-                    if (delayMs == 0L) "标准无偏移 · 完美同步" else if (delayMs > 0) "音频延后 $delayMs ms" else "音频提前 ${-delayMs} ms",
+                    if (delayMs == 0L) L("标准无偏移 · 完美同步", "No offset · perfectly synced")
+                    else if (delayMs > 0) L("音频延后 $delayMs ms", "Audio delayed by $delayMs ms")
+                    else L("音频提前 ${-delayMs} ms", "Audio advanced by ${-delayMs} ms"),
                     color = Color(0xFF9A9CA6), fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 Slider(value = delayMs.toFloat(), onValueChange = { delayMs = it.toLong(); applyDelay() }, valueRange = -1000f..1000f)
@@ -805,18 +817,18 @@ fun PlayerAudioDelayDialog(onDismiss: () -> Unit, onToast: (String) -> Unit = {}
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = {
                         scope.launch { prefs.setDelayMs(delayMs) }
-                        onToast("已保存为扬声器默认值 ($delayMs ms)")
+                        onToast(NeoL10n.t(context, "已保存为扬声器默认值 ($delayMs ms)", "Saved as speaker default ($delayMs ms)"))
                         onDismiss()
-                    }) { Text("保存为扬声器默认值 ($delayMs ms)", color = PlayerDialogAccent, fontSize = 13.sp) }
+                    }) { Text(L("保存为扬声器默认值 ($delayMs ms)", "Save as speaker default ($delayMs ms)"), color = PlayerDialogAccent, fontSize = 13.sp) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { delayMs = 0L; applyDelay() }) { Text("重置", color = PlayerDialogAccent) }
+                    TextButton(onClick = { delayMs = 0L; applyDelay() }) { Text(L("重置", "Reset"), color = PlayerDialogAccent) }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("音画点拍测定助手", color = Color(0xFF9A9CA6), fontSize = 12.sp)
+                Text(L("音画点拍测定助手", "Tap-to-sync calibration"), color = Color(0xFF9A9CA6), fontSize = 12.sp)
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
@@ -836,7 +848,7 @@ private fun DelayChip(label: String, onClick: () -> Unit) {
 fun MoreOptionsDialog(tools: List<PlayerTool>, onPick: (PlayerTool) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { DialogHeader("全部控件", onClose = onDismiss) },
+        title = { DialogHeader(L("全部控件", "All controls"), onClose = onDismiss) },
         text = {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
@@ -863,7 +875,7 @@ fun MoreOptionsDialog(tools: List<PlayerTool>, onPick: (PlayerTool) -> Unit, onD
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PlayerDialogAccent) }
+            TextButton(onClick = onDismiss) { Text(L("关闭", "Close"), color = PlayerDialogAccent) }
         },
         containerColor = PlayerDialogBg
     )
